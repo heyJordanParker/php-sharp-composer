@@ -4,15 +4,13 @@ import Random.Engine.Mt19937;
 import Random.Randomizer;
 import Sharp.Random;
 
-// Random values for tests, from the seed, so each run gives the same ones.
+// Random values for tests, from the seed, so each run gives the same ones. It builds its engine on its first draw,
+// since building an object has no effect, spec section 29.
 public class FakeRandom : Random
 {
-    private Randomizer randomizer;
+    private Randomizer? seeded = null;
 
-    public FakeRandom(int seed)
-    {
-        this.randomizer = new Randomizer(new Mt19937(seed));
-    }
+    public FakeRandom(private int seed) { }
 
     public override int nextInt(int min, int max)
     {
@@ -20,10 +18,10 @@ public class FakeRandom : Random
             throw new ValueError(`FakeRandom.nextInt: max ${max} is less than min ${min}`);
         }
 
-        return max == min ? min : this.randomizer.getInt(min, max - 1);
+        return max == min ? min : this.randomizer().getInt(min, max - 1);
     }
 
-    public override float nextFloat() => this.randomizer.nextFloat();
+    public override float nextFloat() => this.randomizer().nextFloat();
 
     public override Bytes nextBytes(int length)
     {
@@ -31,10 +29,22 @@ public class FakeRandom : Random
             throw new ValueError(`FakeRandom.nextBytes: the length ${length} is less than 1`);
         }
 
-        return Bytes.held(this.randomizer.getBytes(length));
+        return Bytes.held(this.randomizer().getBytes(length));
     }
 
-    public override List<T> shuffle<T>(List<T> items) => this.randomizer.shuffleArray(items);
+    public override List<T> shuffle<T>(List<T> items) => this.randomizer().shuffleArray(items);
 
-    public override T? pick<T>(List<T> items) => items.count() == 0 ? null : items[this.randomizer.getInt(0, items.count() - 1)];
+    public override T? pick<T>(List<T> items) => items.count() == 0 ? null : items[this.randomizer().getInt(0, items.count() - 1)];
+
+    // The engine, built from the seed on the first draw and kept.
+    private Randomizer randomizer()
+    {
+        if (this.seeded is Randomizer built) {
+            return built;
+        }
+        const built = new Randomizer(new Mt19937(this.seed));
+        this.seeded = built;
+
+        return built;
+    }
 }

@@ -4,20 +4,15 @@ import PDO;
 import PDOException;
 import PDOStatement;
 
-// A database through PDO. A failing statement throws `PDOException`, a `RuntimeException`.
+// A database through PDO. A failing statement throws `PDOException`, a `RuntimeException`. It connects on its first
+// use, since building an object has no effect, spec section 29, as Doctrine DBAL's `Connection` connects on its first
+// query.
 public effect class SystemDatabase : Database
 {
-    private PDO connection;
+    private PDO? opened = null;
 
     // A PDO connection string, as "sqlite::memory:" or "pgsql:host=db;dbname=shop". A module sets it.
-    public SystemDatabase(string connection, string? user = null, string? password = null)
-    {
-        try {
-            this.connection = new PDO(connection, user, password, [PDO.ATTR_ERRMODE: PDO.ERRMODE_EXCEPTION]);
-        } catch (PDOException failure) {
-            throw new RuntimeException(`Database: cannot connect: ${failure.getMessage()}`);
-        }
-    }
+    public SystemDatabase(private string connection, private string? user = null, private string? password = null) { }
 
     public override List<Map<string, Any?>> query(string sql, List<Any?> parameters = [])
     {
@@ -42,24 +37,24 @@ public effect class SystemDatabase : Database
     // runs every transaction serializable.
     protected override void begin()
     {
-        const driver = this.connection.getAttribute(PDO.ATTR_DRIVER_NAME);
+        const driver = this.connected().getAttribute(PDO.ATTR_DRIVER_NAME);
         if (driver == "mysql") {
-            this.connection.exec("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE");
+            this.connected().exec("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE");
         }
-        this.connection.beginTransaction();
+        this.connected().beginTransaction();
         if (driver == "pgsql") {
-            this.connection.exec("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE");
+            this.connected().exec("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE");
         }
     }
 
     protected override void commit()
     {
-        this.connection.commit();
+        this.connected().commit();
     }
 
     protected override void rollback()
     {
-        this.connection.rollBack();
+        this.connected().rollBack();
     }
 
     // A serialization failure or a deadlock, SQLSTATE 40001 or 40P01, which Postgres and MySQL give, or SQLite's
@@ -72,9 +67,25 @@ public effect class SystemDatabase : Database
     private static Map<string, Any?>? next(PDOStatement statement)
         => statement.fetch(PDO.FETCH_ASSOC) is Map<string, Any?> row ? row : null;
 
+    // The connection, opened on the first call and kept.
+    private PDO connected()
+    {
+        if (this.opened is PDO open) {
+            return open;
+        }
+        try {
+            const open = new PDO(this.connection, this.user, this.password, [PDO.ATTR_ERRMODE: PDO.ERRMODE_EXCEPTION]);
+            this.opened = open;
+
+            return open;
+        } catch (PDOException failure) {
+            throw new RuntimeException(`Database: cannot connect: ${failure.getMessage()}`);
+        }
+    }
+
     private PDOStatement run(string member, string sql, List<Any?> parameters)
     {
-        if (this.connection.prepare(sql) is not PDOStatement statement) {
+        if (this.connected().prepare(sql) is not PDOStatement statement) {
             throw new RuntimeException(`${member}: the database cannot run "${sql}"`);
         }
         statement.execute(parameters);

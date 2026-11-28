@@ -4,21 +4,14 @@ import PDO;
 import PDOStatement;
 import Sharp.Time.Duration;
 
-// A cache in a SQLite file. A failing store throws `PDOException`, a `RuntimeException`.
+// A cache in a SQLite file. A failing store throws `PDOException`, a `RuntimeException`. It opens the file on its first
+// use, since building an object has no effect, spec section 29.
 public effect class SystemCache : Cache
 {
-    private PDO store;
+    private PDO? store = null;
 
     // The SQLite file. A module sets it.
-    public SystemCache(string path)
-    {
-        try {
-            this.store = new PDO(`sqlite:${path}`, null, null, [PDO.ATTR_ERRMODE: PDO.ERRMODE_EXCEPTION]);
-        } catch (PDOException failure) {
-            throw new RuntimeException(`Cache: "${path}" cannot be opened: ${failure.getMessage()}`);
-        }
-        this.store.exec("CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, value BLOB NOT NULL, expires INTEGER)");
-    }
+    public SystemCache(private string path) { }
 
     public override Bytes? get(string key)
     {
@@ -55,11 +48,28 @@ public effect class SystemCache : Cache
         if (key == "") {
             throw new ValueError(`${member}: the key is empty`);
         }
-        if (this.store.prepare(sql) is not PDOStatement statement) {
+        if (this.opened().prepare(sql) is not PDOStatement statement) {
             throw new RuntimeException(`${member}: the store cannot run "${sql}"`);
         }
         statement.execute([key, ...rest]);
 
         return statement;
+    }
+
+    // The store, opened with its table on the first call and kept.
+    private PDO opened()
+    {
+        if (this.store is PDO open) {
+            return open;
+        }
+        try {
+            const open = new PDO(`sqlite:${this.path}`, null, null, [PDO.ATTR_ERRMODE: PDO.ERRMODE_EXCEPTION]);
+            open.exec("CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, value BLOB NOT NULL, expires INTEGER)");
+            this.store = open;
+
+            return open;
+        } catch (PDOException failure) {
+            throw new RuntimeException(`Cache: "${this.path}" cannot be opened: ${failure.getMessage()}`);
+        }
     }
 }
