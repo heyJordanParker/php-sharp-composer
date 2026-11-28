@@ -1,5 +1,7 @@
 namespace Sharp.System;
 
+import Sharp.Time.Duration;
+
 // A program `Process.start` started, which runs while the code goes on. Its input is a pipe, and its output and its
 // error output go to temporary files, so a program that writes a lot never waits on a reader. Each member runs through
 // the `SystemProcess` that started it, so code that holds one has the effect `Process`.
@@ -39,14 +41,18 @@ public class ChildProcess
     }
 
     // Closes the input, waits for the program to end and gives its exit code, -1 for a program a signal ended, as
-    // `Process.run` gives it.
-    public int wait()
+    // `Process.run` gives it. Past `timeout`, it ends the program, as `Process.run` does, records -1 and throws
+    // `RuntimeException`, so `readOutput` and `readError` still give what the program wrote.
+    public int wait(Duration? timeout = null)
     {
         if (this.exitCode is int code) {
             return code;
         }
         this.closeInput();
-        const code = this.process.waitFor(this.handle) ?? -1;
+        if (this.process.waitFor(this.handle, timeout) is not int code) {
+            this.exitCode = -1;
+            throw new RuntimeException("ChildProcess.wait: the program ran past its timeout");
+        }
         this.exitCode = code;
 
         return code;

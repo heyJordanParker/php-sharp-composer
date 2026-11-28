@@ -21,12 +21,11 @@ public effect class SystemProcess : Process
             throw new RuntimeException("Process.run: no temporary file can be created");
         }
         Map<int, Any> pipes = [:];
-        const process = global.proc_open([program, ...arguments], [0: ["file", "/dev/null", "r"], 1: output, 2: errorOutput], pipes);
+        const process = global.proc_open([program, ...arguments], [0: ["file", "/dev/null", "r"], 1: output, 2: errorOutput], pipes, null, null, ["create_process_group": true]);
         if (process is bool) {
             throw new RuntimeException(`Process.run: ${program} cannot start`);
         }
-        const deadline = timeout is Duration limit ? SystemProcess.timestamp() + limit.nanoseconds : null;
-        const exitCode = this.waitFor(process, deadline) ?? throw new RuntimeException(`Process.run: ${program} ran past its timeout`);
+        const exitCode = this.waitFor(process, timeout) ?? throw new RuntimeException(`Process.run: ${program} ran past its timeout`);
 
         return new ProcessResult(exitCode, this.written(output), this.written(errorOutput));
     }
@@ -39,7 +38,7 @@ public effect class SystemProcess : Process
             throw new RuntimeException("Process.start: no temporary file can be created");
         }
         Map<int, Any> pipes = [:];
-        const process = global.proc_open([program, ...arguments], [0: ["pipe", "r"], 1: output, 2: errorOutput], pipes);
+        const process = global.proc_open([program, ...arguments], [0: ["pipe", "r"], 1: output, 2: errorOutput], pipes, null, null, ["create_process_group": true]);
         if (process is bool) {
             throw new RuntimeException(`Process.start: ${program} cannot start`);
         }
@@ -80,17 +79,21 @@ public effect class SystemProcess : Process
     }
 
     // Waits for the program to end, and gives its exit code, -1 for a program a signal ended, as PHP reports it. Past
-    // `deadline`, a `SystemProcess.timestamp()`, it ends the program and gives null.
-    internal int? waitFor(Any process, int? deadline = null)
+    // `timeout`, it ends the program and gives null.
+    internal int? waitFor(Any process, Duration? timeout = null)
     {
         if (!global.is_resource(process)) {
             throw new RuntimeException("Process: the program was waited for already");
         }
+        const deadline = timeout is Duration limit ? SystemProcess.timestamp() + limit.nanoseconds : null;
         // PHP reports the exit code once, to the first status read after the program ends, so the loop keeps that read.
         let status = global.proc_get_status(process);
         while (status.get("running") == true) {
+            // Past the deadline, the whole process group the program leads ends, so no program it started is left.
             if (deadline is int end && SystemProcess.timestamp() > end) {
-                global.proc_terminate(process);
+                if (status.get("pid") is int pid) {
+                    global.posix_kill(-pid, 15);
+                }
                 global.proc_close(process);
                 return null;
             }
