@@ -10,7 +10,7 @@ extern Internal.methods uses none;
 extern Internal.properties uses none;
 extern Internal.constructor uses none;
 extern Internal.hiddenMethod uses none;
-extern Internal.createInstance uses any;
+extern Internal.createInstance uses none;
 extern Internal.typeArguments uses none;
 extern Internal.typeKind uses none;
 extern Internal.isNullable uses none;
@@ -31,7 +31,7 @@ extern Internal.makeGenericType uses none;
 extern Internal.isAssignable uses none;
 extern Internal.withTag uses none;
 extern Internal.tag uses none;
-extern Internal.parseAs uses any;
+extern Internal.parseAs uses none;
 extern Internal.storedValue uses none;
 
 public static class ClassMembers
@@ -360,8 +360,8 @@ public static class ClassMembers
         // A new object of the class, with the class value's type arguments, created by its constructor with
         // `arguments`. The calling code reaches the constructor as a
         // direct `new` would. Throws InvalidArgumentException for an abstract class, an interface or an enum, and for
-        // arguments the constructor's parameters don't take. Its arguments are a runtime list, and the class value may
-        // hold any subclass, so it may have every effect, as `Property.get` may, spec section 29.
+        // arguments the constructor's parameters don't take. Building an object has no effect, spec section 29, so the
+        // call takes the line of each constructor plain PHP declares that a class the class value may hold runs.
         public T createInstance(List<Any?> arguments) => Internal.createInstance(type, arguments);
 
         // The variant of the family the class is whose `[Key]` is `tag`, spec section 10, or null for a name it has no
@@ -376,8 +376,8 @@ public static class ClassMembers
 
         // A `T` built from `value`, a stored value already read into lists, maps and scalars, as a field `parse` reads
         // it, spec section 10: the read `Json.parse` makes once it has read the text. An `Err` holds one `ParseError`
-        // that lists every bad part. It has the effects of the reader it runs where the checker knows it, and may
-        // have every effect where the class value may hold a class whose reader differs, spec section 29.
+        // that lists every bad part. It builds with PHP# readers, and building an object has no effect, so it has none,
+        // spec section 29.
         public Result<T, ParseError> parse(Any? value)
             => Internal.parseAs(type, value, false);
 

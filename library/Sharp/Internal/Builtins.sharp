@@ -2406,6 +2406,7 @@ extern PDO uses Database;
 extern PDOStatement uses Database;
 extern Mt19937 uses Random;
 extern Randomizer uses Random;
+extern Randomizer.__construct uses none;
 extern SplFileObject uses Console, Files;
 extern PhpWeakMap uses none;
 extern ReflectionEnumUnitCase uses none;
