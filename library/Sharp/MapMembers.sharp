@@ -66,4 +66,9 @@ public static class MapMembers
         public TValue getOrPut([ComparedByEquality] TKey key, Function<TValue()> defaultValue)
             => Internal.getOrPut(map, key, defaultValue);
     }
+
+    extension<TKey, TValue>(Map<TKey, TValue>)
+    {
+        public static Result<Map<TKey, TValue>, ParseError> parse(Any? value) => typeof(Map<TKey, TValue>).parse(value);
+    }
 }

@@ -248,4 +248,9 @@ public static class ListMembers
         public string toCsv()
             => global.implode(",", fields.map((string field) => global.strpbrk(field, ",\"\r\n") is string ? `"${global.str_replace("\"", "\"\"", field)}"` : field));
     }
+
+    extension<T>(List<T>)
+    {
+        public static Result<List<T>, ParseError> parse(Any? value) => typeof(List<T>).parse(value);
+    }
 }
