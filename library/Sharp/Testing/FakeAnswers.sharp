@@ -1,0 +1,55 @@
+namespace Sharp.Testing;
+
+// What a fake database answers: each statement gets the next of `results`, the rows it gives or, for `execute`, the
+// rows it changes, and no SQL runs. `FakeDatabase` and `FakePostgresDatabase` each hold one, and `database` names the
+// fake in each refusal.
+internal class FakeAnswers
+{
+    // Each statement, in call order, as its SQL followed by its parameters, and each step of a transaction, "BEGIN",
+    // then "COMMIT" or "ROLLBACK".
+    public List<List<Any?>> ran { get; private set; } = [];
+
+    private int answered = 0;
+
+    public FakeAnswers(private string database, private List<List<Map<string, Any?>>> results) { }
+
+    public List<Map<string, Any?>> query(string sql, List<Any?> parameters) => this.rows("query", sql, parameters);
+
+    public Map<string, Any?>? queryFirst(string sql, List<Any?> parameters)
+    {
+        const rows = this.rows("queryFirst", sql, parameters);
+
+        return rows.count() == 0 ? null : rows[0];
+    }
+
+    public Any? scalar(string sql, List<Any?> parameters)
+    {
+        const rows = this.rows("scalar", sql, parameters);
+        if (rows.count() == 0) {
+            return null;
+        }
+        const columns = rows[0].values();
+
+        return columns.count() == 0 ? null : columns[0];
+    }
+
+    public int execute(string sql, List<Any?> parameters) => this.rows("execute", sql, parameters).count();
+
+    // Records the transaction's step `step`.
+    public void step(string step)
+    {
+        this.ran.add([step]);
+    }
+
+    // The next result, for the statement `sql` with `parameters` that `member` runs.
+    private List<Map<string, Any?>> rows(string member, string sql, List<Any?> parameters)
+    {
+        if (this.answered >= this.results.count()) {
+            throw new LogicException(`${this.database}.${member}: no result is left for "${sql}"`);
+        }
+        this.ran.add([sql, ...parameters]);
+        this.answered += 1;
+
+        return this.results[this.answered - 1];
+    }
+}

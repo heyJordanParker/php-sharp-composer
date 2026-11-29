@@ -1,0 +1,67 @@
+namespace Sharp.Testing;
+
+import Sharp.Data.Notification;
+import Sharp.Data.PostgresDatabase;
+import Sharp.Time.Duration;
+
+// A PostgreSQL database for tests: each statement gets the next of `results`, as `FakeDatabase`'s does, each `wait`
+// gets the next of `notifications`, whatever its timeout, and null once none is left, and no SQL runs.
+public class FakePostgresDatabase : PostgresDatabase
+{
+    // Each channel `listen` named, in call order.
+    public List<string> listened { get; private set; } = [];
+
+    private FakeAnswers answers;
+
+    private int delivered = 0;
+
+    public FakePostgresDatabase(List<List<Map<string, Any?>>> results = [], private List<Notification> notifications = [])
+    {
+        this.answers = new FakeAnswers("FakePostgresDatabase", results);
+    }
+
+    // Each statement, in call order, as `FakeDatabase.ran` gives it.
+    public List<List<Any?>> ran => this.answers.ran;
+
+    public override List<Map<string, Any?>> query(string sql, List<Any?> parameters = []) => this.answers.query(sql, parameters);
+
+    public override Map<string, Any?>? queryFirst(string sql, List<Any?> parameters = [])
+        => this.answers.queryFirst(sql, parameters);
+
+    public override Any? scalar(string sql, List<Any?> parameters = []) => this.answers.scalar(sql, parameters);
+
+    public override int execute(string sql, List<Any?> parameters = []) => this.answers.execute(sql, parameters);
+
+    public override void listen(string channel)
+    {
+        this.listened.add(channel);
+    }
+
+    public override Notification? wait(Duration? timeout = null)
+    {
+        if (this.delivered >= this.notifications.count()) {
+            return null;
+        }
+        this.delivered += 1;
+
+        return this.notifications[this.delivered - 1];
+    }
+
+    protected override void begin()
+    {
+        this.answers.step("BEGIN");
+    }
+
+    protected override void commit()
+    {
+        this.answers.step("COMMIT");
+    }
+
+    protected override void rollback()
+    {
+        this.answers.step("ROLLBACK");
+    }
+
+    // No other transaction runs on a fake, so none conflicts.
+    protected override bool conflicted(Throwable failure) => false;
+}
