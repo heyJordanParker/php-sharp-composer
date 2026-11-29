@@ -10,31 +10,44 @@ public class FakeDatabase : Database
     // "COMMIT" or "ROLLBACK".
     public List<List<Any?>> ran { get; private set; } = [];
 
-    private int answered = 0;
+    private FakeAnswers answers;
 
-    public FakeDatabase(private List<List<Map<string, Any?>>> results = []) { }
+    public FakeDatabase(List<List<Map<string, Any?>>> results = [])
+    {
+        this.answers = new FakeAnswers("FakeDatabase", results);
+    }
 
-    public override List<Map<string, Any?>> query(string sql, List<Any?> parameters = []) => this.rows("query", sql, parameters);
+    public override List<Map<string, Any?>> query(string sql, List<Any?> parameters = [])
+    {
+        const rows = this.answers.query(sql);
+        this.ran.add([sql, ...parameters]);
+
+        return rows;
+    }
 
     public override Map<string, Any?>? queryFirst(string sql, List<Any?> parameters = [])
     {
-        const rows = this.rows("queryFirst", sql, parameters);
+        const row = this.answers.queryFirst(sql);
+        this.ran.add([sql, ...parameters]);
 
-        return rows.count() == 0 ? null : rows[0];
+        return row;
     }
 
     public override Any? scalar(string sql, List<Any?> parameters = [])
     {
-        const rows = this.rows("scalar", sql, parameters);
-        if (rows.count() == 0) {
-            return null;
-        }
-        const columns = rows[0].values();
+        const value = this.answers.scalar(sql);
+        this.ran.add([sql, ...parameters]);
 
-        return columns.count() == 0 ? null : columns[0];
+        return value;
     }
 
-    public override int execute(string sql, List<Any?> parameters = []) => this.rows("execute", sql, parameters).count();
+    public override int execute(string sql, List<Any?> parameters = [])
+    {
+        const changed = this.answers.execute(sql);
+        this.ran.add([sql, ...parameters]);
+
+        return changed;
+    }
 
     protected override void begin()
     {
@@ -53,16 +66,4 @@ public class FakeDatabase : Database
 
     // No other transaction runs on a fake, so none conflicts.
     protected override bool conflicted(Throwable failure) => false;
-
-    // The next result, for the statement `sql` with `parameters` that `member` runs.
-    private List<Map<string, Any?>> rows(string member, string sql, List<Any?> parameters)
-    {
-        if (this.answered >= this.results.count()) {
-            throw new LogicException(`FakeDatabase.${member}: no result is left for "${sql}"`);
-        }
-        this.ran.add([sql, ...parameters]);
-        this.answered += 1;
-
-        return this.results[this.answered - 1];
-    }
 }

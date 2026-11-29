@@ -1,0 +1,90 @@
+namespace Sharp.Testing;
+
+import Sharp.Data.Notification;
+import Sharp.Data.PostgresDatabase;
+import Sharp.Time.Duration;
+
+// A PostgreSQL database for tests: each statement gets the next of `results`, as `FakeDatabase`'s does, each `wait`
+// gets the next of `notifications`, whatever its timeout, and null once none is left, and no SQL runs.
+public class FakePostgresDatabase : PostgresDatabase
+{
+    // Each statement, in call order, as `FakeDatabase.ran` gives it.
+    public List<List<Any?>> ran { get; private set; } = [];
+
+    // Each channel `listen` named, in call order.
+    public List<string> listened { get; private set; } = [];
+
+    private FakeAnswers answers;
+
+    private int delivered = 0;
+
+    public FakePostgresDatabase(List<List<Map<string, Any?>>> results = [], private List<Notification> notifications = [])
+    {
+        this.answers = new FakeAnswers("FakePostgresDatabase", results);
+    }
+
+    public override List<Map<string, Any?>> query(string sql, List<Any?> parameters = [])
+    {
+        const rows = this.answers.query(sql);
+        this.ran.add([sql, ...parameters]);
+
+        return rows;
+    }
+
+    public override Map<string, Any?>? queryFirst(string sql, List<Any?> parameters = [])
+    {
+        const row = this.answers.queryFirst(sql);
+        this.ran.add([sql, ...parameters]);
+
+        return row;
+    }
+
+    public override Any? scalar(string sql, List<Any?> parameters = [])
+    {
+        const value = this.answers.scalar(sql);
+        this.ran.add([sql, ...parameters]);
+
+        return value;
+    }
+
+    public override int execute(string sql, List<Any?> parameters = [])
+    {
+        const changed = this.answers.execute(sql);
+        this.ran.add([sql, ...parameters]);
+
+        return changed;
+    }
+
+    public override void listen(string channel)
+    {
+        this.listened.add(channel);
+    }
+
+    public override Notification? wait(Duration? timeout = null)
+    {
+        if (this.delivered >= this.notifications.count()) {
+            return null;
+        }
+        this.delivered += 1;
+
+        return this.notifications[this.delivered - 1];
+    }
+
+    protected override void begin()
+    {
+        this.ran.add(["BEGIN"]);
+    }
+
+    protected override void commit()
+    {
+        this.ran.add(["COMMIT"]);
+    }
+
+    protected override void rollback()
+    {
+        this.ran.add(["ROLLBACK"]);
+    }
+
+    // No other transaction runs on a fake, so none conflicts.
+    protected override bool conflicted(Throwable failure) => false;
+}

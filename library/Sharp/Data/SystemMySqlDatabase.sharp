@@ -1,0 +1,48 @@
+namespace Sharp.Data;
+
+import PDO;
+import PDOException;
+import Pdo.Mysql;
+
+// A MySQL database. It connects on its first use, since building an object has no effect, spec section 29.
+public effect class SystemMySqlDatabase : Database
+{
+    private DatabaseConnection<Mysql> database;
+
+    // The connection's settings, as "host=db;dbname=shop". A module sets them.
+    public SystemMySqlDatabase(string connection, string? user = null, string? password = null)
+    {
+        this.database = new DatabaseConnection<Mysql>(
+            () => new Mysql("mysql:" + connection, user, password, [PDO.ATTR_ERRMODE: PDO.ERRMODE_EXCEPTION])
+        );
+    }
+
+    public override List<Map<string, Any?>> query(string sql, List<Any?> parameters = []) => this.database.query(sql, parameters);
+
+    public override Map<string, Any?>? queryFirst(string sql, List<Any?> parameters = [])
+        => this.database.queryFirst(sql, parameters);
+
+    public override Any? scalar(string sql, List<Any?> parameters = []) => this.database.scalar(sql, parameters);
+
+    public override int execute(string sql, List<Any?> parameters = []) => this.database.execute(sql, parameters);
+
+    // MySQL sets the level of its next transaction before it begins.
+    protected override void begin()
+    {
+        this.database.connected().exec("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE");
+        this.database.connected().beginTransaction();
+    }
+
+    protected override void commit()
+    {
+        this.database.commit();
+    }
+
+    protected override void rollback()
+    {
+        this.database.rollback();
+    }
+
+    // A serialization failure or a deadlock, SQLSTATE 40001.
+    protected override bool conflicted(Throwable failure) => failure is PDOException refused && refused.getCode() == "40001";
+}

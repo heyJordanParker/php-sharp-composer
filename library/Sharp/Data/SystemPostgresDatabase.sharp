@@ -1,0 +1,82 @@
+namespace Sharp.Data;
+
+import PDO;
+import PDOException;
+import Pdo.Pgsql;
+import Sharp.Time.Duration;
+
+// A PostgreSQL database. It connects on its first use, since building an object has no effect, spec section 29. It
+// reads the monotonic clock for `wait`'s deadline, as the boundary to the system that it is.
+public effect class SystemPostgresDatabase : PostgresDatabase
+{
+    // The longest one poll for a notification waits when `wait` has no deadline, in milliseconds.
+    private const int POLL = 60_000;
+
+    private DatabaseConnection<Pgsql> database;
+
+    // The connection's settings, as "host=db;dbname=shop". A module sets them.
+    public SystemPostgresDatabase(string connection, string? user = null, string? password = null)
+    {
+        this.database = new DatabaseConnection<Pgsql>(
+            () => new Pgsql("pgsql:" + connection, user, password, [PDO.ATTR_ERRMODE: PDO.ERRMODE_EXCEPTION])
+        );
+    }
+
+    public override List<Map<string, Any?>> query(string sql, List<Any?> parameters = []) => this.database.query(sql, parameters);
+
+    public override Map<string, Any?>? queryFirst(string sql, List<Any?> parameters = [])
+        => this.database.queryFirst(sql, parameters);
+
+    public override Any? scalar(string sql, List<Any?> parameters = []) => this.database.scalar(sql, parameters);
+
+    public override int execute(string sql, List<Any?> parameters = []) => this.database.execute(sql, parameters);
+
+    // The channel is quoted as an identifier, so any name listens.
+    public override void listen(string channel)
+    {
+        this.database.connected().exec(`LISTEN "${channel.replace("\"", "\"\"")}"`);
+    }
+
+    // One poll can return with none, so it polls again until a notification or the deadline.
+    public override Notification? wait(Duration? timeout = null)
+    {
+        const deadline = timeout is Duration limit ? SystemPostgresDatabase.timestamp() + limit.nanoseconds : null;
+        while (true) {
+            int milliseconds = SystemPostgresDatabase.POLL;
+            if (deadline is int end) {
+                const left = end - SystemPostgresDatabase.timestamp();
+                if (left <= 0) {
+                    return null;
+                }
+                milliseconds = Math.min(milliseconds, (left + 999_999) / 1_000_000);
+            }
+            if (this.database.connected().getNotify(PDO.FETCH_ASSOC, milliseconds) is Map<string, Any?> sent) {
+                return new Notification(sent["message"] as string ?? "", sent["payload"] as string ?? "", sent["pid"] as int ?? 0);
+            }
+        }
+    }
+
+    // Postgres sets the level as its transaction's first statement.
+    protected override void begin()
+    {
+        this.database.connected().beginTransaction();
+        this.database.connected().exec("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE");
+    }
+
+    protected override void commit()
+    {
+        this.database.commit();
+    }
+
+    protected override void rollback()
+    {
+        this.database.rollback();
+    }
+
+    // A serialization failure or a deadlock, SQLSTATE 40001 or 40P01.
+    protected override bool conflicted(Throwable failure)
+        => failure is PDOException refused && (refused.getCode() == "40001" || refused.getCode() == "40P01");
+
+    // The monotonic clock, in nanoseconds.
+    private static int timestamp() => global.hrtime(true) is int nanoseconds ? nanoseconds : 0;
+}
