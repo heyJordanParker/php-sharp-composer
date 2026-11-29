@@ -116,6 +116,21 @@ final class LauncherTest extends TestCase
         self::assertSame([], glob("{$this->package}/composer/bin/.download-*"));
     }
 
+    public function testADownloadThatFailsExitsTemporarilyNamingTheUrlAndCurlsStatus(): void
+    {
+        $this->executable("{$this->directory}/stubs/curl", 'exit 7');
+
+        [$status, $stdout, $stderr] = $this->launch('Linux x86_64');
+
+        self::assertSame(75, $status, $stderr);
+        self::assertSame('', $stdout);
+        self::assertStringContainsString(
+            "Downloading mago's binary from https://github.com/heyJordanParker/php-sharp/releases/download/v9.9.9/mago-9.9.9-"
+            . self::LINUX . '.tar.gz failed (curl exited 7). Run it again once the network answers.',
+            $stderr,
+        );
+    }
+
     public function testTheLauncherRunsTheBinaryAtTheTripleThePluginInstallsForThisMachine(): void
     {
         $triple = MagoBinary::triple();
