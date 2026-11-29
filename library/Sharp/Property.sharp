@@ -60,10 +60,7 @@ public class Property
     // `createInvoker` give a function that writes its one argument into the property, as `set` does.
     public Method? setter() => this.accessor(1);
 
-    private Method? accessor(int which)
-        => Internal.accessors(this.readOn, this.name)[which] is List<List<string>> rows
-            ? ClassMembers.method(this.readOn, rows)
-            : null;
+    private Method? accessor(int which) => Internal.accessors(this.readOn, this.name)[which];
 
     // Whether the declaration gives the property an initial value, constant or not, as `ClassMembers.hasDefaultValue`
     // reads it.
