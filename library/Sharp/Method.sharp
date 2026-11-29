@@ -5,7 +5,9 @@ import Sharp.Internal.NamesMember;
 
 extern Internal.createDelegate uses none;
 extern Internal.createInvoker uses none;
+extern Internal.methodFacts uses none;
 extern Internal.methodType uses none;
+extern Internal.methodVisibility uses none;
 extern Internal.parameters uses none;
 // A method a class declares, as `Class<T>.methods()` gives it, spec section 25: the class that declares it, its name,
 // its modifiers, its visibility, its result type as declared, `void` for a `void` method, and its parameters. A method
@@ -17,13 +19,19 @@ public class Method
     internal Method(
         private Class<Any?> readOn,
         public Class<Object> declaringClass { get; },
-        [NamesMember] public string name { get; },
-        public bool isStatic { get; },
-        public bool isVirtual { get; },
-        public bool isAbstract { get; },
-        public bool isOverride { get; },
-        public Visibility visibility { get; }
+        [NamesMember] public string name { get; }
     ) { }
+
+    // Each modifier and the visibility are read when asked for, as `ReflectionMethod::isStatic()` reads its flags.
+    public bool isStatic => Internal.methodFacts(this.readOn, this.name)[0];
+
+    public bool isVirtual => Internal.methodFacts(this.readOn, this.name)[1];
+
+    public bool isAbstract => Internal.methodFacts(this.readOn, this.name)[2];
+
+    public bool isOverride => Internal.methodFacts(this.readOn, this.name)[3];
+
+    public Visibility visibility => Internal.methodVisibility(this.readOn, this.name);
 
     // The method's result type, read when asked for, as `ReflectionMethod::getReturnType()` reads it.
     public Class<Any?> type => ClassMembers.classValue(Internal.methodType(this.readOn, this.name));
