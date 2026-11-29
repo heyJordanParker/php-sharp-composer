@@ -5,6 +5,7 @@ import Sharp.Internal.NamesMember;
 import Sharp.Internal.RunsInitialValues;
 
 extern Internal.accessors uses none;
+extern Internal.propertyType uses none;
 extern Internal.read uses any;
 extern Internal.write uses any;
 
@@ -20,7 +21,6 @@ public class Property
         public Class<Object> declaringClass { get; },
         [NamesMember] public string name { get; },
         public Visibility visibility { get; },
-        public Class<Any?> type { get; },
         public Visibility? setVisibility { get; },
         public bool isInitOnly { get; },
         public bool isStatic { get; },
@@ -35,6 +35,9 @@ public class Property
     public static bool operator ==(Property a, Property b) => a.declaringClass == b.declaringClass && a.name == b.name;
 
     public int hash() => global.crc32(this.declaringClass.name() + "::$" + this.name);
+
+    // The property's type as declared, read when asked for, as `ReflectionProperty::getType()` reads it.
+    public Class<Any?> type => ClassMembers.classValue(Internal.propertyType(this.readOn, this.name));
 
     // The property's value on `receiver`, and a static's, which takes null. The calling code reaches the property as a
     // direct read would. A computed property runs its `get`, whose body may have any effect (spec section 6.1), so the

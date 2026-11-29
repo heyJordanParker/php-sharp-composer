@@ -5,6 +5,8 @@ import Sharp.Internal.NamesMember;
 
 extern Internal.createDelegate uses none;
 extern Internal.createInvoker uses none;
+extern Internal.methodType uses none;
+extern Internal.parameters uses none;
 // A method a class declares, as `Class<T>.methods()` gives it, spec section 25: the class that declares it, its name,
 // its modifiers, its visibility, its result type as declared, `void` for a `void` method, and its parameters. A method
 // is virtual when a subclass may replace it: a PHP# one that is `virtual`, `abstract` or an `override` not `final`, and
@@ -20,10 +22,11 @@ public class Method
         public bool isVirtual { get; },
         public bool isAbstract { get; },
         public bool isOverride { get; },
-        public Visibility visibility { get; },
-        public Class<Any?> type { get; },
-        private List<Parameter> declared
+        public Visibility visibility { get; }
     ) { }
+
+    // The method's result type, read when asked for, as `ReflectionMethod::getReturnType()` reads it.
+    public Class<Any?> type => ClassMembers.classValue(Internal.methodType(this.readOn, this.name));
 
     // Two values are one method when they name it in the class that declares it, so a `Map<Method, V>` keys by the
     // method whenever `methods()` read it.
@@ -31,8 +34,8 @@ public class Method
 
     public int hash() => global.crc32(this.declaringClass.name() + "::" + this.name);
 
-    // The method's parameters, in order.
-    public List<Parameter> parameters() => this.declared;
+    // The method's parameters, in order, read when asked for, as `ReflectionMethod::getParameters()` reads them.
+    public List<Parameter> parameters() => Internal.parameters(this.readOn, this.name);
 
     // A value of the function type `TFunction` that calls the method, as `Function<Relation(Order) uses Database>`: an
     // instance method takes its receiver as the type's first parameter, and a static one takes none and runs on the

@@ -38,7 +38,7 @@ extern Internal.storedValue uses none;
 public static class ClassMembers
 {
     // The engine gives a type as the text `typeof` gives it, which is its class value, spec section 25.
-    private static Class<Any?> classValue(string text)
+    internal static Class<Any?> classValue(string text)
         => text as Class<Any?> ?? throw new ValueError("The engine gave a type text that names no type.");
 
     // The engine gives the class that declares a member by its name.
