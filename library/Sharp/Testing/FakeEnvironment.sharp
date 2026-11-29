@@ -2,7 +2,7 @@ namespace Sharp.Testing;
 
 import Sharp.System.Environment;
 
-// An environment for tests over `arguments`, `variables` and `directory`, so the process's own stay as they are. It
+// An environment for tests over `arguments()`, `variables` and `directory`, so the process's own stay as they are. It
 // runs on one processor of the machine `localhost`.
 public class FakeEnvironment : Environment
 {
@@ -19,7 +19,7 @@ public class FakeEnvironment : Environment
         this.directory = directory;
     }
 
-    public override List<string> arguments => this.commandLine;
+    public override List<string> arguments() => this.commandLine;
 
     public override string? variable(string name) => this.values.get(name);
 

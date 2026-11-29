@@ -7,7 +7,7 @@ extern Internal.processorCount uses Environment;
 // The process's own arguments and environment, and the machine it runs on.
 public effect class SystemEnvironment : Environment
 {
-    public override List<string> arguments => SystemEnvironment.commandLine();
+    public override List<string> arguments() => SystemEnvironment.commandLine();
 
     public override string? variable(string name) => global.getenv(name) is string value ? value : null;
 

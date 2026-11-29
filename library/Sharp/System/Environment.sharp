@@ -4,7 +4,7 @@ namespace Sharp.System;
 // ones, and a test passes a `Sharp.Testing.FakeEnvironment`.
 public effect abstract class Environment
 {
-    public abstract List<string> arguments { get; }
+    public abstract List<string> arguments();
 
     public abstract string? variable(string name);
 
