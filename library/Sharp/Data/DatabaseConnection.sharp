@@ -1,0 +1,74 @@
+namespace Sharp.Data;
+
+import PDO;
+import PDOException;
+import PDOStatement;
+
+// What every provider of `Database` shares: the connection `open` makes, opened on its first use and kept, since
+// building an object has no effect, spec section 29, and the statements each provider runs on it. A failing statement
+// throws `PDOException`, a `RuntimeException`.
+internal class DatabaseConnection<TConnection : PDO>
+{
+    private TConnection? opened = null;
+
+    public DatabaseConnection(private Function<TConnection() uses Database> open) { }
+
+    public List<Map<string, Any?>> query(string sql, List<Any?> parameters)
+    {
+        const statement = this.run("Database.query", sql, parameters);
+        List<Map<string, Any?>> rows = [];
+        while (this.next(statement) is Map<string, Any?> row) {
+            rows.add(row);
+        }
+
+        return rows;
+    }
+
+    public Map<string, Any?>? queryFirst(string sql, List<Any?> parameters)
+        => this.next(this.run("Database.queryFirst", sql, parameters));
+
+    public Any? scalar(string sql, List<Any?> parameters)
+        => this.run("Database.scalar", sql, parameters).fetch(PDO.FETCH_NUM) is List<Any?> row ? row[0] : null;
+
+    public int execute(string sql, List<Any?> parameters) => this.run("Database.execute", sql, parameters).rowCount();
+
+    public void commit()
+    {
+        this.connected().commit();
+    }
+
+    public void rollback()
+    {
+        this.connected().rollBack();
+    }
+
+    // The connection, opened on the first call and kept.
+    public TConnection connected()
+    {
+        if (this.opened is TConnection open) {
+            return open;
+        }
+        try {
+            const open = this.open();
+            this.opened = open;
+
+            return open;
+        } catch (PDOException failure) {
+            throw new RuntimeException(`Database: cannot connect: ${failure.getMessage()}`);
+        }
+    }
+
+    private PDOStatement run(string member, string sql, List<Any?> parameters)
+    {
+        if (this.connected().prepare(sql) is not PDOStatement statement) {
+            throw new RuntimeException(`${member}: the database cannot run "${sql}"`);
+        }
+        statement.execute(parameters);
+
+        return statement;
+    }
+
+    // The statement's next row, null after the last.
+    private Map<string, Any?>? next(PDOStatement statement)
+        => statement.fetch(PDO.FETCH_ASSOC) is Map<string, Any?> row ? row : null;
+}

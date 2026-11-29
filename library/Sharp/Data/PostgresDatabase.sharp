@@ -2,14 +2,15 @@ namespace Sharp.Data;
 
 import Sharp.Time.Duration;
 
-// A PostgreSQL database: a `Database` that also listens on channels and waits for what a `NOTIFY` sends them. A module
-// binds `SystemPostgresDatabase` to a connection, and a test passes a `Sharp.Testing.FakePostgresDatabase`.
-public effect abstract class PostgresDatabase : Database
+// A PostgreSQL database: a `Database` that also listens on channels and waits for what a `NOTIFY` sends them. Waiting
+// on a notification talks to the same database, so `listen` and `wait` have the effect `Database`. A module binds
+// `SystemPostgresDatabase` to a connection, and a test passes a `Sharp.Testing.FakePostgresDatabase`.
+public abstract class PostgresDatabase : Database
 {
     // Listens on `channel`, so `wait` gives what each `NOTIFY` sends it from then on.
-    public abstract void listen(string channel);
+    public abstract void listen(string channel) uses Database;
 
     // The next notification on a channel `listen` named, or null when none arrives within `timeout`. A null timeout
     // waits until one arrives.
-    public abstract Notification? wait(Duration? timeout = null);
+    public abstract Notification? wait(Duration? timeout = null) uses Database;
 }

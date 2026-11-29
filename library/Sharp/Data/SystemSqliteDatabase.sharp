@@ -1,0 +1,48 @@
+namespace Sharp.Data;
+
+import PDO;
+import PDOException;
+import Pdo.Sqlite;
+
+// A SQLite database. It opens its file on its first use, since building an object has no effect, spec section 29.
+public effect class SystemSqliteDatabase : Database
+{
+    private DatabaseConnection<Sqlite> database;
+
+    // The database's file, or ":memory:" for one that lives as long as the object. A module sets it.
+    public SystemSqliteDatabase(string path)
+    {
+        this.database = new DatabaseConnection<Sqlite>(
+            () => new Sqlite("sqlite:" + path, null, null, [PDO.ATTR_ERRMODE: PDO.ERRMODE_EXCEPTION])
+        );
+    }
+
+    public override List<Map<string, Any?>> query(string sql, List<Any?> parameters = []) => this.database.query(sql, parameters);
+
+    public override Map<string, Any?>? queryFirst(string sql, List<Any?> parameters = [])
+        => this.database.queryFirst(sql, parameters);
+
+    public override Any? scalar(string sql, List<Any?> parameters = []) => this.database.scalar(sql, parameters);
+
+    public override int execute(string sql, List<Any?> parameters = []) => this.database.execute(sql, parameters);
+
+    // SQLite runs every transaction serializable.
+    protected override void begin()
+    {
+        this.database.connected().beginTransaction();
+    }
+
+    protected override void commit()
+    {
+        this.database.commit();
+    }
+
+    protected override void rollback()
+    {
+        this.database.rollback();
+    }
+
+    // SQLITE_BUSY, which SQLite gives a writer another transaction's write blocks.
+    protected override bool conflicted(Throwable failure)
+        => failure is PDOException refused && refused.errorInfo is Map<int|string, Any?> info && info.get(1) == 5;
+}

@@ -6,8 +6,9 @@ extern Internal.holdEmits uses none;
 extern Internal.releaseEmits uses Events;
 extern Internal.dropEmits uses none;
 
-// A SQL database. A row is a `Map<string, Any?>`, which a struct's `parse` turns into a typed value. A module binds
-// `SystemDatabase` to a connection, and a test passes a `Sharp.Testing.FakeDatabase`.
+// A SQL database. A row is a `Map<string, Any?>`, which a struct's `parse` turns into a typed value. A module binds the
+// provider of its database, `SystemPostgresDatabase`, `SystemMySqlDatabase` or `SystemSqliteDatabase`, and a test
+// passes a `Sharp.Testing.FakeDatabase`.
 public effect abstract class Database
 {
     // How many times `transaction` runs a body that conflicts with another transaction before it throws.

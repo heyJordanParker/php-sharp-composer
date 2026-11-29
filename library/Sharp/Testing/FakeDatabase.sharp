@@ -6,6 +6,10 @@ import Sharp.Data.Database;
 // changes, and no SQL runs.
 public class FakeDatabase : Database
 {
+    // Each statement, in call order, as its SQL followed by its parameters. A `transaction` adds "BEGIN", then
+    // "COMMIT" or "ROLLBACK".
+    public List<List<Any?>> ran { get; private set; } = [];
+
     private FakeAnswers answers;
 
     public FakeDatabase(List<List<Map<string, Any?>>> results = [])
@@ -13,32 +17,51 @@ public class FakeDatabase : Database
         this.answers = new FakeAnswers("FakeDatabase", results);
     }
 
-    // Each statement, in call order, as its SQL followed by its parameters. A `transaction` adds "BEGIN", then
-    // "COMMIT" or "ROLLBACK".
-    public List<List<Any?>> ran => this.answers.ran;
+    public override List<Map<string, Any?>> query(string sql, List<Any?> parameters = [])
+    {
+        const rows = this.answers.query(sql);
+        this.ran.add([sql, ...parameters]);
 
-    public override List<Map<string, Any?>> query(string sql, List<Any?> parameters = []) => this.answers.query(sql, parameters);
+        return rows;
+    }
 
     public override Map<string, Any?>? queryFirst(string sql, List<Any?> parameters = [])
-        => this.answers.queryFirst(sql, parameters);
+    {
+        const row = this.answers.queryFirst(sql);
+        this.ran.add([sql, ...parameters]);
 
-    public override Any? scalar(string sql, List<Any?> parameters = []) => this.answers.scalar(sql, parameters);
+        return row;
+    }
 
-    public override int execute(string sql, List<Any?> parameters = []) => this.answers.execute(sql, parameters);
+    public override Any? scalar(string sql, List<Any?> parameters = [])
+    {
+        const value = this.answers.scalar(sql);
+        this.ran.add([sql, ...parameters]);
+
+        return value;
+    }
+
+    public override int execute(string sql, List<Any?> parameters = [])
+    {
+        const changed = this.answers.execute(sql);
+        this.ran.add([sql, ...parameters]);
+
+        return changed;
+    }
 
     protected override void begin()
     {
-        this.answers.step("BEGIN");
+        this.ran.add(["BEGIN"]);
     }
 
     protected override void commit()
     {
-        this.answers.step("COMMIT");
+        this.ran.add(["COMMIT"]);
     }
 
     protected override void rollback()
     {
-        this.answers.step("ROLLBACK");
+        this.ran.add(["ROLLBACK"]);
     }
 
     // No other transaction runs on a fake, so none conflicts.
