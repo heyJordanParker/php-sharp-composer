@@ -5,21 +5,24 @@ import Sharp.Internal.NamesMember;
 
 extern Internal.createDelegate uses none;
 extern Internal.createInvoker uses none;
+extern Internal.makeGenericMethod uses none;
 extern Internal.methodFacts uses none;
 extern Internal.methodType uses none;
+extern Internal.methodTypeParameters uses none;
 extern Internal.methodVisibility uses none;
 extern Internal.parameters uses none;
 // A method a class declares, as `Class<T>.methods()` gives it, spec section 25: the class that declares it, its name,
 // its modifiers, its visibility, its result type as declared, `void` for a `void` method, and its parameters. A method
 // is virtual when a subclass may replace it: a PHP# one that is `virtual`, `abstract` or an `override` not `final`, and
 // a plain PHP one PHP doesn't mark `final` or `private`, spec section 22. The engine creates it, for the class value it
-// was read from.
+// was read from, with the type arguments `makeGenericMethod` gave it, none until then.
 public class Method
 {
     internal Method(
         private Class<Any?> readOn,
         public Class<Object> declaringClass { get; },
-        [NamesMember] public string name { get; }
+        [NamesMember] public string name { get; },
+        private List<Class<Any?>> typeArguments
     ) { }
 
     // Each modifier and the visibility are read when asked for, as `ReflectionMethod::isStatic()` reads its flags.
@@ -45,6 +48,23 @@ public class Method
     // The method's parameters, in order, read when asked for, as `ReflectionMethod::getParameters()` reads them.
     public List<Parameter> parameters() => Internal.parameters(this.readOn, this.name);
 
+    // The type parameters the method declares of its own, in order, as `Class<T>.typeParameters()` gives a class's: each
+    // a class value with its name and its `bound()`. A method that declares none gives an empty list.
+    public List<Class<Any?>> typeParameters()
+        => Internal.methodTypeParameters(this.declaringClass, this.name).map(ClassMembers.classValue);
+
+    // The method with `arguments` as its own type arguments, as `makeGenericType` makes a generic type, so a delegate
+    // or an invoker of it runs the method with them, as a call that writes them does. It throws
+    // InvalidArgumentException, as `makeGenericType` does, when `arguments` has another count than the method has type
+    // parameters, and when an argument falls outside its parameter's bound.
+    public Method makeGenericMethod(List<Class<Any?>> arguments)
+        => new Method(
+            this.readOn,
+            this.declaringClass,
+            this.name,
+            Internal.makeGenericMethod(this.declaringClass, this.name, arguments).map(ClassMembers.classValue)
+        );
+
     // A value of the function type `TFunction` that calls the method, as `Function<Relation(Order) uses Database>`: an
     // instance method takes its receiver as the type's first parameter, and a static one takes none and runs on the
     // class it was read from. The calling code reaches the method as a direct call would. The method's parameters,
@@ -52,9 +72,11 @@ public class Method
     // ValueError naming the one that doesn't. The method's effects are those its body has, spec section 29, so a call of
     // the value has only those `TFunction` lists, and making it is pure. A plain PHP method has those its `extern` lines
     // declare, and may have every effect without one. A call on a receiver whose override has an effect the type
-    // doesn't list throws ValueError.
+    // doesn't list throws ValueError. A generic method runs with the type arguments `makeGenericMethod` gave it, and
+    // its parameters and result take them, so `TFunction` names the types they close to. One it gave none throws
+    // ValueError.
     public TFunction createDelegate<TFunction>()
-        => Internal.createDelegate(this.readOn, this.declaringClass, this.name, typeof(TFunction));
+        => Internal.createDelegate(this.readOn, this.declaringClass, this.name, typeof(TFunction), this.typeArguments);
 
     // A value of the function type `TFunction` that calls the method with a list of arguments, as
     // `Function<Any?(Object, List<Any?>) uses Database>`: an instance method takes its receiver, then the `List<Any?>`,
@@ -63,9 +85,10 @@ public class Method
     // making it is pure. A call checks each value of the list against the parameter at its place, as a direct call does,
     // and throws TypeError naming the one it doesn't fit. A parameter the list leaves out takes its default when that
     // runs no code, as `Parameter.defaultValue()` reads it, and the call throws ValueError for one that runs code and
-    // ArgumentCountError for a required one or a value past the last parameter.
+    // ArgumentCountError for a required one or a value past the last parameter. A generic method runs with the type
+    // arguments `makeGenericMethod` gave it, as `createDelegate`'s does, and one it gave none throws ValueError.
     public TFunction createInvoker<TFunction>()
-        => Internal.createInvoker(this.readOn, this.declaringClass, this.name, typeof(TFunction));
+        => Internal.createInvoker(this.readOn, this.declaringClass, this.name, typeof(TFunction), this.typeArguments);
 
     // The attributes of the method of the class `TAttribute` or of a class that extends or implements it, as
     // `Class<T>.attributes()` gives a class's.
