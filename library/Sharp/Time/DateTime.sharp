@@ -90,7 +90,7 @@ public struct DateTime : string
             return null;
         }
         const instantText = global.substr(text, 0, open);
-        if (Instant.parse(instantText).ok() is not Instant instant || TimeZone.tryOf(global.substr(text, open + 1, -1)) is not TimeZone zone) {
+        if (Instant.parse(instantText).ok() is not Instant instant || TimeZone.parse(global.substr(text, open + 1, -1)).ok() is not TimeZone zone) {
             return null;
         }
         const parsed = new DateTime(instant, zone);

@@ -23,7 +23,7 @@ public static class PhpDates
         {
             const name = value.getTimezone().getName();
             const isZeroOffset = value.getOffset() == 0 && (global.str_starts_with(name, "+") || global.str_starts_with(name, "-"));
-            if (!isZeroOffset && TimeZone.tryOf(name) is TimeZone zone) {
+            if (!isZeroOffset && TimeZone.parse(name).ok() is TimeZone zone) {
                 return new DateTime(value.toInstant(), zone);
             }
             if (value.getOffset() != 0) {

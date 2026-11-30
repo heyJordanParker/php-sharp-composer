@@ -6,12 +6,14 @@ public static class Serialized
 {
     public static string encode(Any? value) => global.serialize(value);
 
-    // null for text it cannot read, or with data after the value. An object of a class `allowedClasses` leaves out
-    // comes back incomplete. A class is named as PHP# writes it, as `Shop.Crate`.
-    public static Any? decode(string text, List<string> allowedClasses = [])
+    // An `Err` for text it cannot read, or with data after the value, so a stored null is `Ok(null)`. An object of a
+    // class `allowedClasses` leaves out comes back incomplete. A class is named as PHP# writes it, as `Shop.Crate`.
+    public static Result<Any?, ParseError> decode(string text, List<string> allowedClasses = [])
     {
         global.error_clear_last();
         const value = global.unserialize(text, ["allowed_classes": allowedClasses.map(name => global.strtr(name, ".", "\\"))]);
-        return global.error_get_last() == null ? value : null;
+        return global.error_get_last() == null
+            ? Result.Ok(value)
+            : Result.Err(new ParseError(["": `\`Serialized.decode\` reads one value of PHP's serialized text, such as "i:5;", and the text is not one.`]));
     }
 }

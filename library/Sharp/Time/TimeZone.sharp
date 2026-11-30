@@ -5,28 +5,38 @@ import DateTimeZone;
 
 // A region's rules for its clocks, named exactly as the IANA time zone database names it, such as "Europe/Sofia", or
 // by one of its older names, such as "Europe/Kiev", or a fixed offset from UTC, such as "+03:00". The name is the
-// zone's one field, so two zones of one name are `==`.
-public struct TimeZone
+// zone's one field, so two zones of one name are `==`, and it stores as its name, which `parse` reads back.
+public struct TimeZone : string
 {
     public TimeZone(public string name { get; })
     {
-        if (!TimeZone.isName(name)) {
-            throw new ValueError(global.in_array(name, global.timezone_identifiers_list(DateTimeZone.ALL_WITH_BC), true)
-                ? `\`TimeZone\` takes a zone with the time zone database's rules, and PHP reads "${name}" as a fixed abbreviation without them. Name the region instead, such as "Europe/Brussels". \`TimeZone.tryOf\` gives null for it instead.`
-                : `\`TimeZone\` takes a name from the time zone database, such as "Europe/Sofia", or an offset from -18:00 to +18:00, such as "+03:00", and "${name}" is neither. \`TimeZone.tryOf\` gives null for it instead.`);
+        if (TimeZone.problem(name, "TimeZone") is string problem) {
+            throw new ValueError(`${problem} \`TimeZone.parse\` gives an \`Err\` for it instead.`);
         }
     }
+
+    public string value => this.name;
 
     public static TimeZone utc => new TimeZone("UTC");
 
     // The database's current names, each one `TimeZone` takes.
     public static List<string> names() => global.array_values(global.timezone_identifiers_list()).filter((string name) => TimeZone.databaseNames.contains(name));
 
-    public static TimeZone? tryOf(string name) => TimeZone.isName(name) ? new TimeZone(name) : null;
+    public static Result<TimeZone, ParseError> parse(string name)
+        => TimeZone.problem(name, "TimeZone.parse") is string problem ? Result.Err(new ParseError(["": problem])) : Result.Ok(new TimeZone(name));
 
-    // Whether `name` is a name of the database, or an offset written `+HH:MM` or `-HH:MM` within ±18:00.
-    private static bool isName(string name)
-        => TimeZone.databaseNames.contains(name) || global.preg_match("/\\A[+-](?:(?:0[0-9]|1[0-7]):[0-5][0-9]|18:00)\\z/", name) == 1;
+    // Why `subject` refuses `name`, or null for a name of the database or an offset written `+HH:MM` or `-HH:MM` within
+    // ±18:00.
+    private static string? problem(string name, string subject)
+    {
+        if (TimeZone.databaseNames.contains(name) || global.preg_match("/\\A[+-](?:(?:0[0-9]|1[0-7]):[0-5][0-9]|18:00)\\z/", name) == 1) {
+            return null;
+        }
+
+        return global.in_array(name, global.timezone_identifiers_list(DateTimeZone.ALL_WITH_BC), true)
+            ? `\`${subject}\` takes a zone with the time zone database's rules, and PHP reads "${name}" as a fixed abbreviation without them. Name the region instead, such as "Europe/Brussels".`
+            : `\`${subject}\` takes a name from the time zone database, such as "Europe/Sofia", or an offset from -18:00 to +18:00, such as "+03:00", and "${name}" is neither.`;
+    }
 
     // The offset of a zone whose clocks never change: "+03:00", "UTC" and "Etc/GMT-3" each have one, and a zone the
     // database gives any change of offset, as "Europe/Sofia", has none. PHP's rules list each change, and none for a

@@ -170,8 +170,12 @@ public static class StringMembers
         // The text's UTF-8 bytes, spec section 18, as `length()`, `substring()` and `codePoints()` read it as characters.
         public Bytes toBytes() => Bytes.held(text);
 
-        // PHP reads a blank line as `[null]`, the one row whose field is no string.
-        public List<string> parseCsv() => global.str_getcsv(text, ",", "\"", "") as List<string> ?? [""];
+        // One CSV record of RFC 4180, as `toCsv()` writes it: each field is quoted, with each quote doubled, or holds no
+        // quote. PHP reads a blank line as `[null]`, the one row whose field is no string.
+        public Result<List<string>, ParseError> parseCsv()
+            => global.preg_match("/\\A(?:\"(?:[^\"]|\"\")*\"|[^\",]*)(?:,(?:\"(?:[^\"]|\"\")*\"|[^\",]*))*\\z/", text) == 1
+                ? Result.Ok(global.str_getcsv(text, ",", "\"", "") as List<string> ?? [""])
+                : Result.Err(new ParseError(["": `\`string.parseCsv\` reads one CSV record, such as "a,\\"b, c\\"", and "${text}" is not one.`]));
 
         // Each character class member is true when the text holds a character and every character is in the class, so
         // `"".isLetter()` is false.

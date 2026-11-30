@@ -243,8 +243,8 @@ public static class ListMembers
 
     extension(List<string> fields)
     {
-        // The fields as one CSV record of RFC 4180, which `parseCsv()` reads back: a field that holds a comma, a quote or
-        // a line break is quoted, with each quote doubled.
+        // The fields as one CSV record of RFC 4180, which `parseCsv()` reads back as an `Ok`: a field that holds a comma,
+        // a quote or a line break is quoted, with each quote doubled.
         public string toCsv()
             => global.implode(",", fields.map((string field) => global.strpbrk(field, ",\"\r\n") is string ? `"${global.str_replace("\"", "\"\"", field)}"` : field));
     }

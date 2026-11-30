@@ -4,6 +4,8 @@ public static class Hex
 {
     public static string encode(Bytes data) => global.bin2hex(data.data);
 
-    public static Bytes decode(string text)
-        => global.hex2bin(text) is string data ? Bytes.held(data) : throw new ValueError("Hex.decode: the text is not hexadecimal with an even length");
+    public static Result<Bytes, ParseError> decode(string text)
+        => global.hex2bin(text) is string data
+            ? Result.Ok(Bytes.held(data))
+            : Result.Err(new ParseError(["": `\`Hex.decode\` reads hexadecimal text of even length, such as "0aff", and the text is not.`]));
 }

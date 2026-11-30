@@ -2,7 +2,6 @@ namespace Sharp.Encoding;
 
 import Sharp.Internal;
 import Sharp.Internal.ParsesTypeArgument;
-import Sharp.Net.Url;
 
 public static class Query
 {
@@ -12,8 +11,13 @@ public static class Query
     // holds one `ParseError` that lists every bad field.
     [ParsesTypeArgument]
     public static Result<T, ParseError> parse<T>(string query)
-        => Internal.parseAs(typeof(T), Query.read(query), true);
+        => Internal.parseAs(typeof(T), Query.values(query), true);
 
-    // The value query text holds, its read before `parse` builds `T`.
-    private static Map<int|string, Any?> read(string query) => Url.parseQuery(query);
+    // The values query text holds, as `Query.values("a=1&b[]=2")` gives `["a": "1", "b": ["2"]]`.
+    public static Map<int|string, Any?> values(string text)
+    {
+        Map<int|string, Any?> values = [:];
+        global.parse_str(text, values);
+        return values;
+    }
 }

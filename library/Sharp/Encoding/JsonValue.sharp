@@ -11,9 +11,34 @@ public struct JsonValue : JsonSerializable
 {
     public JsonValue(public Any? value { get; }) { }
 
-    // Any value, as a field `parse` reads gives it, spec section 10: a `JsonValue` field holds the value under its key,
-    // whatever JSON value it is.
-    public static JsonValue parse(Any? value) => new JsonValue(value);
+    // A value JSON can hold, as a field `parse` reads gives it, spec section 10: a `JsonValue` field holds the value
+    // under its key, whatever JSON value it is. An `Err` names the first part JSON can't hold by its path, as
+    // `["items"][1]`.
+    public static Result<JsonValue, ParseError> parse(Any? value)
+        => JsonValue.problem(value, "") is ParseError error ? Result.Err(error) : Result.Ok(new JsonValue(value));
+
+    // The first part of `value` JSON can't hold, under `path`, or null when JSON can hold all of it.
+    private static ParseError? problem(Any? value, string path)
+    {
+        if (value is null || value is bool || value is int || value is string || (value is float number && global.is_finite(number))) {
+            return null;
+        }
+        if (value is Map<int|string, Any?> parts) {
+            const isList = global.array_is_list(parts);
+            for (const [key, part] of parts) {
+                if (JsonValue.problem(part, isList ? `${path}[${key}]` : `${path}["${key}"]`) is ParseError error) {
+                    return error;
+                }
+            }
+
+            return null;
+        }
+        const held = value is float number ? (global.is_nan(number) ? "NAN" : (number > 0 ? "INF" : "-INF")) : global.strtr(global.get_debug_type(value), "\\", ".");
+        Map<string, string> fields = [:];
+        fields[path] = `\`JsonValue.parse\` reads a value JSON can hold: null, a bool, an int, a finite float, a string, or a List or Map of them, and this one holds ${held}.`;
+
+        return new ParseError(fields);
+    }
 
     public static bool operator ==(JsonValue a, JsonValue b) => Internal.equals(a.value, b.value);
 

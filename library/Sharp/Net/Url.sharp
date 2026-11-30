@@ -1,5 +1,7 @@
 namespace Sharp.Net;
 
+import Sharp.Encoding.Query;
+
 // An absolute URL, split into its parts as RFC 3986 names them. Each part keeps its percent-encoding, and `decode`
 // reads one.
 public struct Url : string
@@ -41,7 +43,7 @@ public struct Url : string
 
     private static string? part(Map<string, int|string> parts, string name) => parts.get(name) is string text ? text : null;
 
-    public Map<int|string, Any?> queryValues() => Url.parseQuery(this.query ?? "");
+    public Map<int|string, Any?> queryValues() => Query.values(this.query ?? "");
 
     public string toString()
     {
@@ -62,11 +64,4 @@ public struct Url : string
     public static string buildQuery(Map<string, Any?> values) => global.http_build_query(values);
 
     public static bool isValid(string url) => global.filter_var(url, global.FILTER_VALIDATE_URL) is string;
-
-    public static Map<int|string, Any?> parseQuery(string query)
-    {
-        Map<int|string, Any?> values = [:];
-        global.parse_str(query, values);
-        return values;
-    }
 }
