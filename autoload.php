@@ -15,16 +15,12 @@ if (function_exists('Sharp\Internal\readModule')) {
 // Spec section 23: the global functions `[Export]` methods give, which the plugin writes at each dump, are declared here,
 // before the app's own code and before a library that requires PHP# loads.
 $ownVendorDir = dirname(__DIR__, 2);
-$vendorDirs = ClassLoader::getRegisteredLoaders();
-$classMap = [];
-if (isset($vendorDirs[$ownVendorDir])) {
-    $classMap = @include $ownVendorDir . '/composer/autoload_sharp.php';
-    if ($classMap === false || (@include_once $ownVendorDir . '/composer/autoload_sharp_exports.php') === false) {
-        throw new Error("This project's Composer didn't run the PHP# plugin, which writes vendor/composer/autoload_sharp.php. Allow heyjordanparker/php-sharp-composer in composer.json's config.allow-plugins, then run composer install.");
+$classMap = (@include $ownVendorDir . '/composer/autoload_sharp.php') ?: [];
+@include_once $ownVendorDir . '/composer/autoload_sharp_exports.php';
+foreach (array_keys(ClassLoader::getRegisteredLoaders()) as $vendorDir) {
+    if ($vendorDir === $ownVendorDir) {
+        continue;
     }
-    unset($vendorDirs[$ownVendorDir]);
-}
-foreach (array_keys($vendorDirs) as $vendorDir) {
     if (is_file($file = $vendorDir . '/composer/autoload_sharp.php')) {
         $classMap += require $file;
     }
