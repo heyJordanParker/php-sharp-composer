@@ -12,19 +12,22 @@ if (function_exists('Sharp\Internal\readModule')) {
     \Sharp\Internal\readModule(__DIR__ . '/library/Sharp/Module.sharp');
 }
 
-// Spec section 23: the global functions `[Export]` methods give, which the plugin writes at each dump, are declared here,
-// before the app's own code and before a library that requires PHP# loads.
-$ownVendorDir = dirname(__DIR__, 2);
-$classMap = (@include $ownVendorDir . '/composer/autoload_sharp.php') ?: [];
-@include_once $ownVendorDir . '/composer/autoload_sharp_exports.php';
-foreach (array_keys(ClassLoader::getRegisteredLoaders()) as $vendorDir) {
-    if ($vendorDir === $ownVendorDir) {
-        continue;
+// Each project whose Composer autoloader is registered, and the one this package is installed in, by the folder of its
+// root package as Composer's installed.php records it. mago compile writes each project's class map and exported
+// functions into its .sharp folder.
+$projects = [];
+foreach ([dirname(__DIR__, 2), ...array_keys(ClassLoader::getRegisteredLoaders())] as $vendorDir) {
+    if (is_file($file = $vendorDir . '/composer/installed.php')) {
+        $root = (require $file)['root']['install_path'];
+        $projects[realpath($root) ?: $root] = true;
     }
-    if (is_file($file = $vendorDir . '/composer/autoload_sharp.php')) {
-        $classMap += require $file;
-    }
-    if (is_file($file = $vendorDir . '/composer/autoload_sharp_exports.php')) {
+}
+$projects = array_keys($projects);
+
+// Spec section 23: the global functions `[Export]` methods give are declared here, before the app's own code and before
+// a library that requires PHP# loads.
+foreach ($projects as $project) {
+    if (is_file($file = $project . '/.sharp/exports.php')) {
         require_once $file;
     }
 }
@@ -69,12 +72,19 @@ $findFile = static function (string $class): ?string {
     return null;
 };
 
-spl_autoload_register(static function (string $class) use ($includeFile, $classMap, $findFile): void {
+// The class maps are read at the first lookup, so a fresh clone whose first compile runs after this file loads finds
+// its classes.
+spl_autoload_register(static function (string $class) use ($includeFile, $projects, $findFile): void {
     static $missing = [];
+    static $classMap = null;
     if (isset($missing[$class])) {
         return;
     }
 
+    $classMap ??= array_merge(...array_map(
+        static fn (string $project): array => is_file($file = $project . '/.sharp/classes.php') ? require $file : [],
+        $projects,
+    ));
     if (isset($classMap[$class])) {
         $includeFile($classMap[$class]);
 
