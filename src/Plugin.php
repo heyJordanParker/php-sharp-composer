@@ -58,24 +58,21 @@ final class Plugin implements PluginInterface, EventSubscriberInterface
             }
         }
 
-        // `composer run-script post-autoload-dump` runs the event with no flags and dumps no autoloader, so the class map
-        // stays as the last dump wrote it.
+        // `composer run-script post-autoload-dump` runs the event with no flags and dumps no autoloader, so the exports
+        // and the class map stay as the last dump wrote them.
         if (!array_key_exists('optimize', $event->getFlags())) {
             return;
         }
 
         $composerDir = $composer->getConfig()->get('vendor-dir') . '/composer';
-        $classMapFile = $composerDir . '/autoload_sharp.php';
         $filesystem = new Filesystem();
 
-        // Every dump reads each .sharp file for the functions it exports, and an optimized one for its classes too.
-        $optimize = $event->getFlags()['optimize'];
+        // Every dump reads each .sharp file for the functions it exports.
         $generator = $composer->getAutoloadGenerator();
         $packageMap = $generator->buildPackageMap($composer->getInstallationManager(), $composer->getPackage(), $composer->getRepositoryManager()->getLocalRepository()->getCanonicalPackages());
         $excluded = $generator->parseAutoloads($packageMap, $composer->getPackage())['exclude-from-classmap'];
         $exclusion = $excluded === [] ? null : '{(' . implode('|', $excluded) . ')}';
 
-        $classes = [];
         $exports = [];
         foreach (require $composerDir . '/autoload_psr4.php' as $namespace => $dirs) {
             foreach (array_filter($dirs, 'is_dir') as $dir) {
@@ -87,18 +84,13 @@ final class Plugin implements PluginInterface, EventSubscriberInterface
                     }
 
                     $class = $namespace . strtr(substr($file->getPathname(), strlen($dir) + 1, -strlen('.sharp')), '/', '\\');
-                    $declared = self::declaredClasses($file);
-                    if ($class !== ($declared[0] ?? null)) {
+                    if ($class !== self::declaredClass($file)) {
                         continue;
-                    }
-                    if ($optimize) {
-                        $classes += array_fill_keys($declared, $file->getPathname());
                     }
                     $exports += self::exportedFunctions($file, $class);
                 }
             }
         }
-        ksort($classes);
         ksort($exports);
 
         // Spec section 23: each `[Export("name")]` method is the global function `name`, declared when Composer's
@@ -111,44 +103,29 @@ final class Plugin implements PluginInterface, EventSubscriberInterface
         // The file is strict, so an argument crosses into the method's types as PHP# checks them, never PHP's weak mode.
         $filesystem->filePutContentsIfModified($composerDir . '/autoload_sharp_exports.php', "<?php\n\ndeclare(strict_types=1);\n$functions");
 
-        $entries = '';
-        foreach ($classes as $class => $path) {
-            $entries .= '    ' . var_export($class, true) . ' => ' . $filesystem->findShortestPathCode($classMapFile, $path, false, true) . ",\n";
-        }
-        $filesystem->filePutContentsIfModified($classMapFile, "<?php\n\nreturn [\n$entries];\n");
+        $classMapFile = $composerDir . '/autoload_sharp.php';
+        $compiled = $filesystem->findShortestPathCode($classMapFile, getcwd() . '/.sharp/classmap.php', false, true);
+        $filesystem->filePutContentsIfModified($classMapFile, "<?php return (@include $compiled) ?: [];\n");
     }
 
     /**
-     * The classes a .sharp file declares: none when it declares no type named like it, spec section 27, as a module's
-     * or an extern declaration's file, or else the one its namespace and name give, then, when it is an enum with a case
-     * that carries data, the class each case runs as, named in the enum's namespace, as App\PaymentResult\Paid, or, when
-     * it is an interface, the trait of its default bodies, as App\HasDesign\Defaults, spec section 22. An interface
-     * without a default body has no such trait, and its entry finds the interface's file, which declares none.
+     * The class a .sharp file declares: none when it declares no type named like it, spec section 27, as a module's or
+     * an extern declaration's file, or else the one its namespace and name give.
      *
      * A type line may start with attributes, as `[Attribute] public class Marker`, then a type's modifiers. An `extern`
-     * line declares no type, so `extern event Failed;` in Failed.sharp lists nothing.
-     *
-     * @return list<string>
+     * line declares no type, so `extern event Failed;` in Failed.sharp declares none.
      */
-    private static function declaredClasses(SplFileInfo $file): array
+    private static function declaredClass(SplFileInfo $file): ?string
     {
         $code = (string) file_get_contents($file->getPathname());
         $name = $file->getBasename('.sharp');
-        $typeLine = '{^(?:\[.*\]\s*)*(?:(?:public|private|protected|internal|abstract|final|sealed|static|readonly|effect)\s+)*(class|interface|enum|struct|event)\s+' . preg_quote($name) . '\b}m';
-        if (preg_match($typeLine, $code, $type) !== 1) {
-            return [];
+        $typeLine = '{^(?:\[.*\]\s*)*(?:(?:public|private|protected|internal|abstract|final|sealed|static|readonly|effect)\s+)*(?:class|interface|enum|struct|event)\s+' . preg_quote($name) . '\b}m';
+        if (preg_match($typeLine, $code) !== 1) {
+            return null;
         }
         $namespace = preg_match('{^namespace\s+([\w.]+)\s*;}m', $code, $match) === 1 ? strtr($match[1], '.', '\\') . '\\' : '';
-        $class = $namespace . $name;
-        if ($type[1] === 'interface') {
-            return [$class, "$class\\Defaults"];
-        }
-        preg_match_all('{^\s*case\s+(\w+)\s*(\(?)}m', $code, $cases);
-        if ($type[1] !== 'enum' || !in_array('(', $cases[2], true)) {
-            return [$class];
-        }
 
-        return [$class, ...array_map(static fn (string $case): string => "$class\\$case", $cases[1])];
+        return $namespace . $name;
     }
 
     /**
