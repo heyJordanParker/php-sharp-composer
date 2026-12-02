@@ -1,6 +1,9 @@
 namespace Sharp.IO;
 
+import Sharp.Internal;
 import Sharp.Time.Instant;
+
+extern Internal.directoryEntries uses Files;
 
 // The disk's files and folders.
 public effect class SystemFiles : Files
@@ -119,16 +122,12 @@ public effect class SystemFiles : Files
 
     private static Iterable<string> entries(string directory)
     {
-        if (global.scandir(directory) is not List<string> names) {
-            throw new RuntimeException(`Files.walk: "${directory}" cannot be read`);
-        }
-        for (const name of names) {
-            if (name != "." && name != "..") {
-                const path = `${directory}/${name}`;
-                yield path;
-                if (global.is_dir(path) && !global.is_link(path)) {
-                    yield ...SystemFiles.entries(path);
-                }
+        const entries = Internal.directoryEntries(directory) ?? throw new RuntimeException(`Files.walk: "${directory}" cannot be read`);
+        for (const [name, folder] of entries) {
+            const path = `${directory}/${name}`;
+            yield path;
+            if (folder) {
+                yield ...SystemFiles.entries(path);
             }
         }
     }
