@@ -1,11 +1,18 @@
 namespace Sharp.Security;
 
-// A keyed hash that signs bytes, in lowercase hex.
+// A keyed hash that signs bytes, in lowercase hex. Each algorithm is a member of its own, so a program never names a
+// weak one.
 public static class Hmac
 {
-    public static string of(string algorithm, Bytes data, Bytes key) => global.hash_hmac(algorithm, data.data, key.data);
+    public static string sha256(Bytes data, Bytes key) => global.hash_hmac("sha256", data.data, key.data);
 
-    // Whether `signature` is the HMAC of `data`, compared in constant time, as a webhook's signature is checked.
-    public static bool verify(string algorithm, Bytes data, Bytes key, string signature)
-        => global.hash_equals(Hmac.of(algorithm, data, key), signature);
+    public static string sha512(Bytes data, Bytes key) => global.hash_hmac("sha512", data.data, key.data);
+
+    // Whether `signature` is the HMAC-SHA256 of `data`, compared in constant time, as a webhook's signature is checked.
+    public static bool verifySha256(Bytes data, Bytes key, string signature)
+        => global.hash_equals(Hmac.sha256(data, key), signature);
+
+    // Whether `signature` is the HMAC-SHA512 of `data`, compared in constant time.
+    public static bool verifySha512(Bytes data, Bytes key, string signature)
+        => global.hash_equals(Hmac.sha512(data, key), signature);
 }
