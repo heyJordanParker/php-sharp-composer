@@ -3,15 +3,17 @@ namespace Sharp.IO;
 import SplFileObject;
 
 // The process's streams, through PHP's `php://` streams, which every host has, a web server's included, where standard
-// output is the response.
+// output is the response. Each stream is opened by its first use and kept, so each write goes to the one stream.
 public effect class SystemConsole : Console
 {
-    // Standard input, opened by the first read, so each read takes the next line of the one stream.
+    // Standard input, so each read takes the next line of the one stream.
     private SplFileObject? input = null;
+    private SplFileObject? output = null;
+    private SplFileObject? error = null;
 
     public override void write(string text)
     {
-        SystemConsole.put("php://output", text, "write", "standard output");
+        SystemConsole.put(this.output ??= new SplFileObject("php://output", "w"), text, "write", "standard output");
     }
 
     public override void writeLine(string text)
@@ -21,7 +23,7 @@ public effect class SystemConsole : Console
 
     public override void writeError(string text)
     {
-        SystemConsole.put("php://stderr", text, "writeError", "standard error");
+        SystemConsole.put(this.error ??= new SplFileObject("php://stderr", "w"), text, "writeError", "standard error");
     }
 
     public override string? readLine()
@@ -33,9 +35,9 @@ public effect class SystemConsole : Console
         return line == "" ? null : global.rtrim(line, "\r\n");
     }
 
-    private static void put(string stream, string text, string member, string name)
+    private static void put(SplFileObject stream, string text, string member, string name)
     {
-        if (global.file_put_contents(stream, text) != global.strlen(text)) {
+        if (stream.fwrite(text) != global.strlen(text)) {
             throw new RuntimeException(`Console.${member}: ${name} is closed`);
         }
     }
