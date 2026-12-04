@@ -3,6 +3,7 @@ namespace Sharp.Encoding;
 import Sharp.Internal;
 
 extern Internal.equals uses none;
+extern Internal.jsonProblem uses none;
 
 // The value JSON text holds, as `Json.parse` gives it, spec section 24: `null`, a `bool`, an `int`, a `float`, a
 // `string`, a `List` or a `Map<string, …>` of them. Two compare by structure at every depth, so decoded settings or
@@ -18,31 +19,14 @@ public struct JsonValue : JsonSerializable
         => JsonValue.problem(value) is ParseError error ? Result.Err(error) : Result.Ok(new JsonValue(value));
 
     // The first part of `value` JSON can't hold, under its path from `value`, or null when JSON can hold all of it.
-    // The path is built only for a failure, one segment per level on the way back up, so valid JSON builds none.
     private static ParseError? problem(Any? value)
     {
-        if (value is null || value is bool || value is int || value is string || (value is float number && global.is_finite(number))) {
+        const found = Internal.jsonProblem(value);
+        if (found == null) {
             return null;
         }
-        if (value is Map<int|string, Any?> parts) {
-            const isList = global.array_is_list(parts);
-            for (const [key, part] of parts) {
-                if (JsonValue.problem(part) is ParseError error) {
-                    const segment = isList ? `[${key}]` : `["${key}"]`;
-                    Map<string, string> fields = [:];
-                    for (const [path, message] of error.fields) {
-                        fields[`${segment}${path}`] = message;
-                    }
-
-                    return new ParseError(fields);
-                }
-            }
-
-            return null;
-        }
-        const held = value is float number ? (global.is_nan(number) ? "NAN" : (number > 0 ? "INF" : "-INF")) : global.strtr(global.get_debug_type(value), "\\", ".");
         Map<string, string> fields = [:];
-        fields[""] = `\`JsonValue.parse\` reads a value JSON can hold: null, a bool, an int, a finite float, a string, or a List or Map of them, and this one holds ${held}.`;
+        fields[found[0]] = `\`JsonValue.parse\` reads a value JSON can hold: null, a bool, an int, a finite float, a string, or a List or Map of them, and this one holds ${found[1]}.`;
 
         return new ParseError(fields);
     }
