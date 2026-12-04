@@ -2,14 +2,21 @@ namespace Sharp.System;
 
 import Sharp.Time.Duration;
 
-// A program `Process.start` started, which runs while the code goes on. Its input is a pipe, and its output and its
-// error output go to temporary files, so a program that writes a lot never waits on a reader. Each member runs through
-// the `SystemProcess` that started it, so code that holds one has the effect `Process`.
+// A program `Process.start` started, which runs while the code goes on. Its input is a pipe, its output is a pipe a
+// program reads line by line or whole, and its error output goes to a temporary file, so a program that writes a lot of
+// errors never waits on a reader. Each member runs through the `SystemProcess` that started it, so code that holds one
+// has the effect `Process`.
 public class ChildProcess
 {
     private int? exitCode = null;
 
-    internal ChildProcess(private SystemProcess process, private Any handle, private Any? input, private Any output, private Any errorOutput) { }
+    // What the program wrote to its output that no member has given yet.
+    private string received = "";
+
+    // Whether the program's output has ended, so `received` holds the rest of it.
+    private bool outputEnded = false;
+
+    internal ChildProcess(private SystemProcess process, private Any handle, private Any? input, private Any? output, private Any errorOutput) { }
 
     // Writes `text` to the program's input, and waits while the pipe is full. Once the input is closed, it throws
     // `RuntimeException`.
@@ -24,12 +31,43 @@ public class ChildProcess
         this.process.close(this.input);
     }
 
-    // Everything the program writes to its output, once it ends.
+    // The next line of the program's output without its line ending, waiting for it while the program runs. null once
+    // the output has ended.
+    public string? readOutputLine()
+    {
+        while (true) {
+            if (global.strpos(this.received, "\n") is int end) {
+                const line = global.substr(this.received, 0, end);
+                this.received = global.substr(this.received, end + 1);
+
+                return global.rtrim(line, "\r");
+            }
+            if (this.outputEnded) {
+                if (this.received == "") {
+                    return null;
+                }
+                const rest = this.received;
+                this.received = "";
+
+                return rest;
+            }
+            if (this.process.readLine(this.output) is string line) {
+                this.received += line;
+            } else {
+                this.outputEnded = true;
+            }
+        }
+    }
+
+    // Closes the input and gives the program's output to its end, past each line `readOutputLine` gave, then waits for
+    // the program. The output is read before the wait, so a program that fills the pipe never blocks it.
     public string readOutput()
     {
+        this.closeInput();
+        this.readRest();
         this.wait();
 
-        return this.process.written(this.output);
+        return this.received;
     }
 
     // Everything the program writes to its error output, once it ends.
@@ -41,7 +79,8 @@ public class ChildProcess
     }
 
     // Closes the input, waits for the program to end and gives its exit code, -1 for a program a signal ended, as
-    // `Process.run` gives it. Past `timeout`, it ends the program, as `Process.run` does, records -1 and throws
+    // `Process.run` gives it. While it waits, it reads the program's output as it arrives, so a program that fills the
+    // pipe goes on. Past `timeout`, it ends the program, as `Process.run` does, records -1 and throws
     // `RuntimeException`, so `readOutput` and `readError` still give what the program wrote.
     public int wait(Duration? timeout = null)
     {
@@ -49,13 +88,35 @@ public class ChildProcess
             return code;
         }
         this.closeInput();
-        if (this.process.waitFor(this.handle, timeout) is not int code) {
-            this.exitCode = -1;
+        const exited = this.process.waitFor(this.handle, timeout, this);
+        this.exitCode = exited ?? -1;
+        if (exited is not int status) {
             throw new RuntimeException("ChildProcess.wait: the program ran past its timeout");
         }
-        this.exitCode = code;
 
-        return code;
+        return status;
+    }
+
+    // Reads the program's output to its end, past what was read already.
+    internal void readRest()
+    {
+        if (!this.outputEnded) {
+            this.received += this.process.readAll(this.output);
+            this.outputEnded = true;
+        }
+    }
+
+    // Reads what the program wrote to its output since the last read, without waiting.
+    internal void drain()
+    {
+        if (this.outputEnded) {
+            return;
+        }
+        if (this.process.readAvailable(this.output) is string text) {
+            this.received += text;
+        } else {
+            this.outputEnded = true;
+        }
     }
 
     // Ends the program at once, with SIGKILL. A program that was waited for already is left as it is.

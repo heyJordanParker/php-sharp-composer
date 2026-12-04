@@ -32,18 +32,17 @@ public effect class SystemProcess : Process
 
     public override ChildProcess start(string program, List<string> arguments = [])
     {
-        const output = global.tmpfile();
         const errorOutput = global.tmpfile();
-        if (output is bool || errorOutput is bool) {
+        if (errorOutput is bool) {
             throw new RuntimeException("Process.start: no temporary file can be created");
         }
         Map<int, Any> pipes = [:];
-        const process = global.proc_open([program, ...arguments], [0: ["pipe", "r"], 1: output, 2: errorOutput], pipes, null, null, ["create_process_group": true]);
+        const process = global.proc_open([program, ...arguments], [0: ["pipe", "r"], 1: ["pipe", "w"], 2: errorOutput], pipes, null, null, ["create_process_group": true]);
         if (process is bool) {
             throw new RuntimeException(`Process.start: ${program} cannot start`);
         }
 
-        return new ChildProcess(this, process, pipes.get(0), output, errorOutput);
+        return new ChildProcess(this, process, pipes.get(0), pipes.get(1), errorOutput);
     }
 
     // Writes all of `text` to the pipe `input`, or throws once it is closed.
@@ -79,8 +78,8 @@ public effect class SystemProcess : Process
     }
 
     // Waits for the program to end, and gives its exit code, -1 for a program a signal ended, as PHP reports it. Past
-    // `timeout`, it ends the program and gives null.
-    internal int? waitFor(Any process, Duration? timeout = null)
+    // `timeout`, it ends the program and gives null. A `child`'s output is read on each turn of the wait, so a child that fills its pipe goes on.
+    internal int? waitFor(Any process, Duration? timeout = null, ChildProcess? child = null)
     {
         if (!global.is_resource(process)) {
             throw new RuntimeException("Process: the program was waited for already");
@@ -94,15 +93,63 @@ public effect class SystemProcess : Process
                 if (status.get("pid") is int pid) {
                     global.posix_kill(-pid, 15);
                 }
+                child?.readRest();
                 global.proc_close(process);
                 return null;
             }
+            child?.drain();
             global.usleep(1_000);
             status = global.proc_get_status(process);
         }
+        // proc_close closes the child's pipes, so the rest of its output is read first.
+        child?.readRest();
         global.proc_close(process);
 
         return status.get("exitcode") is int code ? code : -1;
+    }
+
+    // The next line of the pipe `output` with its line ending, waiting for it. null once the output has ended.
+    internal string? readLine(Any? output)
+    {
+        if (!global.is_resource(output)) {
+            return null;
+        }
+        if (global.fgets(output) is string line) {
+            return line;
+        }
+        global.fclose(output);
+
+        return null;
+    }
+
+    // The rest of the pipe `output`, read to its end.
+    internal string readAll(Any? output)
+    {
+        if (!global.is_resource(output)) {
+            return "";
+        }
+        const text = global.stream_get_contents(output) is string read ? read : "";
+        global.fclose(output);
+
+        return text;
+    }
+
+    // What the pipe `output` holds now, "" when nothing arrived, read without waiting. null once the output has ended.
+    internal string? readAvailable(Any? output)
+    {
+        if (!global.is_resource(output)) {
+            return null;
+        }
+        global.stream_set_blocking(output, false);
+        const text = global.fread(output, 65_536);
+        global.stream_set_blocking(output, true);
+        if ((text is not string || text == "") && global.feof(output)) {
+            global.fclose(output);
+
+            return null;
+        }
+
+        return text is string chunk ? chunk : "";
     }
 
     // All a program wrote to the temporary file `file`.
