@@ -1,0 +1,15 @@
+namespace Sharp.Net;
+
+// The request a web front controller's `main` runs for under php-http, and the response it writes, spec section 27.
+public final class HttpContext
+{
+    public HttpRequest request { get; }
+
+    public HttpResponseWriter response { get; }
+
+    public HttpContext(HttpRequest request, HttpResponseWriter response)
+    {
+        this.request = request;
+        this.response = response;
+    }
+}

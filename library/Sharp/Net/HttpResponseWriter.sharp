@@ -1,0 +1,41 @@
+namespace Sharp.Net;
+
+import Sharp.Internal;
+
+extern Internal.writeResponse uses Console;
+
+// The response of the request php-http runs, spec section 27: its status, headers and cookies, and its body, which
+// only `write` adds to. A line break in a header's or a cookie's name or value would start a header of its own, so it
+// is refused, as `HttpRequest` refuses one.
+public final class HttpResponseWriter
+{
+    public void status(int code) => global.http_response_code(code);
+
+    public void header(string name, string value)
+    {
+        HttpResponseWriter.refuseLineBreaks("header", name, value);
+        global.header(`${name}: ${value}`);
+    }
+
+    public void cookie(string name, string value)
+    {
+        HttpResponseWriter.refuseLineBreaks("cookie", name, value);
+        global.setcookie(name, value);
+    }
+
+    public void write(string text) => Internal.writeResponse(text);
+
+    public void flush() => global.flush();
+
+    public void finish() => global.fastcgi_finish_request();
+
+    private static void refuseLineBreaks(string kind, string name, string value)
+    {
+        if (global.strpbrk(name, "\r\n") is string) {
+            throw new ValueError(`HttpResponseWriter: a ${kind} name holds a line break`);
+        }
+        if (global.strpbrk(value, "\r\n") is string) {
+            throw new ValueError(`HttpResponseWriter: the value of the ${kind} "${name}" holds a line break`);
+        }
+    }
+}
