@@ -25,19 +25,19 @@ public class Method
         private List<Class<Any?>> typeArguments
     ) { }
 
-    // Each modifier and the visibility are read when asked for, as `ReflectionMethod::isStatic()` reads its flags.
-    public bool isStatic => Internal.methodFacts(this.readOn, this.name)[0];
+    // Each modifier and the visibility are read once and kept, spec section 25.
+    public lazy bool isStatic => Internal.methodFacts(this.readOn, this.name)[0];
 
-    public bool isVirtual => Internal.methodFacts(this.readOn, this.name)[1];
+    public lazy bool isVirtual => Internal.methodFacts(this.readOn, this.name)[1];
 
-    public bool isAbstract => Internal.methodFacts(this.readOn, this.name)[2];
+    public lazy bool isAbstract => Internal.methodFacts(this.readOn, this.name)[2];
 
-    public bool isOverride => Internal.methodFacts(this.readOn, this.name)[3];
+    public lazy bool isOverride => Internal.methodFacts(this.readOn, this.name)[3];
 
-    public Visibility visibility => Internal.methodVisibility(this.readOn, this.name);
+    public lazy Visibility visibility => Internal.methodVisibility(this.readOn, this.name);
 
-    // The method's result type, read when asked for, as `ReflectionMethod::getReturnType()` reads it.
-    public Class<Any?> type => ClassMembers.classValue(Internal.methodType(this.readOn, this.name));
+    // The method's result type, read once and kept, spec section 25.
+    public lazy Class<Any?> type => ClassMembers.classValue(Internal.methodType(this.readOn, this.name));
 
     // Two values are one method when they name it in the class that declares it, so a `Map<Method, V>` keys by the
     // method whenever `methods()` read it.
@@ -45,8 +45,10 @@ public class Method
 
     public int hash() => global.crc32(this.declaringClass.name() + "::" + this.name);
 
-    // The method's parameters, in order, read when asked for, as `ReflectionMethod::getParameters()` reads them.
-    public List<Parameter> parameters() => Internal.parameters(this.readOn, this.name);
+    // The method's parameters, in order, read once and kept, spec section 25.
+    public List<Parameter> parameters() => this.parameterList;
+
+    private lazy List<Parameter> parameterList => Internal.parameters(this.readOn, this.name);
 
     // The type parameters the method declares of its own, in order, as `Class<T>.typeParameters()` gives a class's: each
     // a class value with its name and its `bound()`. A method that declares none gives an empty list.

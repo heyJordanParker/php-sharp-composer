@@ -43,8 +43,9 @@ public class Field
     // Whether the storage holds a value on `receiver`, as `Property.isInitialized` reads it.
     public bool isInitialized(Object receiver) => ClassMembers.isInitialized(this.declaringClass, this.name, receiver);
 
-    // Whether the declaration gives the storage an initial value, as `Property.hasDefaultValue` reads it.
-    public bool hasDefaultValue => ClassMembers.hasDefaultValue(this.declaringClass, this.name);
+    // Whether the declaration gives the storage an initial value, as `Property.hasDefaultValue` reads it, read once and
+    // kept, spec section 25.
+    public lazy bool hasDefaultValue => ClassMembers.hasDefaultValue(this.declaringClass, this.name);
 
     // The initial value the declaration gives the storage, as `Property.defaultValue()` gives it: one that is not
     // constant runs on each read, so a read has the effects of the initial values it can run, spec section 29.

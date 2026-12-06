@@ -36,8 +36,8 @@ public class Property
 
     public int hash() => global.crc32(this.declaringClass.name() + "::$" + this.name);
 
-    // The property's type as declared, read when asked for, as `ReflectionProperty::getType()` reads it.
-    public Class<Any?> type => ClassMembers.classValue(Internal.propertyType(this.readOn, this.name));
+    // The property's type as declared, read once and kept, spec section 25.
+    public lazy Class<Any?> type => ClassMembers.classValue(Internal.propertyType(this.readOn, this.name));
 
     // The property's value on `receiver`, and a static's, which takes null. The calling code reaches the property as a
     // direct read would. A computed property runs its `get`, whose body may have any effect (spec section 6.1), so the
@@ -66,8 +66,8 @@ public class Property
     private Method? accessor(int which) => Internal.accessors(this.readOn, this.name)[which];
 
     // Whether the declaration gives the property an initial value, constant or not, as `ClassMembers.hasDefaultValue`
-    // reads it.
-    public bool hasDefaultValue => ClassMembers.hasDefaultValue(this.declaringClass, this.name);
+    // reads it, read once and kept, spec section 25.
+    public lazy bool hasDefaultValue => ClassMembers.hasDefaultValue(this.declaringClass, this.name);
 
     // The initial value the declaration gives the property, as `ClassMembers.defaultValue` gives it: one that is not
     // constant runs on each read, so `= new Draft()` gives a new Draft each time, and a property with none throws
