@@ -13,6 +13,7 @@ public final class Routes
     private HttpContext context;
     private bool answered = false;
     private bool elsewhere = false;
+    private bool passed = false;
     private string prefix = "";
 
     public Routes(HttpContext context)
@@ -36,7 +37,7 @@ public final class Routes
         => this.route(HttpMethod.Delete, pattern, handler);
 
     // Runs `filter` when no route answered yet and the path starts with `prefix`. Its `next` maps the group's routes,
-    // each written relative to `prefix`.
+    // each written relative to `prefix`. A filter that returns without calling `next` has answered the request.
     public Routes group(
         string prefix,
         Function<void(HttpContext, Function<void(HttpContext)>)> filter,
@@ -49,11 +50,16 @@ public final class Routes
             this.refuse();
         }
         if (!this.answered && this.path().startsWith(inner)) {
+            this.passed = false;
             filter(this.context, (HttpContext c) => {
+                this.passed = true;
                 this.prefix = inner;
                 map(this);
                 this.prefix = outer;
             });
+            if (!this.passed) {
+                this.answered = true;
+            }
         }
 
         return this;
