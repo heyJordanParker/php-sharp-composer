@@ -106,7 +106,7 @@ public final class Routes
         for (let index = 0; index < wanted.count(); index++) {
             const segment = wanted[index];
             if (segment.startsWith("{") && segment.endsWith("}")) {
-                values[segment.substring(1, segment.length() - 2)] = Url.decode(given[index]);
+                values[segment.substring(1, segment.length() - 1)] = Url.decode(given[index]);
             } else if (segment != given[index]) {
                 return null;
             }
