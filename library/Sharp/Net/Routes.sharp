@@ -1,0 +1,116 @@
+namespace Sharp.Net;
+
+import Sharp.Internal;
+
+// Maps a web app's routes in its front controller's `main`, spec section 29, as `new Routes(context).get("/orders/{id}",
+// this.orders.show)` does. Each call is one route, and the first route that matches the request answers: every later
+// call does nothing. A route's handler takes the context and one struct that holds the values of the pattern's `{name}`
+// segments, read as `Query.parse` reads a query's values. A call that answers nothing sets the status 404, or 405 once a
+// pattern matched the path under another method, a call that reads a value its struct can't read sets 400, and a call
+// that runs its handler sets 200 first.
+public final class Routes
+{
+    private HttpContext context;
+    private bool answered = false;
+    private bool elsewhere = false;
+    private string prefix = "";
+
+    public Routes(HttpContext context)
+    {
+        this.context = context;
+    }
+
+    public Routes get<TRoute : Object>(string pattern, Function<void(HttpContext, TRoute)> handler)
+        => this.route(HttpMethod.Get, pattern, handler);
+
+    public Routes post<TRoute : Object>(string pattern, Function<void(HttpContext, TRoute)> handler)
+        => this.route(HttpMethod.Post, pattern, handler);
+
+    public Routes put<TRoute : Object>(string pattern, Function<void(HttpContext, TRoute)> handler)
+        => this.route(HttpMethod.Put, pattern, handler);
+
+    public Routes patch<TRoute : Object>(string pattern, Function<void(HttpContext, TRoute)> handler)
+        => this.route(HttpMethod.Patch, pattern, handler);
+
+    public Routes delete<TRoute : Object>(string pattern, Function<void(HttpContext, TRoute)> handler)
+        => this.route(HttpMethod.Delete, pattern, handler);
+
+    // Runs `filter` when no route answered yet and the path starts with `prefix`. Its `next` maps the group's routes,
+    // each written relative to `prefix`.
+    public Routes group(
+        string prefix,
+        Function<void(HttpContext, Function<void(HttpContext)>)> filter,
+        Function<void(Routes)> map
+    )
+    {
+        const outer = this.prefix;
+        const inner = outer + prefix;
+        if (!this.answered) {
+            this.refuse();
+        }
+        if (!this.answered && this.path().startsWith(inner)) {
+            filter(this.context, (HttpContext c) => {
+                this.prefix = inner;
+                map(this);
+                this.prefix = outer;
+            });
+        }
+
+        return this;
+    }
+
+    private Routes route<TRoute : Object>(HttpMethod method, string pattern, Function<void(HttpContext, TRoute)> handler)
+    {
+        if (this.answered) {
+            return this;
+        }
+        const values = this.values(this.prefix + pattern);
+        if (values is not null && this.context.request.method != method) {
+            this.elsewhere = true;
+        }
+        if (values is null || this.context.request.method != method) {
+            this.refuse();
+
+            return this;
+        }
+        this.answered = true;
+        const route = Routes.read<TRoute>(values);
+        if (route is Result.Ok(TRoute value)) {
+            this.context.response.status(200);
+            handler(this.context, value);
+        } else {
+            this.context.response.status(400);
+        }
+
+        return this;
+    }
+
+    // The status of a call that answers nothing: 405 once a pattern matched the path under another method, else 404.
+    private void refuse() => this.context.response.status(this.elsewhere ? 405 : 404);
+
+    // The text each `{name}` segment of `pattern` takes from the path, or null when the path doesn't match it.
+    private Map<int|string, Any?>? values(string pattern)
+    {
+        const wanted = pattern.split("/");
+        const given = this.path().split("/");
+        if (wanted.count() != given.count()) {
+            return null;
+        }
+        Map<int|string, Any?> values = [:];
+        for (let index = 0; index < wanted.count(); index++) {
+            const segment = wanted[index];
+            if (segment.startsWith("{") && segment.endsWith("}")) {
+                values[segment.substring(1, segment.length() - 2)] = Url.decode(given[index]);
+            } else if (segment != given[index]) {
+                return null;
+            }
+        }
+
+        return values;
+    }
+
+    private string path() => Url.parse(this.context.request.url).ok()?.path ?? "";
+
+    private static Result<TRoute, ParseError> read<TRoute : Object>(Map<int|string, Any?> values)
+        => Internal.parseAs(typeof(TRoute), values, true);
+}
