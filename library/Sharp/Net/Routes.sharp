@@ -5,15 +5,17 @@ import Sharp.Internal;
 // Maps a web app's routes in its front controller's `main`, spec section 29, as `new Routes(context).get("/orders/{id}",
 // this.orders.show)` does. Each call is one route, and the first route that matches the request answers: every later
 // call does nothing. A route's handler takes the context and one struct that holds the values of the pattern's `{name}`
-// segments, read as `Query.parse` reads a query's values. A call that answers nothing sets the status 404, or 405 once a
-// pattern matched the path under another method, a call that reads a value its struct can't read sets 400, and a call
-// that runs its handler sets 200 first.
+// segments, read as `Query.parse` reads a query's values, and returns the `HttpResponse` that `Routes` writes: its
+// status, each header and its body. A call that answers nothing writes the status 404, or 405 once a pattern matched
+// the path under another method, and a call that reads a value its struct can't read writes 400.
 public final class Routes
 {
     private HttpContext context;
     private bool answered = false;
     private bool elsewhere = false;
     private bool passed = false;
+    private int depth = 0;
+    private HttpResponse? captured = null;
     private string prefix = "";
 
     public Routes(HttpContext context)
@@ -21,26 +23,28 @@ public final class Routes
         this.context = context;
     }
 
-    public Routes get<TRoute : Object>(string pattern, Function<void(HttpContext, TRoute)> handler)
+    public Routes get<TRoute : Object>(string pattern, Function<HttpResponse(HttpContext, TRoute)> handler)
         => this.route(HttpMethod.Get, pattern, handler);
 
-    public Routes post<TRoute : Object>(string pattern, Function<void(HttpContext, TRoute)> handler)
+    public Routes post<TRoute : Object>(string pattern, Function<HttpResponse(HttpContext, TRoute)> handler)
         => this.route(HttpMethod.Post, pattern, handler);
 
-    public Routes put<TRoute : Object>(string pattern, Function<void(HttpContext, TRoute)> handler)
+    public Routes put<TRoute : Object>(string pattern, Function<HttpResponse(HttpContext, TRoute)> handler)
         => this.route(HttpMethod.Put, pattern, handler);
 
-    public Routes patch<TRoute : Object>(string pattern, Function<void(HttpContext, TRoute)> handler)
+    public Routes patch<TRoute : Object>(string pattern, Function<HttpResponse(HttpContext, TRoute)> handler)
         => this.route(HttpMethod.Patch, pattern, handler);
 
-    public Routes delete<TRoute : Object>(string pattern, Function<void(HttpContext, TRoute)> handler)
+    public Routes delete<TRoute : Object>(string pattern, Function<HttpResponse(HttpContext, TRoute)> handler)
         => this.route(HttpMethod.Delete, pattern, handler);
 
-    // Runs `filter` when no route answered yet and the path starts with `prefix`. Its `next` maps the group's routes,
-    // each written relative to `prefix`. A filter that returns without calling `next` has answered the request.
+    // Runs `filter` when no route answered yet and the path starts with `prefix`, and writes the response it returns.
+    // Its `next` maps the group's routes, each written relative to `prefix`, and returns the response of the one that
+    // matched, or the 404 or 405 of the group's path. A filter that returns without calling `next` has answered the
+    // request.
     public Routes group(
         string prefix,
-        Function<void(HttpContext, Function<void(HttpContext)>)> filter,
+        Function<HttpResponse(HttpContext, Function<HttpResponse(HttpContext)>)> filter,
         Function<void(Routes)> map
     )
     {
@@ -51,12 +55,20 @@ public final class Routes
         }
         if (!this.answered && this.path().startsWith(inner)) {
             this.passed = false;
-            filter(this.context, (HttpContext c) => {
+            this.deliver(filter(this.context, (HttpContext c) => {
                 this.passed = true;
                 this.prefix = inner;
+                const saved = this.captured;
+                this.captured = null;
+                this.depth++;
                 map(this);
+                this.depth--;
                 this.prefix = outer;
-            });
+                const response = this.captured ?? HttpResponse.statusCode(this.elsewhere ? 405 : 404);
+                this.captured = saved;
+
+                return response;
+            }));
             if (!this.passed) {
                 this.answered = true;
             }
@@ -65,7 +77,7 @@ public final class Routes
         return this;
     }
 
-    private Routes route<TRoute : Object>(HttpMethod method, string pattern, Function<void(HttpContext, TRoute)> handler)
+    private Routes route<TRoute : Object>(HttpMethod method, string pattern, Function<HttpResponse(HttpContext, TRoute)> handler)
     {
         if (this.answered) {
             return this;
@@ -82,17 +94,39 @@ public final class Routes
         this.answered = true;
         const route = Routes.read<TRoute>(values);
         if (route is Result.Ok(TRoute value)) {
-            this.context.response.status(200);
-            handler(this.context, value);
+            this.deliver(handler(this.context, value));
         } else {
-            this.context.response.status(400);
+            this.deliver(HttpResponse.statusCode(400));
         }
 
         return this;
     }
 
     // The status of a call that answers nothing: 405 once a pattern matched the path under another method, else 404.
-    private void refuse() => this.context.response.status(this.elsewhere ? 405 : 404);
+    private void refuse() => this.write(HttpResponse.statusCode(this.elsewhere ? 405 : 404));
+
+    // A response inside a group's `next` goes back to the group's filter, and any other is written.
+    private void deliver(HttpResponse response)
+    {
+        if (this.depth > 0) {
+            this.captured = response;
+        } else {
+            this.write(response);
+        }
+    }
+
+    private void write(HttpResponse response)
+    {
+        this.context.response.status(response.status);
+        for (const [name, values] of response.headers) {
+            for (const value of values) {
+                this.context.response.header(name, value);
+            }
+        }
+        if (response.body.length() > 0) {
+            Internal.writeResponse(response.body.data);
+        }
+    }
 
     // The text each `{name}` segment of `pattern` takes from the path, or null when the path doesn't match it.
     private Map<int|string, Any?>? values(string pattern)
@@ -106,7 +140,7 @@ public final class Routes
         for (let index = 0; index < wanted.count(); index++) {
             const segment = wanted[index];
             if (segment.startsWith("{") && segment.endsWith("}")) {
-                values[segment.substring(1, segment.length() - 2)] = Url.decode(given[index]);
+                values[segment.substring(1, segment.length() - 1)] = Url.decode(given[index]);
             } else if (segment != given[index]) {
                 return null;
             }
