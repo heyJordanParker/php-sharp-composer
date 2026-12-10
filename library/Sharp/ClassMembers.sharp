@@ -7,6 +7,9 @@ import Sharp.Internal;
 import Sharp.Internal.CreatesAttributes;
 
 extern Internal.methods uses none;
+extern Internal.method uses none;
+extern Internal.property uses none;
+extern Internal.field uses none;
 extern Internal.properties uses none;
 extern Internal.fields uses none;
 extern Internal.constructor uses none;
@@ -212,6 +215,17 @@ public static class ClassMembers
         // The instance and static methods of the class, its own first and then those it inherits, in the order they
         // are declared, at every visibility, without its constructor, spec section 25.
         public List<Method> methods() => ClassMembers.declared(type) == null ? [] : Internal.methods(type);
+
+        // The property of the class named `name`, the one `properties()` holds, or null for none, as .NET's
+        // `Type.GetProperty(name)` gives, spec section 25.
+        public Property? property(string name) => ClassMembers.declared(type) == null ? null : Internal.property(type, name);
+
+        // The field of the class named `name`, the one `fields()` holds, or null for none, spec section 25.
+        public Field? field(string name) => ClassMembers.declared(type) == null ? null : Internal.field(type, name);
+
+        // The method of the class named `name`, the one `methods()` holds, or null for none, as .NET's
+        // `Type.GetMethod(name)` gives, spec section 25.
+        public Method? method(string name) => ClassMembers.declared(type) == null ? null : Internal.method(type, name);
 
         // The class's constructor, its own or the one it inherits, or null for a class that has none.
         public Constructor? constructor() => ClassMembers.declared(type) == null ? null : Internal.constructor(type);
