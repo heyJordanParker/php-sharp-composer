@@ -1,6 +1,7 @@
 namespace Sharp.Net;
 
 import Sharp.Internal;
+import Sharp.Time.Duration;
 
 extern Internal.writeResponse uses Console;
 
@@ -17,10 +18,34 @@ public final class HttpResponseWriter
         global.header(`${name}: ${value}`);
     }
 
-    public void cookie(string name, string value)
+    // Sends the cookie with `options`, `new CookieOptions()` when it is null.
+    public void cookie(string name, string value, CookieOptions? options = null)
     {
         HttpResponseWriter.refuseLineBreaks("cookie", name, value);
-        global.setcookie(name, value);
+        const set = HttpResponseWriter.checked(options);
+        global.setcookie(name, value, [
+            "expires": set.maxAge is Duration age ? global.time() + age.seconds : 0,
+            "path": set.path,
+            "domain": set.domain ?? "",
+            "secure": set.secure,
+            "httponly": set.httpOnly,
+            "samesite": set.sameSite.value,
+        ]);
+    }
+
+    // Deletes the cookie the browser holds under `name`, path and domain: it writes it empty with `Max-Age=0`.
+    public void deleteCookie(string name, CookieOptions? options = null)
+    {
+        HttpResponseWriter.refuseLineBreaks("cookie", name, "");
+        const set = HttpResponseWriter.checked(options);
+        global.setcookie(name, "", [
+            "expires": 1,
+            "path": set.path,
+            "domain": set.domain ?? "",
+            "secure": set.secure,
+            "httponly": set.httpOnly,
+            "samesite": set.sameSite.value,
+        ]);
     }
 
     public void write(string text) => Internal.writeResponse(text);
@@ -28,6 +53,17 @@ public final class HttpResponseWriter
     public void flush() => global.flush();
 
     public void finish() => global.fastcgi_finish_request();
+
+    // `options`, or the default options when it is null, which a `SameSite=None` cookie that is not `Secure` refuses.
+    private static CookieOptions checked(CookieOptions? options)
+    {
+        const set = options ?? new CookieOptions();
+        if (set.sameSite == SameSite.None && !set.secure) {
+            throw new ValueError("HttpResponseWriter: a SameSite=None cookie must be Secure");
+        }
+
+        return set;
+    }
 
     private static void refuseLineBreaks(string kind, string name, string value)
     {

@@ -1,0 +1,68 @@
+namespace Sharp.Net;
+
+import Sharp.Data.Cache;
+import Sharp.Encoding.Base64;
+import Sharp.Encoding.Hex;
+import Sharp.Encoding.Json;
+import Sharp.Encoding.JsonValue;
+import Sharp.Security.Secret;
+import Sharp.Time.Duration;
+import Sharp.WeakMap;
+
+// The sessions of a web app's visitors, spec section 27. A module binds it `singleton`, and `of(context)` gives the
+// request's `Session`, the same one each time for one context. The cookie `.Sharp.Session` holds the session's id,
+// stored encrypted under `SHARP_KEYS` as a `Secret` field is, so a cookie the key ring did not encrypt, or cannot
+// decrypt, counts as no cookie. The session's values are one `Cache` entry, `session:<id>`, which expires 20 minutes
+// after its last write: `of` writes it back, so each request restarts the 20 minutes.
+public final class Sessions
+{
+    internal static string cookieName => ".Sharp.Session";
+
+    internal static Duration idle => Duration.ofMinutes(20);
+
+    private WeakMap<HttpContext, Session> sessions = new WeakMap();
+
+    public Sessions(private Cache cache, private Random random) { }
+
+    public Session of(HttpContext context)
+    {
+        if (this.sessions.get(context) is Session known) {
+            return known;
+        }
+        const sent = Sessions.idIn(context.request.cookies.get(Sessions.cookieName));
+        const id = sent ?? Hex.encode(this.random.nextBytes(32));
+        Map<string, string> values = [:];
+        if (sent != null && this.cache.get(Sessions.entry(id)) is Bytes stored) {
+            values = Json.parse<Map<string, string>>(stored.toText()).ok() ?? [:];
+            this.cache.set(Sessions.entry(id), stored, Sessions.idle);
+        }
+        const session = new Session(this.cache, context, id, values, sent != null);
+        this.sessions.set(context, session);
+
+        return session;
+    }
+
+    internal static string entry(string id) => `session:${id}`;
+
+    // The cookie's value: the base64url of the JSON of a `SessionCookie`, whose id is encrypted.
+    internal static string cookieOf(string id)
+        => Base64.encode(Json.encode(new SessionCookie(new Secret<string>(id))).toBytes(), true);
+
+    // The id the cookie value holds, or null when it is no value of `cookieOf` that the key ring decrypts.
+    private static string? idIn(string? cookie)
+    {
+        if (cookie == null || Base64.decode(cookie, true).ok() is not Bytes decoded) {
+            return null;
+        }
+        const text = decoded.toText();
+        if (Json.parse<JsonValue>(text).ok() is not JsonValue shape
+            || !(shape.value is Map<string, Any?> fields)
+            || !(fields["id"] is Map<string, Any?> id)
+            || id.count() != 1
+            || !id.has("encrypted")) {
+            return null;
+        }
+
+        return Json.parse<SessionCookie>(text).ok()?.id.value;
+    }
+}
