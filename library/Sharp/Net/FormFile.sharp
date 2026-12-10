@@ -1,0 +1,15 @@
+namespace Sharp.Net;
+
+// A file a request's form uploaded: the form field it came in, the name the client gave it, its type and its size in
+// bytes, and `path`, the temporary file php-http keeps until the response is sent. It does no I/O: an app reads the file
+// with `Files.readBytes(file.path)` and keeps it with `Files.move(file.path, to)`.
+public struct FormFile
+{
+    public FormFile(
+        public string name { get; },
+        public string fileName { get; },
+        public string contentType { get; },
+        public int size { get; },
+        public string path { get; },
+    ) { }
+}

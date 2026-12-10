@@ -1,0 +1,14 @@
+namespace Sharp.Net;
+
+import Sharp.Internal;
+import Sharp.Internal.ParsesTypeArgument;
+
+public static class Form
+{
+    // The value of type `T` that a request's form holds, as `Form.parse<Signup>(context.request)` reads it: each field
+    // read as `Query.parse` reads one, a number or a bool from its text, and a list field from PHP's repeated
+    // `tags[]=a&tags[]=b`. An `Err` holds one `ParseError` that lists every bad field.
+    [ParsesTypeArgument]
+    public static Result<T, ParseError> parse<T>(HttpRequest request)
+        => Internal.parseAs(typeof(T), request.form, true);
+}
