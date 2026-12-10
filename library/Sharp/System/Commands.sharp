@@ -1,0 +1,151 @@
+namespace Sharp.System;
+
+import Sharp.IO.Console;
+import Sharp.Internal;
+
+// Maps a program's console commands in its `main`, spec section 27, as System.CommandLine does:
+// `new Commands(this.environment, this.console).add("orders:prune", "Deletes old orders.", this.orders.prune).run()`.
+// A command's handler takes one struct that holds its options, read as `Routes` reads a route's values, so
+// `--dry-run` binds the parameter `dryRun`, a parameter the line leaves out takes its default, and `--help` prints the
+// commands, or a command's options. `run` returns the handler's `ExitCode`, and 1 for a line it refuses, after it
+// writes the problem and the command's name to standard error.
+public final class Commands
+{
+    private List<string> names = [];
+    private Map<string, string> descriptions = [:];
+    private ExitCode? outcome = null;
+
+    public Commands(private Environment environment, private Console console) { }
+
+    // Maps the command `name`, whose options are the parameters of the constructor of `TOptions`. The command the
+    // program's arguments name runs here, as the call maps it, and `run` returns its exit code.
+    public Commands add<TOptions : Object>(string name, string description, Function<ExitCode(TOptions)> handler)
+    {
+        this.names.add(name);
+        this.descriptions.set(name, description);
+        const words = this.environment.arguments();
+        if (this.outcome is null && words.count() > 1 && words[1] == name) {
+            this.outcome = this.invoke<TOptions>(name, description, words.slice(2), handler);
+        }
+
+        return this;
+    }
+
+    // The exit code of the command the program's arguments name, after the script's name, or of the listing.
+    public ExitCode run()
+    {
+        const outcome = this.outcome;
+        if (outcome is not null) {
+            return outcome;
+        }
+        const words = this.environment.arguments();
+        if (words.count() < 2) {
+            this.console.writeError(`Required command was not provided.\n${this.listing()}\n`);
+
+            return ExitCode.failure;
+        }
+        const name = words[1];
+        if (name == "help" || name == "--help" || name == "-h") {
+            this.console.writeLine(this.listing());
+
+            return ExitCode.success;
+        }
+        this.console.writeError(`Unrecognized command '${name}'.\n${this.listing()}\n`);
+
+        return ExitCode.failure;
+    }
+
+    private ExitCode invoke<TOptions : Object>(string name, string description, List<string> rest, Function<ExitCode(TOptions)> handler)
+    {
+        List<string> flags = [];
+        List<string> help = [];
+        for (const parameter of typeof(TOptions).constructor()?.parameters() ?? []) {
+            const flag = Commands.kebab(parameter.name);
+            const line = `  --${flag} <${parameter.type.name()}>`;
+            flags.add(flag);
+            help.add(parameter.hasConstantDefault ? `${line} (default: ${Commands.text(parameter.defaultValue())})` : line);
+        }
+        if (rest.contains("--help")) {
+            this.console.writeLine(description);
+            for (const line of help) {
+                this.console.writeLine(line);
+            }
+
+            return ExitCode.success;
+        }
+        Map<int|string, Any?> values = [:];
+        let index = 0;
+        while (index < rest.count()) {
+            const token = rest[index];
+            index++;
+            if (!token.startsWith("--")) {
+                return this.refuse(name, `Unrecognized argument '${token}'.`);
+            }
+            const body = token.substring(2);
+            const equals = body.indexOf("=");
+            const flag = equals is null ? body : body.substring(0, equals);
+            if (!flags.contains(flag)) {
+                return this.refuse(name, `Unrecognized option '--${flag}'.`);
+            }
+            if (equals is not null) {
+                values[Commands.camel(flag)] = body.substring(equals + 1);
+            } else if (index < rest.count() && !rest[index].startsWith("--")) {
+                values[Commands.camel(flag)] = rest[index];
+                index++;
+            } else {
+                values[Commands.camel(flag)] = "true";
+            }
+        }
+        const options = Commands.read<TOptions>(values);
+        if (options is Result.Ok(TOptions value)) {
+            return handler(value);
+        }
+
+        return this.refuse(name, options is Result.Err(ParseError error) ? error.message : "");
+    }
+
+    private ExitCode refuse(string name, string problem)
+    {
+        this.console.writeError(`${problem}\nRun '${name} --help' for its options.\n`);
+
+        return ExitCode.failure;
+    }
+
+    // Each command's name and description, one to a line.
+    private string listing()
+    {
+        const width = this.names.map((string name) => name.length()).fold(0, (int widest, int length) => length > widest ? length : widest);
+
+        return this.names.map((string name) => `${name.padEnd(width)}  ${this.descriptions.get(name) ?? ""}`).join("\n");
+    }
+
+    private static Result<TOptions, ParseError> read<TOptions : Object>(Map<int|string, Any?> values)
+        => Internal.parseAs(typeof(TOptions), values, true);
+
+    // `dryRun` as `dry-run`.
+    private static string kebab(string name)
+    {
+        let flag = "";
+        for (const character of name.characters()) {
+            flag = flag + (character.isUppercase() ? "-" + character.lowercase() : character);
+        }
+
+        return flag;
+    }
+
+    // `dry-run` as `dryRun`.
+    private static string camel(string flag)
+    {
+        const parts = flag.split("-");
+
+        return parts[0] + parts.slice(1).map((string part) => part.capitalized()).join("");
+    }
+
+    // A default value as the text it prints.
+    private static string text(Any? value)
+        => value is string text ? text
+            : value is bool flag ? `${flag}`
+            : value is int number ? `${number}`
+            : value is float real ? `${real}`
+            : "null";
+}
