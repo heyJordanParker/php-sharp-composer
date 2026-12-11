@@ -10,9 +10,9 @@ import Sharp.Internal;
 // `Query.parse` reads a query's values: the pattern's `{name}` segments first, then the URL's query, then the body's
 // fields, a form's or an `application/json` object's, and the first source that holds a name wins. It returns the
 // `HttpResponse` that `Routes` writes: its status, each header and its body. A call that answers nothing writes the
-// status 404, or 405 once a pattern matched the path under another method. A call whose struct can't read the values,
-// or whose constructor refuses one with a `ValueError`, writes 400 as problem details, RFC 9457, whose `errors` lists
-// each invalid field's problems, and the handler never runs.
+// status 404, or 405 once a pattern matched the path under another method. A call whose struct can't read the values
+// writes 400 as problem details, RFC 9457, whose `errors` lists each invalid field's problems, and the handler never
+// runs.
 public final class Routes
 {
     private HttpContext context;
@@ -211,14 +211,6 @@ public final class Routes
         return new HttpResponse(400, ["content-type": ["application/problem+json"]], Json.encode(details, escapeHtml: false).toBytes());
     }
 
-    // The struct `values` read, or the `ParseError` of the field that doesn't, or of a constructor's `ValueError`
-    // under the name "".
     private static Result<TRoute, ParseError> read<TRoute : Object>(Map<int|string, Any?> values)
-    {
-        try {
-            return Internal.parseAs(typeof(TRoute), values, true);
-        } catch (ValueError refusal) {
-            return Result.Err(new ParseError(["": refusal.getMessage()]));
-        }
-    }
+        => Internal.parseAs(typeof(TRoute), values, true);
 }
