@@ -10,8 +10,9 @@ public static class Query
     // `parse(string)`, so `page=2` is the `int` 2. A list field reads PHP's repeated `tags[]=a&tags[]=b`. An `Err`
     // holds one `ParseError` that lists every bad field.
     [ParsesTypeArgument]
-    public static Result<T, ParseError> parse<T>(string query)
-        => Internal.parseAs(typeof(T), Query.values(query), true);
+    public static Result<T, ParseError> parse<
+        T
+    >(string query) => Internal.parseAs(typeof(T), Query.values(query), true);
 
     // The values query text holds, as `Query.values("a=1&b[]=2")` gives `["a": "1", "b": ["2"]]`.
     public static Map<int|string, Any?> values(string text)

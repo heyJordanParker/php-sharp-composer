@@ -6,23 +6,27 @@ import Sharp.Encoding.Json;
 // returns it for `Routes` to write. A 404 or a 500 is a response, not an exception.
 public struct HttpResponse
 {
-    public HttpResponse(public int status { get; }, public Map<string, List<string>> headers { get; }, public Bytes body { get; }) { }
+    public HttpResponse(
+        public int status { get; },
+        public Map<string, List<string>> headers { get; },
+        public Bytes body { get; },
+    ) {}
 
     // Whether the status is 2xx.
     public bool successful => this.status >= 200 && this.status < 300;
 
     // `value` as JSON, with the header `content-type: application/json`.
-    public static HttpResponse json<T>(T value, int status = 200)
-        => new HttpResponse(status, ["content-type": ["application/json"]], Json.encode(value).toBytes());
+    public static HttpResponse json<T>(T value, int status = 200) =>
+        new HttpResponse(status, ["content-type" : ["application/json"]], Json.encode(value).toBytes());
 
     // `text` as UTF-8 text, with the header `content-type: text/plain; charset=utf-8`.
-    public static HttpResponse text(string text, int status = 200)
-        => new HttpResponse(status, ["content-type": ["text/plain; charset=utf-8"]], text.toBytes());
+    public static HttpResponse text(string text, int status = 200) =>
+        new HttpResponse(status, ["content-type" : ["text/plain; charset=utf-8"]], text.toBytes());
 
     // The status alone: no header and an empty body.
     public static HttpResponse statusCode(int status) => new HttpResponse(status, [:], "".toBytes());
 
     // The status 302 by default, with the header `location` and an empty body.
-    public static HttpResponse redirect(string location, int status = 302)
-        => new HttpResponse(status, ["location": [location]], "".toBytes());
+    public static HttpResponse redirect(string location, int status = 302) =>
+        new HttpResponse(status, ["location" : [location]], "".toBytes());
 }

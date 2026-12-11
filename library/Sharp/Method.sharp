@@ -21,9 +21,10 @@ public class Method
     internal Method(
         private Class<Any?> readOn,
         public Class<Object> declaringClass { get; },
-        [NamesMember] public string name { get; },
-        private List<Class<Any?>> typeArguments
-    ) { }
+        [NamesMember]
+        public string name { get; },
+        private List<Class<Any?>> typeArguments,
+    ) {}
 
     // Each modifier and the visibility are read once and kept, spec section 25.
     public lazy bool isStatic => Internal.methodFacts(this.readOn, this.name)[0];
@@ -52,19 +53,19 @@ public class Method
 
     // The type parameters the method declares of its own, in order, as `Class<T>.typeParameters()` gives a class's: each
     // a class value with its name and its `bound()`. A method that declares none gives an empty list.
-    public List<Class<Any?>> typeParameters()
-        => Internal.methodTypeParameters(this.declaringClass, this.name).map(ClassMembers.classValue);
+    public List<Class<Any?>> typeParameters() =>
+        Internal.methodTypeParameters(this.declaringClass, this.name).map(ClassMembers.classValue);
 
     // The method with `arguments` as its own type arguments, as `makeGenericType` makes a generic type, so a delegate
     // or an invoker of it runs the method with them, as a call that writes them does. It throws
     // InvalidArgumentException, as `makeGenericType` does, when `arguments` has another count than the method has type
     // parameters, and when an argument falls outside its parameter's bound.
-    public Method makeGenericMethod(List<Class<Any?>> arguments)
-        => new Method(
+    public Method makeGenericMethod(List<Class<Any?>> arguments) =>
+        new Method(
             this.readOn,
             this.declaringClass,
             this.name,
-            Internal.makeGenericMethod(this.declaringClass, this.name, arguments).map(ClassMembers.classValue)
+            Internal.makeGenericMethod(this.declaringClass, this.name, arguments).map(ClassMembers.classValue),
         );
 
     // A value of the function type `TFunction` that calls the method, as `Function<Relation(Order) uses Database>`: an
@@ -77,8 +78,8 @@ public class Method
     // doesn't list throws ValueError. A generic method runs with the type arguments `makeGenericMethod` gave it, and
     // its parameters and result take them, so `TFunction` names the types they close to. One it gave none throws
     // ValueError.
-    public TFunction createDelegate<TFunction>()
-        => Internal.createDelegate(this.readOn, this.declaringClass, this.name, typeof(TFunction), this.typeArguments);
+    public TFunction createDelegate<TFunction>() =>
+        Internal.createDelegate(this.readOn, this.declaringClass, this.name, typeof(TFunction), this.typeArguments);
 
     // A value of the function type `TFunction` that calls the method with a list of arguments, as
     // `Function<Any?(Object, List<Any?>) uses Database>`: an instance method takes its receiver, then the `List<Any?>`,
@@ -89,16 +90,17 @@ public class Method
     // runs no code, as `Parameter.defaultValue()` reads it, and the call throws ValueError for one that runs code and
     // ArgumentCountError for a required one or a value past the last parameter. A generic method runs with the type
     // arguments `makeGenericMethod` gave it, as `createDelegate`'s does, and one it gave none throws ValueError.
-    public TFunction createInvoker<TFunction>()
-        => Internal.createInvoker(this.readOn, this.declaringClass, this.name, typeof(TFunction), this.typeArguments);
+    public TFunction createInvoker<TFunction>() =>
+        Internal.createInvoker(this.readOn, this.declaringClass, this.name, typeof(TFunction), this.typeArguments);
 
     // The attributes of the method of the class `TAttribute` or of a class that extends or implements it, as
     // `Class<T>.attributes()` gives a class's.
     [CreatesAttributes]
-    public List<TAttribute> attributes<TAttribute : Object>()
-        => Internal.attributes(this.declaringClass, "method", this.name, 0, typeof(TAttribute));
+    public List<TAttribute> attributes<
+        TAttribute : Object
+    >() => Internal.attributes(this.declaringClass, "method", this.name, 0, typeof(TAttribute));
 
     // The attributes `attributes<TAttribute>()` gives, each as written, building none, spec section 25.
-    public List<AttributeData> attributeData<TAttribute : Object>()
-        => Internal.attributeData(this.declaringClass, "method", this.name, 0, typeof(TAttribute), typeof(AttributeData));
+    public List<AttributeData> attributeData<TAttribute : Object>() =>
+        Internal.attributeData(this.declaringClass, "method", this.name, 0, typeof(TAttribute), typeof(AttributeData));
 }

@@ -8,13 +8,13 @@ public static class StringMembers
 
     // `text` with each character folded by Unicode's simple case folding where `ignoreCase` is true, which keeps its
     // length, or `text` itself.
-    private static string folded(string text, bool ignoreCase)
-        => ignoreCase ? global.mb_convert_case(text, global.MB_CASE_FOLD_SIMPLE, "UTF-8") : text;
+    private static string folded(string text, bool ignoreCase) =>
+        ignoreCase ? global.mb_convert_case(text, global.MB_CASE_FOLD_SIMPLE, "UTF-8") : text;
 
     // Whether `text` holds a character and each is in `characterClass`, the inside of a regular expression's brackets,
     // or ValueError naming `member` for text that is not UTF-8.
-    private static bool isEach(string text, string characterClass, string member)
-        => global.preg_match(`/\\A[${characterClass}]+\\z/u`, text) is int found
+    private static bool isEach(string text, string characterClass, string member) =>
+        global.preg_match(`/\\A[${characterClass}]+\\z/u`, text) is int found
             ? found == 1
             : throw new ValueError(`\`${member}\` reads UTF-8 text, and the text is not.`);
 
@@ -32,7 +32,9 @@ public static class StringMembers
         {
             const stop = end ?? text.length();
             if (start < 0 || stop < start || stop > text.length()) {
-                throw new OutOfRangeException("`substring` takes a range inside the text, and the range is outside it.");
+                throw new OutOfRangeException(
+                    "`substring` takes a range inside the text, and the range is outside it.",
+                );
             }
             return global.mb_substr(text, start, stop - start, "UTF-8");
         }
@@ -40,37 +42,62 @@ public static class StringMembers
         // Each member that takes `ignoreCase` compares the two texts with each character folded by Unicode's simple case
         // folding, one character at a time, so a folded text keeps its length and an index into it is an index into the
         // text.
-        public int? indexOf(string other, int from = 0, bool ignoreCase = false)
-            => from < 0 || from > text.length()
+        public int? indexOf(string other, int from = 0, bool ignoreCase = false) =>
+            from < 0 || from > text.length()
                 ? throw new OutOfRangeException("`indexOf` starts inside the text, and the start is outside it.")
-                : global.mb_strpos(StringMembers.folded(text, ignoreCase), StringMembers.folded(other, ignoreCase), from, "UTF-8") is int index ? index : null;
+                : global.mb_strpos(
+                    StringMembers.folded(text, ignoreCase),
+                    StringMembers.folded(other, ignoreCase),
+                    from,
+                    "UTF-8",
+                ) is int index
+                        ? index
+                        : null;
 
-        public int? lastIndexOf(string other, bool ignoreCase = false)
-            => global.mb_strrpos(StringMembers.folded(text, ignoreCase), StringMembers.folded(other, ignoreCase), 0, "UTF-8") is int index ? index : null;
+        public int? lastIndexOf(string other, bool ignoreCase = false) =>
+            global.mb_strrpos(
+                StringMembers.folded(text, ignoreCase),
+                StringMembers.folded(other, ignoreCase),
+                0,
+                "UTF-8",
+            ) is int index
+                    ? index
+                    : null;
 
         // These three branch on the flag, so a call without it runs PHP's function alone.
-        public bool contains(string other, bool ignoreCase = false)
-            => ignoreCase
-                ? global.str_contains(global.mb_convert_case(text, global.MB_CASE_FOLD_SIMPLE, "UTF-8"), global.mb_convert_case(other, global.MB_CASE_FOLD_SIMPLE, "UTF-8"))
+        public bool contains(string other, bool ignoreCase = false) =>
+            ignoreCase
+                ? global.str_contains(
+                    global.mb_convert_case(text, global.MB_CASE_FOLD_SIMPLE, "UTF-8"),
+                    global.mb_convert_case(other, global.MB_CASE_FOLD_SIMPLE, "UTF-8"),
+                )
                 : global.str_contains(text, other);
 
-        public bool startsWith(string prefix, bool ignoreCase = false)
-            => ignoreCase
-                ? global.str_starts_with(global.mb_convert_case(text, global.MB_CASE_FOLD_SIMPLE, "UTF-8"), global.mb_convert_case(prefix, global.MB_CASE_FOLD_SIMPLE, "UTF-8"))
+        public bool startsWith(string prefix, bool ignoreCase = false) =>
+            ignoreCase
+                ? global.str_starts_with(
+                    global.mb_convert_case(text, global.MB_CASE_FOLD_SIMPLE, "UTF-8"),
+                    global.mb_convert_case(prefix, global.MB_CASE_FOLD_SIMPLE, "UTF-8"),
+                )
                 : global.str_starts_with(text, prefix);
 
-        public bool endsWith(string suffix, bool ignoreCase = false)
-            => ignoreCase
-                ? global.str_ends_with(global.mb_convert_case(text, global.MB_CASE_FOLD_SIMPLE, "UTF-8"), global.mb_convert_case(suffix, global.MB_CASE_FOLD_SIMPLE, "UTF-8"))
+        public bool endsWith(string suffix, bool ignoreCase = false) =>
+            ignoreCase
+                ? global.str_ends_with(
+                    global.mb_convert_case(text, global.MB_CASE_FOLD_SIMPLE, "UTF-8"),
+                    global.mb_convert_case(suffix, global.MB_CASE_FOLD_SIMPLE, "UTF-8"),
+                )
                 : global.str_ends_with(text, suffix);
 
         // -1, 0 or 1 in byte order, the order `<` puts strings in, so "10" is before "9" and "Zebra" before "apple".
-        public int compareTo(string other, bool ignoreCase = false)
-            => StringMembers.folded(text, ignoreCase) <=> StringMembers.folded(other, ignoreCase);
+        public int compareTo(string other, bool ignoreCase = false) =>
+            StringMembers.folded(text, ignoreCase) <=> StringMembers.folded(other, ignoreCase);
 
         [TestsEquality]
-        public bool equals(string other, bool ignoreCase = false)
-            => StringMembers.folded(text, ignoreCase) == StringMembers.folded(other, ignoreCase);
+        public bool equals(
+            string other,
+            bool ignoreCase = false,
+        ) => StringMembers.folded(text, ignoreCase) == StringMembers.folded(other, ignoreCase);
 
         // Each word with its first letter in title case and the rest in lowercase.
         public string titlecase() => global.mb_convert_case(text, global.MB_CASE_TITLE, "UTF-8");
@@ -82,18 +109,19 @@ public static class StringMembers
 
         public string trimEnd(string? characters = null) => global.mb_rtrim(text, characters);
 
-        public string removePrefix(string prefix) => global.str_starts_with(text, prefix) ? global.substr(text, global.strlen(prefix)) : text;
+        public string removePrefix(string prefix) =>
+            global.str_starts_with(text, prefix) ? global.substr(text, global.strlen(prefix)) : text;
 
-        public string removeSuffix(string suffix)
-            => suffix != "" && global.str_ends_with(text, suffix) ? global.substr(text, 0, -global.strlen(suffix)) : text;
+        public string removeSuffix(string suffix) =>
+            suffix != "" && global.str_ends_with(text, suffix) ? global.substr(text, 0, -global.strlen(suffix)) : text;
 
-        public string padStart(int length, string padding = " ")
-            => padding == ""
+        public string padStart(int length, string padding = " ") =>
+            padding == ""
                 ? throw new ValueError("`padStart` needs text to pad with, and it is empty.")
                 : global.mb_str_pad(text, length, padding, global.STR_PAD_LEFT, "UTF-8");
 
-        public string padEnd(int length, string padding = " ")
-            => padding == ""
+        public string padEnd(int length, string padding = " ") =>
+            padding == ""
                 ? throw new ValueError("`padEnd` needs text to pad with, and it is empty.")
                 : global.mb_str_pad(text, length, padding, global.STR_PAD_RIGHT, "UTF-8");
 
@@ -105,8 +133,8 @@ public static class StringMembers
 
         public string decapitalized() => global.mb_lcfirst(text, "UTF-8");
 
-        public string repeat(int times)
-            => times < 0
+        public string repeat(int times) =>
+            times < 0
                 ? throw new ValueError("`repeat` takes a count of 0 or more, and it is negative.")
                 : global.str_repeat(text, times);
 
@@ -119,7 +147,11 @@ public static class StringMembers
                     throw new ValueError("`replace` takes a limit of 0 or more, and it is negative.");
                 }
                 if (old != "") {
-                    return global.implode(@new, global.explode(old, text, count == global.PHP_INT_MAX ? count : count + 1));
+                    return global.implode(@new, global.explode(
+                        old,
+                        text,
+                        count == global.PHP_INT_MAX ? count : count + 1,
+                    ));
                 }
             }
             if (old != "") {
@@ -163,19 +195,24 @@ public static class StringMembers
 
         public List<string> characters() => global.mb_str_split(text, 1, "UTF-8");
 
-        public List<int> codePoints()
-            => text.characters().map(
-                (string character) => global.mb_ord(character, "UTF-8") as int ?? throw new ValueError("`codePoints` reads UTF-8 text, and the text is not."));
+        public List<int> codePoints() =>
+            text.characters().map(
+                (string character) => global.mb_ord(character, "UTF-8") as int ?? throw new ValueError(
+                    "`codePoints` reads UTF-8 text, and the text is not.",
+                ),
+            );
 
         // The text's UTF-8 bytes, spec section 18, as `length()`, `substring()` and `codePoints()` read it as characters.
         public Bytes toBytes() => Bytes.held(text);
 
         // One CSV record of RFC 4180, as `toCsv()` writes it: each field is quoted, with each quote doubled, or holds no
         // quote. PHP reads a blank line as `[null]`, the one row whose field is no string.
-        public Result<List<string>, ParseError> parseCsv()
-            => global.preg_match("/\\A(?:\"(?:[^\"]|\"\")*\"|[^\",]*)(?:,(?:\"(?:[^\"]|\"\")*\"|[^\",]*))*\\z/", text) == 1
+        public Result<List<string>, ParseError> parseCsv() =>
+            global.preg_match("/\\A(?:\"(?:[^\"]|\"\")*\"|[^\",]*)(?:,(?:\"(?:[^\"]|\"\")*\"|[^\",]*))*\\z/", text) == 1
                 ? Result.Ok(global.str_getcsv(text, ",", "\"", "") as List<string> ?? [""])
-                : Result.Err(new ParseError(["": `\`string.parseCsv\` reads one CSV record, such as "a,\\"b, c\\"", and "${text}" is not one.`]));
+                : Result.Err(new ParseError([
+                    "": `\`string.parseCsv\` reads one CSV record, such as "a,\\"b, c\\"", and "${text}" is not one.`,
+                ]));
 
         // Each character class member is true when the text holds a character and every character is in the class, so
         // `"".isLetter()` is false.
@@ -187,15 +224,16 @@ public static class StringMembers
 
         // A Unicode separator, or a tab, a line break, a vertical tab, a form feed, a carriage return or a control
         // character from 0x1C to 0x1F.
-        public bool isWhitespace() => StringMembers.isEach(text, "\\p{Z}\\t\\n\\x{0B}\\f\\r\\x{1C}-\\x{1F}", "isWhitespace");
+        public bool isWhitespace() =>
+            StringMembers.isEach(text, "\\p{Z}\\t\\n\\x{0B}\\f\\r\\x{1C}-\\x{1F}", "isWhitespace");
 
         public bool isUppercase() => StringMembers.isEach(text, "\\p{Lu}", "isUppercase");
 
         public bool isLowercase() => StringMembers.isEach(text, "\\p{Ll}", "isLowercase");
 
         // The text in a Unicode normalization form, C by default.
-        public string normalized(NormalizationForm form = NormalizationForm.C)
-            => global.normalizer_normalize(text, form.value) is string normalized
+        public string normalized(NormalizationForm form = NormalizationForm.C) =>
+            global.normalizer_normalize(text, form.value) is string normalized
                 ? normalized
                 : throw new ValueError("`normalized` reads UTF-8 text, and the text is not.");
     }

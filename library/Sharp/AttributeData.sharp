@@ -8,5 +8,8 @@ namespace Sharp;
 // for a class PHP# builds. The engine creates it.
 public final class AttributeData
 {
-    internal AttributeData(public Class<Object> type { get; }, public List<Any?> arguments { get; }) { }
+    internal AttributeData(
+        public Class<Object> type { get; },
+        public List<Any?> arguments { get; },
+    ) {}
 }

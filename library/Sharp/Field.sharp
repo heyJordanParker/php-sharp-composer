@@ -15,11 +15,12 @@ public class Field
 {
     internal Field(
         public Class<Object> declaringClass { get; },
-        [NamesMember] public string name { get; },
+        [NamesMember]
+        public string name { get; },
         public Visibility visibility { get; },
         public Class<Any?> type { get; },
-        public bool isStatic { get; }
-    ) { }
+        public bool isStatic { get; },
+    ) {}
 
     // Two values are one field when they name it in the class that declares it, so a `Map<Field, V>` keys by the field
     // whenever `fields()` read it.
@@ -38,7 +39,8 @@ public class Field
     // as a direct write of the field, or the property's `set` or `init`, would, and `value` is checked against its type
     // there. An `init` property's storage takes a write only while it holds no value. It runs no accessor, so a write
     // is pure, and it throws Error where `get` does.
-    public void set(Object? receiver, Any? value) => Internal.writeField(receiver, this.declaringClass, this.name, value);
+    public void set(Object? receiver, Any? value) =>
+        Internal.writeField(receiver, this.declaringClass, this.name, value);
 
     // Whether the storage holds a value on `receiver`, as `Property.isInitialized` reads it.
     public bool isInitialized(Object receiver) => ClassMembers.isInitialized(this.declaringClass, this.name, receiver);
@@ -55,10 +57,11 @@ public class Field
     // The attributes of the field, or of its property, of the class `TAttribute` or of a class that extends or
     // implements it, as `Class<T>.attributes()` gives a class's.
     [CreatesAttributes]
-    public List<TAttribute> attributes<TAttribute : Object>()
-        => ClassMembers.memberAttributes<TAttribute>(this.declaringClass, this.name);
+    public List<TAttribute> attributes<
+        TAttribute : Object
+    >() => ClassMembers.memberAttributes<TAttribute>(this.declaringClass, this.name);
 
     // The attributes `attributes<TAttribute>()` gives, each as written, building none, spec section 25.
-    public List<AttributeData> attributeData<TAttribute : Object>()
-        => ClassMembers.memberAttributeData<TAttribute>(this.declaringClass, this.name);
+    public List<AttributeData> attributeData<TAttribute : Object>() =>
+        ClassMembers.memberAttributeData<TAttribute>(this.declaringClass, this.name);
 }

@@ -20,7 +20,10 @@ public final class Sessions
 
     private WeakMap<HttpContext, Session> sessions = new WeakMap();
 
-    public Sessions(private Cache cache, private Random random) { }
+    public Sessions(
+        private Cache cache,
+        private Random random,
+    ) {}
 
     public Session of(HttpContext context)
     {

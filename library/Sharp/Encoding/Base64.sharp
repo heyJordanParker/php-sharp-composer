@@ -3,15 +3,19 @@ namespace Sharp.Encoding;
 public static class Base64
 {
     // `urlSafe` writes the URL and file name alphabet of RFC 4648, with `-` and `_` for `+` and `/`, and no padding.
-    public static string encode(Bytes data, bool urlSafe = false)
-        => urlSafe ? global.rtrim(global.strtr(global.base64_encode(data.data), "+/", "-_"), "=") : global.base64_encode(data.data);
+    public static string encode(Bytes data, bool urlSafe = false) =>
+        urlSafe
+            ? global.rtrim(global.strtr(global.base64_encode(data.data), "+/", "-_"), "=")
+            : global.base64_encode(data.data);
 
     // `urlSafe` reads the URL and file name alphabet, with its padding or without it.
-    public static Result<Bytes, ParseError> decode(string text, bool urlSafe = false)
-        => (!urlSafe || global.preg_match("/\\A[A-Za-z0-9_-]*={0,2}\\z/", text) == 1)
+    public static Result<Bytes, ParseError> decode(string text, bool urlSafe = false) =>
+        (!urlSafe || global.preg_match("/\\A[A-Za-z0-9_-]*={0,2}\\z/", text) == 1)
             && global.base64_decode(urlSafe ? global.strtr(text, "-_", "+/") : text, true) is string data
                 ? Result.Ok(Bytes.held(data))
-                : Result.Err(new ParseError(["": urlSafe
-                    ? `\`Base64.decode\` reads URL-safe base64 text, such as "aGk", and the text is not.`
-                    : `\`Base64.decode\` reads base64 text, such as "aGk=", and the text is not.`]));
+                : Result.Err(new ParseError([
+                    "": urlSafe
+                        ? `\`Base64.decode\` reads URL-safe base64 text, such as "aGk", and the text is not.`
+                        : `\`Base64.decode\` reads base64 text, such as "aGk=", and the text is not.`,
+                ]));
 }

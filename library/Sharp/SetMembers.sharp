@@ -50,13 +50,16 @@ public static class SetMembers
         }
 
         // The elements of this set that the other holds too, in this set's order.
-        public Set<T> intersect(Set<T> other) => Internal.filterElements(set, (T element) => Internal.containsKey(other, element));
+        public Set<T> intersect(Set<T> other) =>
+            Internal.filterElements(set, (T element) => Internal.containsKey(other, element));
 
         // The elements of this set that the other doesn't hold, in order.
-        public Set<T> subtract(Set<T> other) => Internal.filterElements(set, (T element) => !Internal.containsKey(other, element));
+        public Set<T> subtract(Set<T> other) =>
+            Internal.filterElements(set, (T element) => !Internal.containsKey(other, element));
 
         // Whether the other set holds every element of this one.
-        public bool isSubsetOf(Set<T> other) => !Internal.any(set, (T element) => !Internal.containsKey(other, element));
+        public bool isSubsetOf(Set<T> other) =>
+            !Internal.any(set, (T element) => !Internal.containsKey(other, element));
     }
 
     extension<T>(ref Set<T> set)

@@ -16,7 +16,9 @@ public static class Path
     {
         let path = first;
         for (const part of rest) {
-            path = path == "" || global.str_starts_with(part, "/") ? part : global.str_ends_with(path, "/") ? path + part : path + "/" + part;
+            path = path == "" || global.str_starts_with(part, "/")
+                ? part
+                : global.str_ends_with(path, "/") ? path + part : path + "/" + part;
         }
         return path;
     }

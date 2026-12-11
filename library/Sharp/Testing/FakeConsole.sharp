@@ -7,14 +7,22 @@ import Sharp.IO.Console;
 public class FakeConsole : Console
 {
     // Each text written to standard output, in call order, a `writeLine`'s with its newline.
-    public List<string> written { get; private set; } = [];
+    public List<string> written {
+        get;
+        private set;
+    } = [];
 
     // Each text written to standard error, in call order.
-    public List<string> writtenErrors { get; private set; } = [];
+    public List<string> writtenErrors {
+        get;
+        private set;
+    } = [];
 
     private int read = 0;
 
-    public FakeConsole(private List<string> input = []) { }
+    public FakeConsole(
+        private List<string> input = [],
+    ) {}
 
     public override void write(string text)
     {

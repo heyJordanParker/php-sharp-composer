@@ -12,15 +12,16 @@ public effect class SystemSqliteDatabase : Database
     // The database's file, or ":memory:" for one that lives as long as the object. A module sets it.
     public SystemSqliteDatabase(string path)
     {
-        this.database = new DatabaseConnection<Sqlite>(
-            () => new Sqlite("sqlite:" + path, null, null, [PDO.ATTR_ERRMODE: PDO.ERRMODE_EXCEPTION])
-        );
+        this.database = new DatabaseConnection<Sqlite>(() => new Sqlite("sqlite:" + path, null, null, [
+            PDO.ATTR_ERRMODE: PDO.ERRMODE_EXCEPTION,
+        ]));
     }
 
-    public override List<Map<string, Any?>> query(string sql, List<Any?> parameters = []) => this.database.query(sql, parameters);
+    public override List<Map<string, Any?>> query(string sql, List<Any?> parameters = []) =>
+        this.database.query(sql, parameters);
 
-    public override Map<string, Any?>? queryFirst(string sql, List<Any?> parameters = [])
-        => this.database.queryFirst(sql, parameters);
+    public override Map<string, Any?>? queryFirst(string sql, List<Any?> parameters = []) =>
+        this.database.queryFirst(sql, parameters);
 
     public override Any? scalar(string sql, List<Any?> parameters = []) => this.database.scalar(sql, parameters);
 
@@ -43,6 +44,6 @@ public effect class SystemSqliteDatabase : Database
     }
 
     // SQLITE_BUSY, which SQLite gives a writer another transaction's write blocks.
-    protected override bool conflicted(Throwable failure)
-        => failure is PDOException refused && refused.errorInfo is Map<int|string, Any?> info && info.get(1) == 5;
+    protected override bool conflicted(Throwable failure) =>
+        failure is PDOException refused && refused.errorInfo is Map<int|string, Any?> info && info.get(1) == 5;
 }

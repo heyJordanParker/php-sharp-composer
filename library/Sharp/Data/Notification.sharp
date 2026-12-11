@@ -4,5 +4,9 @@ namespace Sharp.Data;
 // server process that sent it.
 public struct Notification
 {
-    public Notification(public string channel { get; }, public string payload { get; }, public int processId { get; }) { }
+    public Notification(
+        public string channel { get; },
+        public string payload { get; },
+        public int processId { get; },
+    ) {}
 }

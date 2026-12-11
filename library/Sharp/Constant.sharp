@@ -10,9 +10,10 @@ public class Constant
 {
     internal Constant(
         public Class<Object> declaringClass { get; },
-        [NamesMember] public string name { get; },
-        public Class<Any?> type { get; }
-    ) { }
+        [NamesMember]
+        public string name { get; },
+        public Class<Any?> type { get; },
+    ) {}
 
     // Two values are one constant when they name it in the class that declares it, so a `Map<Constant, V>` keys by the
     // constant whenever `constants()` read it.
@@ -27,10 +28,18 @@ public class Constant
     // The attributes of the constant of the class `TAttribute` or of a class that extends or implements it, as
     // `Class<T>.attributes()` gives a class's.
     [CreatesAttributes]
-    public List<TAttribute> attributes<TAttribute : Object>()
-        => Internal.attributes(this.declaringClass, "constant", this.name, 0, typeof(TAttribute));
+    public List<TAttribute> attributes<
+        TAttribute : Object
+    >() => Internal.attributes(this.declaringClass, "constant", this.name, 0, typeof(TAttribute));
 
     // The attributes `attributes<TAttribute>()` gives, each as written, building none, spec section 25.
-    public List<AttributeData> attributeData<TAttribute : Object>()
-        => Internal.attributeData(this.declaringClass, "constant", this.name, 0, typeof(TAttribute), typeof(AttributeData));
+    public List<AttributeData> attributeData<TAttribute : Object>() =>
+        Internal.attributeData(
+            this.declaringClass,
+            "constant",
+            this.name,
+            0,
+            typeof(TAttribute),
+            typeof(AttributeData),
+        );
 }

@@ -64,7 +64,8 @@ public static class ListMembers
 
         public List<TResult> map<TResult>(Function<TResult(T)> transform) => Internal.map(items, transform);
 
-        public List<TResult> flatMap<TResult>(Function<Iterable<TResult>(T)> transform) => Internal.flatMap(items, transform);
+        public List<TResult> flatMap<TResult>(Function<Iterable<TResult>(T)> transform) =>
+            Internal.flatMap(items, transform);
 
         public TResult sumOf<TResult : int|float>(Function<TResult(T)> selector) => Internal.sumOf(items, selector);
 
@@ -89,10 +90,11 @@ public static class ListMembers
         public Map<TKey, T> associateBy<TKey>(Function<TKey(T)> key) => Internal.associateBy(items, key);
 
         // A tuple key, as `p => [p.last, p.first]` gives, orders element by element.
-        public List<T> sortedBy<TKey>([ComparedByOrder] Function<TKey(T)> selector) => Internal.sortedBy(items, selector);
+        public List<T> sortedBy<TKey>([ComparedByOrder] Function<TKey(T)> selector) =>
+            Internal.sortedBy(items, selector);
 
-        public List<T> sortedByDescending<TKey>([ComparedByOrder] Function<TKey(T)> selector)
-            => Internal.sortedByDescending(items, selector);
+        public List<T> sortedByDescending<TKey>([ComparedByOrder] Function<TKey(T)> selector) =>
+            Internal.sortedByDescending(items, selector);
 
         // The comparison gives below 0 when its first element goes before its second.
         public List<T> sortedWith(Function<int(T, T)> comparison) => Internal.sortedWith(items, comparison);
@@ -191,15 +193,15 @@ public static class ListMembers
             return global.array_slice(items, start, stop - start);
         }
 
-        public List<List<T>> chunked(int size)
-            => size < 1
+        public List<List<T>> chunked(int size) =>
+            size < 1
                 ? throw new ValueError("`chunked` takes a size of 1 or more, and it is smaller.")
                 : global.array_chunk(items, size);
 
         public bool all(Function<bool(T)> predicate) => !items.any((T item) => !predicate(item));
 
-        public TResult fold<TResult>(TResult initial, Function<TResult(TResult, T)> operation)
-            => global.array_reduce(items, operation, initial);
+        public TResult fold<TResult>(TResult initial, Function<TResult(TResult, T)> operation) =>
+            global.array_reduce(items, operation, initial);
     }
 
     extension<T>(ref List<T> list)
@@ -245,8 +247,12 @@ public static class ListMembers
     {
         // The fields as one CSV record of RFC 4180, which `parseCsv()` reads back as an `Ok`: a field that holds a comma,
         // a quote or a line break is quoted, with each quote doubled.
-        public string toCsv()
-            => global.implode(",", fields.map((string field) => global.strpbrk(field, ",\"\r\n") is string ? `"${global.str_replace("\"", "\"\"", field)}"` : field));
+        public string toCsv() => global.implode(",", fields.map((string field) => global.strpbrk(
+                field,
+                ",\"\r\n",
+            ) is string
+                    ? `"${global.str_replace("\"", "\"\"", field)}"`
+                    : field));
     }
 
     extension<T>(List<T>)

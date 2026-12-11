@@ -3,8 +3,10 @@ namespace Sharp.Net;
 // One mailbox, with an optional display name.
 public struct MailAddress
 {
-    public MailAddress(public string address { get; }, public string? name { get; } = null)
-    {
+    public MailAddress(
+        public string address { get; },
+        public string? name { get; } = null,
+    ) {
         if (!MailAddress.isValid(address)) {
             throw new ValueError(`MailAddress: "${address}" is not a valid address`);
         }
@@ -18,5 +20,7 @@ public struct MailAddress
     public static bool isValid(string address) => global.filter_var(address, global.FILTER_VALIDATE_EMAIL) is string;
 
     // The address as a mail header writes it, as `Ann <ann@example.com>`.
-    public string header => this.name is string name ? `${global.addcslashes(name, "\"\\")} <${this.address}>` : this.address;
+    public string header => this.name is string name
+        ? `${global.addcslashes(name, "\"\\")} <${this.address}>`
+        : this.address;
 }

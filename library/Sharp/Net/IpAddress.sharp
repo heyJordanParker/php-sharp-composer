@@ -4,22 +4,27 @@ namespace Sharp.Net;
 // `0:0:0:0:0:0:0:1`, give `==` addresses.
 public struct IpAddress : string
 {
-    private IpAddress(private Bytes bytes { get; }) { }
+    private IpAddress(
+        private Bytes bytes { get; },
+    ) {}
 
     // The address it is stored as, which `parse` reads back.
     public string value => this.toString();
 
-    public static Result<IpAddress, ParseError> parse(string text)
-        => IpAddress.read(text) is IpAddress value ? Result.Ok(value) : Result.Err(new ParseError(["": `IpAddress.parse: "${text}" is not an IPv4 or IPv6 address`]));
+    public static Result<IpAddress, ParseError> parse(string text) =>
+        IpAddress.read(text) is IpAddress value
+            ? Result.Ok(value)
+            : Result.Err(new ParseError(["": `IpAddress.parse: "${text}" is not an IPv4 or IPv6 address`]));
 
-    private static IpAddress? read(string text)
-        => global.filter_var(text, global.FILTER_VALIDATE_IP) is string && global.inet_pton(text) is string bytes ? new IpAddress(Bytes.held(bytes)) : null;
+    private static IpAddress? read(string text) =>
+        global.filter_var(text, global.FILTER_VALIDATE_IP) is string && global.inet_pton(text) is string bytes
+            ? new IpAddress(Bytes.held(bytes))
+            : null;
 
     public IpFamily family => this.bytes.length() == 4 ? IpFamily.V4 : IpFamily.V6;
 
     // `127.0.0.0/8`, or `::1`.
-    public bool isLoopback()
-        => this.family == IpFamily.V4 ? this.bytes.toList()[0] == 127 : this.toString() == "::1";
+    public bool isLoopback() => this.family == IpFamily.V4 ? this.bytes.toList()[0] == 127 : this.toString() == "::1";
 
     // `10.0.0.0/8`, `172.16.0.0/12` and `192.168.0.0/16` of RFC 1918, or an IPv6 unique local address, `fc00::/7` of
     // RFC 4193.
@@ -30,9 +35,14 @@ public struct IpAddress : string
             return (octets[0] & 0xFE) == 0xFC;
         }
 
-        return octets[0] == 10 || (octets[0] == 172 && (octets[1] & 0xF0) == 16) || (octets[0] == 192 && octets[1] == 168);
+        return octets[0] == 10
+        || (octets[0] == 172 && (octets[1] & 0xF0) == 16)
+        || (octets[0] == 192 && octets[1] == 168);
     }
 
     // The address as RFC 5952 writes it, as `192.168.0.1` and `2001:db8::1`.
-    public string toString() => global.inet_ntop(this.bytes.data) is string text ? text : throw new ValueError("IpAddress.toString: the bytes are no address");
+    public string toString() =>
+        global.inet_ntop(this.bytes.data) is string text
+            ? text
+            : throw new ValueError("IpAddress.toString: the bytes are no address");
 }

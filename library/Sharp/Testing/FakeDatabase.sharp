@@ -8,7 +8,10 @@ public class FakeDatabase : Database
 {
     // Each statement, in call order, as its SQL followed by its parameters. A `transaction` adds "BEGIN", then
     // "COMMIT" or "ROLLBACK".
-    public List<List<Any?>> ran { get; private set; } = [];
+    public List<List<Any?>> ran {
+        get;
+        private set;
+    } = [];
 
     private FakeAnswers answers;
 

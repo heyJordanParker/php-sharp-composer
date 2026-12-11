@@ -1,3 +1,6 @@
 namespace Sharp;
 
-public interface Error { string message { get; } }
+public interface Error
+{
+    string message { get; }
+}

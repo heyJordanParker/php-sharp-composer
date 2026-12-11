@@ -11,12 +11,20 @@ import Sharp.Time.Duration;
 public class FakeProcess : Process
 {
     // Each program run, in call order, as the program followed by its arguments.
-    public List<List<string>> ran { get; private set; } = [];
+    public List<List<string>> ran {
+        get;
+        private set;
+    } = [];
 
     // Each code an `exit` was given, in call order.
-    public List<int> exited { get; private set; } = [];
+    public List<int> exited {
+        get;
+        private set;
+    } = [];
 
-    public FakeProcess(private List<ProcessResult> results = []) { }
+    public FakeProcess(
+        private List<ProcessResult> results = [],
+    ) {}
 
     public override never exit(ExitCode code)
     {
@@ -37,6 +45,8 @@ public class FakeProcess : Process
         return this.results[answered];
     }
 
-    public override ChildProcess start(string program, List<string> arguments = [])
-        => throw new LogicException(`FakeProcess.start: ${program} needs a real process, so a test runs it through SystemProcess`);
+    public override ChildProcess start(string program, List<string> arguments = []) =>
+        throw new LogicException(
+            `FakeProcess.start: ${program} needs a real process, so a test runs it through SystemProcess`,
+        );
 }

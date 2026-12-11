@@ -13,12 +13,12 @@ public enum Weekday : int
 
     // The English name, as "Monday".
     public string toString() => match (this) {
-        Weekday.Monday => "Monday",
-        Weekday.Tuesday => "Tuesday",
-        Weekday.Wednesday => "Wednesday",
-        Weekday.Thursday => "Thursday",
-        Weekday.Friday => "Friday",
-        Weekday.Saturday => "Saturday",
-        Weekday.Sunday => "Sunday",
-    };
+            Weekday.Monday => "Monday",
+            Weekday.Tuesday => "Tuesday",
+            Weekday.Wednesday => "Wednesday",
+            Weekday.Thursday => "Thursday",
+            Weekday.Friday => "Friday",
+            Weekday.Saturday => "Saturday",
+            Weekday.Sunday => "Sunday",
+        };
 }

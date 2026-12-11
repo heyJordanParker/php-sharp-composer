@@ -19,8 +19,7 @@ public struct HttpRequest
         public Duration? timeout { get; } = null,
         public Map<int|string, Any?> form { get; } = [:],
         public List<FormFile> files { get; } = [],
-    )
-    {
+    ) {
         Map<string, string> cookies = [:];
         for (const [name, value] of headers) {
             if (global.strpbrk(name, "\r\n") is string) {

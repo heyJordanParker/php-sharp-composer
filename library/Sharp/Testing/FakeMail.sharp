@@ -7,7 +7,10 @@ import Sharp.Net.MailMessage;
 public class FakeMail : Mail
 {
     // Each message, in call order.
-    public List<MailMessage> sent { get; private set; } = [];
+    public List<MailMessage> sent {
+        get;
+        private set;
+    } = [];
 
     public override void send(MailMessage message)
     {
