@@ -18,6 +18,8 @@ public effect abstract class PhpGlobals
     public abstract void write(Superglobal which, string key, Any? value);
 
     // Runs the PHP file at `path` in the global scope, as a page's own `include` does, so each global variable is in
-    // its scope, and each one it sets is a global after it. A file that cannot be read throws `RuntimeException`.
+    // its scope, and each one it sets is a global after it. A file that cannot be read throws `RuntimeException`. Under
+    // php-http a request that runs it ends its worker's PHP request after its response, so the next request starts a new
+    // one, as PHP-FPM starts one for each request.
     public abstract void include(string path);
 }
