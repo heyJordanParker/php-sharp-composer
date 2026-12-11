@@ -211,7 +211,7 @@ public static class StringMembers
             global.preg_match("/\\A(?:\"(?:[^\"]|\"\")*\"|[^\",]*)(?:,(?:\"(?:[^\"]|\"\")*\"|[^\",]*))*\\z/", text) == 1
                 ? Result.Ok(global.str_getcsv(text, ",", "\"", "") as List<string> ?? [""])
                 : Result.Err(new ParseError([
-                    "" : `\`string.parseCsv\` reads one CSV record, such as "a,\\"b, c\\"", and "${text}" is not one.`,
+                    "": `\`string.parseCsv\` reads one CSV record, such as "a,\\"b, c\\"", and "${text}" is not one.`,
                 ]));
 
         // Each character class member is true when the text holds a character and every character is in the class, so

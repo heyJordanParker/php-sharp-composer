@@ -18,7 +18,7 @@ public effect class SystemPostgresDatabase : PostgresDatabase
     public SystemPostgresDatabase(string connection, string? user = null, string? password = null)
     {
         this.database = new DatabaseConnection<Pgsql>(() => new Pgsql("pgsql:" + connection, user, password, [
-            PDO.ATTR_ERRMODE : PDO.ERRMODE_EXCEPTION,
+            PDO.ATTR_ERRMODE: PDO.ERRMODE_EXCEPTION,
         ]));
     }
 

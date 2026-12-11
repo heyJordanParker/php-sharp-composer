@@ -82,7 +82,7 @@ public struct Instant : string
         Instant.read(text) is Instant value
             ? Result.Ok(value)
             : Result.Err(new ParseError([
-                "" : `\`Instant.parse\` reads ISO-8601 with an offset, such as "2026-10-22T18:30:00Z", and "${text}" is not.`,
+                "": `\`Instant.parse\` reads ISO-8601 with an offset, such as "2026-10-22T18:30:00Z", and "${text}" is not.`,
             ]));
 
     // ISO-8601 with `Z` or an offset such as `+02:00`, and an optional fraction of a second of up to 9 digits.

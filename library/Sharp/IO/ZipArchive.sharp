@@ -122,15 +122,15 @@ public class ZipArchive : Disposable
     // libzip's text for each failure of opening an archive, which PHP's ZipArchive::open gives as its code alone.
     private static string reason(int code) =>
         [
-            PhpZipArchive.ER_EXISTS : "File already exists",
-            PhpZipArchive.ER_INCONS : "Zip archive inconsistent",
-            PhpZipArchive.ER_INVAL : "Invalid argument",
-            PhpZipArchive.ER_MEMORY : "Malloc failure",
-            PhpZipArchive.ER_NOENT : "No such file",
-            PhpZipArchive.ER_NOZIP : "Not a zip archive",
-            PhpZipArchive.ER_OPEN : "Can't open file",
-            PhpZipArchive.ER_READ : "Read error",
-            PhpZipArchive.ER_SEEK : "Seek error",
+            PhpZipArchive.ER_EXISTS: "File already exists",
+            PhpZipArchive.ER_INCONS: "Zip archive inconsistent",
+            PhpZipArchive.ER_INVAL: "Invalid argument",
+            PhpZipArchive.ER_MEMORY: "Malloc failure",
+            PhpZipArchive.ER_NOENT: "No such file",
+            PhpZipArchive.ER_NOZIP: "Not a zip archive",
+            PhpZipArchive.ER_OPEN: "Can't open file",
+            PhpZipArchive.ER_READ: "Read error",
+            PhpZipArchive.ER_SEEK: "Seek error",
         ].get(code) ?? `libzip error ${code}`;
 
     // The exception `message` with libzip's reason. A failure outside libzip, as a folder that cannot be created, has

@@ -14,7 +14,7 @@ public static class Float
         } else if (Float.isNumber(global.trim(text))) {
             problem = `Float.parse: "${text}" is not a float: remove its spaces with trim() first`;
         }
-        return Result.Err(new ParseError(["" : problem]));
+        return Result.Err(new ParseError(["": problem]));
     }
 
     // The finite float `text` writes, or null.

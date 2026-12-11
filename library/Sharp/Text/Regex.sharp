@@ -14,7 +14,7 @@ public struct Regex
     public static Result<Regex, ParseError> parse(string pattern) =>
         Regex.read(pattern) is Regex value
             ? Result.Ok(value)
-            : Result.Err(new ParseError(["" : `Regex.parse: "${pattern}" does not compile: ${Regex.compileError()}`]));
+            : Result.Err(new ParseError(["": `Regex.parse: "${pattern}" does not compile: ${Regex.compileError()}`]));
 
     // A pattern that does not compile gives null, and PHP's warning for it reaches no error handler.
     private static Regex? read(string pattern) => global.preg_match(pattern, "") is int ? new Regex(pattern) : null;

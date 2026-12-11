@@ -68,7 +68,7 @@ public struct Duration : string
         Duration.read(text) is Duration value
             ? Result.Ok(value)
             : Result.Err(new ParseError([
-                "" : `\`Duration.parse\` reads ISO-8601, such as "PT1H30M", and "${text}" is not.`,
+                "": `\`Duration.parse\` reads ISO-8601, such as "PT1H30M", and "${text}" is not.`,
             ]));
 
     // ISO-8601 days, hours, minutes and seconds. A day is 24 hours.

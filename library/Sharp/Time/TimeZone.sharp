@@ -28,7 +28,7 @@ public struct TimeZone : string
 
     public static Result<TimeZone, ParseError> parse(string name) =>
         TimeZone.problem(name, "TimeZone.parse") is string problem
-            ? Result.Err(new ParseError(["" : problem]))
+            ? Result.Err(new ParseError(["": problem]))
             : Result.Ok(new TimeZone(name));
 
     // Why `subject` refuses `name`, or null for a name of the database or an offset written `+HH:MM` or `-HH:MM` within

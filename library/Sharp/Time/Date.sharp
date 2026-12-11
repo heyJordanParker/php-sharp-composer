@@ -90,7 +90,7 @@ public struct Date : string
         Date.read(text) is Date value
             ? Result.Ok(value)
             : Result.Err(new ParseError([
-                "" : `\`Date.parse\` reads an ISO-8601 day, such as "2026-10-22", and "${text}" is not.`,
+                "": `\`Date.parse\` reads an ISO-8601 day, such as "2026-10-22", and "${text}" is not.`,
             ]));
 
     private static Date? read(string text)

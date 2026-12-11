@@ -21,7 +21,7 @@ public static class Json
         try {
             value = Json.read(json);
         } catch (JsonException failure) {
-            return Result.Err(new ParseError(["" : failure.getMessage()]));
+            return Result.Err(new ParseError(["": failure.getMessage()]));
         }
         return Internal.parseAs(typeof(T), value, false);
     }

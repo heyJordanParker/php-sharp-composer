@@ -44,7 +44,7 @@ public struct TimeOfDay : string
         TimeOfDay.read(text) is TimeOfDay value
             ? Result.Ok(value)
             : Result.Err(new ParseError([
-                "" : `\`TimeOfDay.parse\` reads an ISO-8601 time of day, such as "21:30:00", and "${text}" is not.`,
+                "": `\`TimeOfDay.parse\` reads an ISO-8601 time of day, such as "21:30:00", and "${text}" is not.`,
             ]));
 
     // "21:30", "21:30:00" or "21:30:00.250", as an HTML time input gives them.

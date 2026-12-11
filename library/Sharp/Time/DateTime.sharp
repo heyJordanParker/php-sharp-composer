@@ -63,7 +63,7 @@ public struct DateTime : string
         DateTime.readLocal(text, zone) is DateTime value
             ? Result.Ok(value)
             : Result.Err(new ParseError([
-                "" : `\`DateTime.parseLocal\` reads a date and a time of day, such as "2026-10-22 21:30:00", and "${text}" is not.`,
+                "": `\`DateTime.parseLocal\` reads a date and a time of day, such as "2026-10-22 21:30:00", and "${text}" is not.`,
             ]));
 
     private static DateTime? readLocal(string text, TimeZone zone)
@@ -90,7 +90,7 @@ public struct DateTime : string
         DateTime.read(text) is DateTime value
             ? Result.Ok(value)
             : Result.Err(new ParseError([
-                "" : `\`DateTime.parse\` reads ISO-8601 with an offset and a zone, such as "2026-10-22T21:30:00+03:00[Europe/Sofia]", and "${text}" is not.`,
+                "": `\`DateTime.parse\` reads ISO-8601 with an offset and a zone, such as "2026-10-22T21:30:00+03:00[Europe/Sofia]", and "${text}" is not.`,
             ]));
 
     // Null when the offset is not the zone's offset at that instant, since the offset and the zone then disagree.

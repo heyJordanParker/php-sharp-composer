@@ -71,7 +71,7 @@ public effect class SystemCache : Cache
             return open;
         }
         try {
-            const open = new PDO(`sqlite:${this.path}`, null, null, [PDO.ATTR_ERRMODE : PDO.ERRMODE_EXCEPTION]);
+            const open = new PDO(`sqlite:${this.path}`, null, null, [PDO.ATTR_ERRMODE: PDO.ERRMODE_EXCEPTION]);
             open.exec("CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, value BLOB NOT NULL, expires INTEGER)");
             this.store = open;
 

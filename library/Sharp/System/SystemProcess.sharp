@@ -25,11 +25,11 @@ public effect class SystemProcess : Process
         const process =
             global.proc_open(
                 [program, ...arguments],
-                [0 : ["file", "/dev/null", "r"], 1 : output, 2 : errorOutput],
+                [0: ["file", "/dev/null", "r"], 1: output, 2: errorOutput],
                 pipes,
                 null,
                 null,
-                ["create_process_group" : true],
+                ["create_process_group": true],
             );
         if (process is bool) {
             throw new RuntimeException(`Process.run: ${program} cannot start`);
@@ -52,11 +52,11 @@ public effect class SystemProcess : Process
         const process =
             global.proc_open(
                 [program, ...arguments],
-                [0 : ["pipe", "r"], 1 : ["pipe", "w"], 2 : errorOutput],
+                [0: ["pipe", "r"], 1: ["pipe", "w"], 2: errorOutput],
                 pipes,
                 null,
                 null,
-                ["create_process_group" : true],
+                ["create_process_group": true],
             );
         if (process is bool) {
             throw new RuntimeException(`Process.start: ${program} cannot start`);

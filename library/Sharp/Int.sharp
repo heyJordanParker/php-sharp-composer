@@ -21,7 +21,7 @@ public static class Int
         } else if (Int.digits(global.trim(text), radix) is string) {
             problem = `Int.parse: "${text}" is not an int${base}: remove its spaces with trim() first`;
         }
-        return Result.Err(new ParseError(["" : problem]));
+        return Result.Err(new ParseError(["": problem]));
     }
 
     // The int `text` writes in `radix`, or null.

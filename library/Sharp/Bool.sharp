@@ -7,5 +7,5 @@ public static class Bool
     public static Result<bool, ParseError> parse(Any? value) =>
         global.filter_var(value, global.FILTER_VALIDATE_BOOLEAN, global.FILTER_NULL_ON_FAILURE) is bool read
             ? Result.Ok(read)
-            : Result.Err(new ParseError(["" : "Bool.parse: the value is not a bool, such as \"true\" or \"false\""]));
+            : Result.Err(new ParseError(["": "Bool.parse: the value is not a bool, such as \"true\" or \"false\""]));
 }

@@ -205,10 +205,10 @@ public final class Routes
         }
         Map<string, Any?> details =
             [
-                "type" : "https://tools.ietf.org/html/rfc9110#section-15.5.1",
-                "title" : "One or more validation errors occurred.",
-                "status" : 400,
-                "errors" : errors,
+                "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                "title": "One or more validation errors occurred.",
+                "status": 400,
+                "errors": errors,
             ];
 
         return new HttpResponse(

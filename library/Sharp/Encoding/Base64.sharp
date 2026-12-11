@@ -14,7 +14,7 @@ public static class Base64
             && global.base64_decode(urlSafe ? global.strtr(text, "-_", "+/") : text, true) is string data
                 ? Result.Ok(Bytes.held(data))
                 : Result.Err(new ParseError([
-                    "" : urlSafe
+                    "": urlSafe
                         ? `\`Base64.decode\` reads URL-safe base64 text, such as "aGk", and the text is not.`
                         : `\`Base64.decode\` reads base64 text, such as "aGk=", and the text is not.`,
                 ]));

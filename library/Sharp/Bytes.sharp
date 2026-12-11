@@ -22,7 +22,7 @@ public struct Bytes : string
     internal static Result<Bytes, ParseError> parse(string text) =>
         global.base64_decode(text, true) is string data
             ? Result.Ok(new Bytes(data))
-            : Result.Err(new ParseError(["" : "the text is not valid base64"]));
+            : Result.Err(new ParseError(["": "the text is not valid base64"]));
 
     // The bytes of `values`, each an int from 0 to 255.
     internal static Bytes of(List<int> values)
