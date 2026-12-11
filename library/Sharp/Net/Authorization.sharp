@@ -1,8 +1,5 @@
 namespace Sharp.Net;
 
-import Sharp.IO.Console;
-import Sharp.Time.Clock;
-
 // What a signed-in user may do, spec section 27, as ASP.NET Core's authorization policies. A module binds it
 // `singleton Authorization(Authentication authentication) = new Authorization(authentication)`, beside `Authentication`.
 // A policy is a function the app writes, which takes the signed-in user.
@@ -10,19 +7,16 @@ public final class Authorization
 {
     public Authorization(private Authentication authentication) { }
 
-    // A route group's filter: `routes.group("/admin", this.authorization.requires(this.admins), …)` answers 401 to a
-    // request with no user, 403 to one whose user `policy` refuses, and runs the group for the rest.
-    public Function<HttpResponse(HttpContext, Function<HttpResponse(HttpContext)>) uses Clock, Console> requires(
-        Function<bool(string) uses none> policy
-    )
+    // A route group's filter, called from a filter method of the app's own, as `this.authorization.requires(context, next,
+    // this.admins)` is in `adminsOnly(context, next)`, which `routes.group("/admin", this.adminsOnly, …)` takes: answers
+    // 401 to a request with no user, 403 to one whose user `policy` refuses, and runs `next` for the rest.
+    public HttpResponse requires(HttpContext context, Function<HttpResponse(HttpContext)> next, Function<bool(string)> policy)
     {
-        return (HttpContext context, Function<HttpResponse(HttpContext)> next) => {
-            if (this.authentication.user(context) is not string user) {
-                return HttpResponse.statusCode(401);
-            }
+        if (this.authentication.user(context) is not string user) {
+            return HttpResponse.statusCode(401);
+        }
 
-            return policy(user) ? next(context) : HttpResponse.statusCode(403);
-        };
+        return policy(user) ? next(context) : HttpResponse.statusCode(403);
     }
 
     // Whether the request has a user that `policy` lets act on `resource`. A handler returns `HttpResponse.statusCode(403)`
