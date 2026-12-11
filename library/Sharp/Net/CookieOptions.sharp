@@ -1,0 +1,18 @@
+namespace Sharp.Net;
+
+import Sharp.Time.Duration;
+
+// The attributes of a cookie `HttpResponseWriter.cookie` sends. The defaults keep the cookie from a script and from a
+// plain connection: `secure`, `httpOnly` and `SameSite.Lax`, on every path. A `maxAge` of null ends the cookie with the
+// browser session.
+public struct CookieOptions
+{
+    public CookieOptions(
+        public Duration? maxAge { get; } = null,
+        public string path { get; } = "/",
+        public string? domain { get; } = null,
+        public bool secure { get; } = true,
+        public bool httpOnly { get; } = true,
+        public SameSite sameSite { get; } = SameSite.Lax,
+    ) { }
+}
