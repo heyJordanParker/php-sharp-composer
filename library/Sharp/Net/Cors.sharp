@@ -15,14 +15,16 @@ public static class Cors
         List<string> origins,
         List<HttpMethod> methods,
         List<string> headers,
-        Duration maxAge
-    )
-    {
+        Duration maxAge,
+    ) {
         const origin = Cors.header(context.request, "origin");
         if (origin == null || !origins.contains(origin)) {
             return next(context);
         }
-        if (context.request.method == HttpMethod.Options && Cors.header(context.request, "access-control-request-method") != null) {
+        if (
+            context.request.method == HttpMethod.Options
+            && Cors.header(context.request, "access-control-request-method") != null
+        ) {
             return new HttpResponse(
                 204,
                 [
@@ -32,7 +34,7 @@ public static class Cors
                     "access-control-max-age": [`${maxAge.seconds}`],
                     "vary": ["Origin"],
                 ],
-                "".toBytes()
+                "".toBytes(),
             );
         }
         const response = next(context);
