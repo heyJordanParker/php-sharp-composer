@@ -1,0 +1,13 @@
+namespace Sharp.Data;
+
+// One change of an app's schema, as Entity Framework Core's migrations are: the app declares its migrations as classes,
+// in the order they apply, and `Migrations.migrate` runs each one it has not run yet.
+public abstract class Migration
+{
+    // What `sharp_migrations` records once the migration has run, so a name no other migration of the app has. A date
+    // first keeps the ids in the order the migrations apply.
+    public abstract string id { get; }
+
+    // Makes the change through `database`, inside the transaction that records the migration.
+    public abstract void up(Database database) uses Database;
+}

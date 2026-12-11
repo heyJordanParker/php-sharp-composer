@@ -1,0 +1,7 @@
+namespace Sharp.Data;
+
+// The options of `migrate`, which has none: `Commands.add("migrate", …, this.migrations.migrate)` reads this struct.
+public struct MigrateOptions
+{
+    public MigrateOptions() {}
+}

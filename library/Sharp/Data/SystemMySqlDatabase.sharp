@@ -34,14 +34,20 @@ public effect class SystemMySqlDatabase : Database
         this.database.connected().beginTransaction();
     }
 
+    // A schema change commits the transaction it runs in, so a body that ran one finds no transaction open, and ends
+    // with the work committed.
     protected override void commit()
     {
-        this.database.commit();
+        if (this.database.connected().inTransaction()) {
+            this.database.commit();
+        }
     }
 
     protected override void rollback()
     {
-        this.database.rollback();
+        if (this.database.connected().inTransaction()) {
+            this.database.rollback();
+        }
     }
 
     // A serialization failure or a deadlock, SQLSTATE 40001.
