@@ -1,0 +1,56 @@
+namespace Sharp.Net;
+
+import Sharp.Security.Secret;
+import Sharp.Time.Clock;
+import Sharp.Time.Duration;
+import Sharp.Time.Instant;
+
+// The signed-in user of a web app's visitors, spec section 27. A module binds it `singleton`, as it binds `Sessions`.
+// `signIn` sends the cookie `.Sharp.Auth`, which holds the user and when the sign-in ends, both stored encrypted under
+// `SHARP_KEYS` as a `Secret` field is, so a cookie the key ring did not encrypt, or cannot decrypt, counts as no user.
+// A sign-in lasts 14 days, and `user` signs the visitor in again for 14 days once fewer than 7 are left.
+public final class Authentication
+{
+    internal static string cookieName => ".Sharp.Auth";
+
+    private static Duration lifetime => Duration.ofDays(14);
+
+    private static Duration renewal => Duration.ofDays(7);
+
+    public Authentication(private Clock clock) { }
+
+    public void signIn(HttpContext context, string user)
+    {
+        const ends = this.clock.now().plus(Authentication.lifetime);
+        context.response.cookie(
+            Authentication.cookieName,
+            ProtectedCookie.protect(new AuthenticationCookie(new Secret<string>(user), new Secret<Instant>(ends))),
+            new CookieOptions(maxAge: Authentication.lifetime)
+        );
+    }
+
+    // The user the request's `.Sharp.Auth` holds, or null when it holds none, or when its sign-in has ended.
+    public string? user(HttpContext context)
+    {
+        if (ProtectedCookie.unprotect<AuthenticationCookie>(context.request.cookies.get(Authentication.cookieName))
+            is not AuthenticationCookie held) {
+            return null;
+        }
+        const left = this.clock.now().until(held.expires.value);
+        if (left.nanoseconds <= 0) {
+            return null;
+        }
+        if (left.nanoseconds < Authentication.renewal.nanoseconds) {
+            this.signIn(context, held.user.value);
+        }
+
+        return held.user.value;
+    }
+
+    public void signOut(HttpContext context) => context.response.deleteCookie(Authentication.cookieName);
+
+    // A route group's filter: `routes.group("/account", this.authentication.required, …)` answers 401 to a request with
+    // no user.
+    public HttpResponse required(HttpContext context, Function<HttpResponse(HttpContext)> next)
+        => this.user(context) == null ? HttpResponse.statusCode(401) : next(context);
+}

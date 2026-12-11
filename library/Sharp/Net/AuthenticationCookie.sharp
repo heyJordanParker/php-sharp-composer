@@ -1,0 +1,11 @@
+namespace Sharp.Net;
+
+import Sharp.Security.Secret;
+import Sharp.Time.Instant;
+
+// What the `.Sharp.Auth` cookie holds, in JSON: the signed-in user and when the sign-in ends, which store encrypted,
+// bound to their fields.
+internal struct AuthenticationCookie
+{
+    public AuthenticationCookie(public Secret<string> user { get; }, public Secret<Instant> expires { get; }) { }
+}
