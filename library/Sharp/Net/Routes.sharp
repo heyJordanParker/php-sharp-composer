@@ -1,13 +1,18 @@
 namespace Sharp.Net;
 
+import Sharp.Encoding.Json;
+import Sharp.Encoding.JsonValue;
 import Sharp.Internal;
 
 // Maps a web app's routes in its front controller's `main`, spec section 29, as `new Routes(context).get("/orders/{id}",
 // this.orders.show)` does. Each call is one route, and the first route that matches the request answers: every later
-// call does nothing. A route's handler takes the context and one struct that holds the values of the pattern's `{name}`
-// segments, read as `Query.parse` reads a query's values, and returns the `HttpResponse` that `Routes` writes: its
-// status, each header and its body. A call that answers nothing writes the status 404, or 405 once a pattern matched
-// the path under another method, and a call that reads a value its struct can't read writes 400.
+// call does nothing. A route's handler takes the context and one struct that holds the request's values, read as
+// `Query.parse` reads a query's values: the pattern's `{name}` segments first, then the URL's query, then the body's
+// fields, a form's or an `application/json` object's, and the first source that holds a name wins. It returns the
+// `HttpResponse` that `Routes` writes: its status, each header and its body. A call that answers nothing writes the
+// status 404, or 405 once a pattern matched the path under another method. A call whose struct can't read the values
+// writes 400 as problem details, RFC 9457, whose `errors` lists each invalid field's problems, and the handler never
+// runs.
 public final class Routes
 {
     private HttpContext context;
@@ -92,11 +97,11 @@ public final class Routes
             return this;
         }
         this.answered = true;
-        const route = Routes.read<TRoute>(values);
+        const route = Routes.read<TRoute>(this.withRequestValues(values));
         if (route is Result.Ok(TRoute value)) {
             this.deliver(handler(this.context, value));
-        } else {
-            this.deliver(HttpResponse.statusCode(400));
+        } else if (route is Result.Err(ParseError error)) {
+            this.deliver(Routes.invalid(error));
         }
 
         return this;
@@ -150,6 +155,61 @@ public final class Routes
     }
 
     private string path() => Url.parse(this.context.request.url).ok()?.path ?? "";
+
+    // `path` and then the names of the URL's query and of the body that `path` lacks.
+    private Map<int|string, Any?> withRequestValues(Map<int|string, Any?> path)
+    {
+        Map<int|string, Any?> values = path;
+        for (const [name, value] of Url.parse(this.context.request.url).ok()?.queryValues() ?? [:]) {
+            if (!values.has(name)) {
+                values[name] = value;
+            }
+        }
+        for (const [name, value] of this.body()) {
+            if (!values.has(name)) {
+                values[name] = value;
+            }
+        }
+
+        return values;
+    }
+
+    // The fields of the request's body: the object of an `application/json` body, else the form php-http read.
+    private Map<int|string, Any?> body()
+    {
+        const request = this.context.request;
+        for (const [name, type] of request.headers) {
+            if (name.lowercase() == "content-type" && type.lowercase().startsWith("application/json")) {
+                Map<int|string, Any?> fields = [:];
+                if (Json.parse<JsonValue>(request.body?.toText() ?? "").ok()?.value is Map<string, Any?> object) {
+                    for (const [field, value] of object) {
+                        fields[field] = value;
+                    }
+                }
+
+                return fields;
+            }
+        }
+
+        return request.form;
+    }
+
+    // The 400 of a request whose values don't read, RFC 9457's problem details with each field's problems.
+    private static HttpResponse invalid(ParseError error)
+    {
+        Map<string, List<string>> errors = [:];
+        for (const [field, problem] of error.fields) {
+            errors[field] = [problem];
+        }
+        Map<string, Any?> details = [
+            "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+            "title": "One or more validation errors occurred.",
+            "status": 400,
+            "errors": errors,
+        ];
+
+        return new HttpResponse(400, ["content-type": ["application/problem+json"]], Json.encode(details, escapeHtml: false).toBytes());
+    }
 
     private static Result<TRoute, ParseError> read<TRoute : Object>(Map<int|string, Any?> values)
         => Internal.parseAs(typeof(TRoute), values, true);
