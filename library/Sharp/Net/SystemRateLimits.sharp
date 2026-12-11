@@ -1,0 +1,17 @@
+namespace Sharp.Net;
+
+import Sharp.Internal;
+import Sharp.Time.Duration;
+
+extern Internal.rateLimit uses RateLimits;
+
+// The count php-http keeps in its process, which every worker thread takes from, so a limit holds across all of them.
+public effect class SystemRateLimits : RateLimits
+{
+    public override Duration? take(string key, int permits, Duration window)
+    {
+        const milliseconds = Internal.rateLimit(key, permits, window.milliseconds);
+
+        return milliseconds == 0 ? null : Duration.ofMilliseconds(milliseconds);
+    }
+}

@@ -1,0 +1,45 @@
+namespace Sharp.Testing;
+
+import Sharp.Net.RateLimits;
+import Sharp.Time.Duration;
+import Sharp.Time.Instant;
+
+// Rate limits for tests that count in a `Map` against `at`, which stays until the test moves it with `advance`, as a
+// `FakeClock` does. A pure fake can't read a `Clock`, which has an effect.
+public class FakeRateLimits : RateLimits
+{
+    public Instant at { get; private set; }
+
+    private Map<string, Instant> starts = [:];
+
+    private Map<string, int> counts = [:];
+
+    public FakeRateLimits(Instant at)
+    {
+        this.at = at;
+    }
+
+    // Moves the time the windows are counted against on by `by`.
+    public void advance(Duration by)
+    {
+        this.at = this.at.plus(by);
+    }
+
+    public override Duration? take(string key, int permits, Duration window)
+    {
+        const start = this.starts.get(key);
+        const ends = start?.plus(window);
+        if (start == null || ends == null || this.at >= ends) {
+            this.starts[key] = this.at;
+            this.counts[key] = 0;
+        }
+        const taken = this.counts.get(key) ?? 0;
+        if (taken < permits) {
+            this.counts[key] = taken + 1;
+
+            return null;
+        }
+
+        return this.at.until((this.starts.get(key) ?? this.at).plus(window));
+    }
+}

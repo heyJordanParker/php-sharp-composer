@@ -7,6 +7,8 @@ import Sharp.Time.Duration;
 // header holds: each `name=value` pair, split on `;`, with its spaces trimmed and its value percent-decoded as
 // `setcookie` encodes it. A pair with no `=` is skipped, and a name keeps its first pair, RFC 6265 section 5.4. `form`
 // is the fields of a form php-http served, as `Query.values` gives query text, and `files` its uploaded files.
+// `remoteAddress` is the address of the TCP peer that sent a request php-http served, as `$_SERVER['REMOTE_ADDR']` holds
+// it, and no header is read for it, so behind a proxy it is the proxy's. A request `Http.send` sends leaves it empty.
 public struct HttpRequest
 {
     public Map<string, string> cookies { get; }
@@ -19,6 +21,7 @@ public struct HttpRequest
         public Duration? timeout { get; } = null,
         public Map<int|string, Any?> form { get; } = [:],
         public List<FormFile> files { get; } = [],
+        public string remoteAddress { get; } = "",
     )
     {
         Map<string, string> cookies = [:];
