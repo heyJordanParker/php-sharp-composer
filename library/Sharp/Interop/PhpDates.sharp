@@ -22,12 +22,15 @@ public static class PhpDates
         public DateTime toDateTime()
         {
             const name = value.getTimezone().getName();
-            const isZeroOffset = value.getOffset() == 0 && (global.str_starts_with(name, "+") || global.str_starts_with(name, "-"));
+            const isZeroOffset =
+                value.getOffset() == 0 && (global.str_starts_with(name, "+") || global.str_starts_with(name, "-"));
             if (!isZeroOffset && TimeZone.parse(name).ok() is TimeZone zone) {
                 return new DateTime(value.toInstant(), zone);
             }
             if (value.getOffset() != 0) {
-                throw new ValueError(`\`toDateTime\` needs a zone such as "Europe/Sofia" or an offset such as "+03:00", and "${name}" is an abbreviation, not a zone of the time zone database. \`toInstant()\` keeps the instant without a zone.`);
+                throw new ValueError(
+                    `\`toDateTime\` needs a zone such as "Europe/Sofia" or an offset such as "+03:00", and "${name}" is an abbreviation, not a zone of the time zone database. \`toInstant()\` keeps the instant without a zone.`,
+                );
             }
 
             return new DateTime(value.toInstant(), TimeZone.utc);
@@ -38,7 +41,10 @@ public static class PhpDates
     {
         // A plain PHP date at the same instant, in UTC. A PHP date holds microseconds, so the nanoseconds below them are
         // left out.
-        public DateTimeImmutable toPhpDateTime()
-            => DateTimeImmutable.createFromTimestamp(value.epochSeconds).setTimezone(new DateTimeZone("UTC")).setMicrosecond(value.nanosecond / 1_000);
+        public DateTimeImmutable toPhpDateTime() =>
+            DateTimeImmutable
+                .createFromTimestamp(value.epochSeconds)
+                .setTimezone(new DateTimeZone("UTC"))
+                .setMicrosecond(value.nanosecond / 1_000);
     }
 }

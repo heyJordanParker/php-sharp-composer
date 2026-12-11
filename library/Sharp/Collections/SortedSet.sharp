@@ -49,18 +49,24 @@ public class SortedSet<T> : Iterable<T>
             return this.sorted.first(matches);
         }
 
-        return this.sorted.isEmpty() ? throw new OutOfRangeException("SortedSet.first: the set is empty") : this.sorted[0];
+        return this.sorted.isEmpty()
+            ? throw new OutOfRangeException("SortedSet.first: the set is empty")
+            : this.sorted[0];
     }
 
     public T? firstOrNull(Function<bool(T)> predicate) => this.sorted.firstOrNull(predicate);
 
     // The largest element. An empty set throws `OutOfRangeException`.
-    public T last() => this.sorted.isEmpty() ? throw new OutOfRangeException("SortedSet.last: the set is empty") : this.sorted[this.sorted.count() - 1];
+    public T last() =>
+        this.sorted.isEmpty()
+            ? throw new OutOfRangeException("SortedSet.last: the set is empty")
+            : this.sorted[this.sorted.count() - 1];
 
     public bool any(Function<bool(T)> predicate) => this.sorted.any(predicate);
 
     // The elements in the order of the keys `selector` gives them, as `<` orders those keys.
-    public List<T> sortedBy<TKey>(Function<TKey(T)> selector) => this.sorted.sortedWith((T a, T b) => Internal.compare(selector(a), selector(b)));
+    public List<T> sortedBy<TKey>(Function<TKey(T)> selector) =>
+        this.sorted.sortedWith((T a, T b) => Internal.compare(selector(a), selector(b)));
 
     // The largest element at or below `value`, or null.
     public T? floor(T value)
@@ -82,7 +88,8 @@ public class SortedSet<T> : Iterable<T>
     }
 
     // The elements from `from` up to `to`, `to` itself left out.
-    public SortedSet<T> range(T from, T to) => this.ordered(this.sorted.slice(this.position(from), Math.max(this.position(from), this.position(to))));
+    public SortedSet<T> range(T from, T to) =>
+        this.ordered(this.sorted.slice(this.position(from), Math.max(this.position(from), this.position(to))));
 
     // The elements of either set, each once, as a `Set`'s union.
     public SortedSet<T> union(SortedSet<T> other)
@@ -96,10 +103,12 @@ public class SortedSet<T> : Iterable<T>
     }
 
     // The elements of this set that the other holds too, as a `Set`'s intersect.
-    public SortedSet<T> intersect(SortedSet<T> other) => this.ordered(this.sorted.filter((T element) => other.contains(element)));
+    public SortedSet<T> intersect(SortedSet<T> other) =>
+        this.ordered(this.sorted.filter((T element) => other.contains(element)));
 
     // The elements of this set that the other doesn't hold, as a `Set`'s subtract.
-    public SortedSet<T> subtract(SortedSet<T> other) => this.ordered(this.sorted.filter((T element) => !other.contains(element)));
+    public SortedSet<T> subtract(SortedSet<T> other) =>
+        this.ordered(this.sorted.filter((T element) => !other.contains(element)));
 
     // Whether the other set holds every element of this one, as a `Set`'s isSubsetOf.
     public bool isSubsetOf(SortedSet<T> other) => this.sorted.all((T element) => other.contains(element));

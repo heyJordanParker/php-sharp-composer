@@ -11,5 +11,5 @@ public struct FormFile
         public string contentType { get; },
         public int size { get; },
         public string path { get; },
-    ) { }
+    ) {}
 }

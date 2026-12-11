@@ -8,8 +8,10 @@ public effect class SystemClock : Clock
 {
     public override Instant now() => new DateTimeImmutable("now").toInstant();
 
-    public override int timestamp()
-        => global.hrtime(true) is int nanoseconds ? nanoseconds : throw new RuntimeException("Clock.timestamp: the monotonic clock cannot be read");
+    public override int timestamp() =>
+        global.hrtime(true) is int nanoseconds
+            ? nanoseconds
+            : throw new RuntimeException("Clock.timestamp: the monotonic clock cannot be read");
 
     public override Duration elapsedSince(int start)
     {

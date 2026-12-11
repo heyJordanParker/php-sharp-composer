@@ -18,17 +18,17 @@ public enum Month : int
 
     // The English name, as "January".
     public string toString() => match (this) {
-        Month.January => "January",
-        Month.February => "February",
-        Month.March => "March",
-        Month.April => "April",
-        Month.May => "May",
-        Month.June => "June",
-        Month.July => "July",
-        Month.August => "August",
-        Month.September => "September",
-        Month.October => "October",
-        Month.November => "November",
-        Month.December => "December",
-    };
+            Month.January => "January",
+            Month.February => "February",
+            Month.March => "March",
+            Month.April => "April",
+            Month.May => "May",
+            Month.June => "June",
+            Month.July => "July",
+            Month.August => "August",
+            Month.September => "September",
+            Month.October => "October",
+            Month.November => "November",
+            Month.December => "December",
+        };
 }

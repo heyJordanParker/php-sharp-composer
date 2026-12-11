@@ -9,10 +9,10 @@ public static class Hmac
     public static string sha512(Bytes data, Bytes key) => global.hash_hmac("sha512", data.data, key.data);
 
     // Whether `signature` is the HMAC-SHA256 of `data`, compared in constant time, as a webhook's signature is checked.
-    public static bool verifySha256(Bytes data, Bytes key, string signature)
-        => global.hash_equals(Hmac.sha256(data, key), signature);
+    public static bool verifySha256(Bytes data, Bytes key, string signature) =>
+        global.hash_equals(Hmac.sha256(data, key), signature);
 
     // Whether `signature` is the HMAC-SHA512 of `data`, compared in constant time.
-    public static bool verifySha512(Bytes data, Bytes key, string signature)
-        => global.hash_equals(Hmac.sha512(data, key), signature);
+    public static bool verifySha512(Bytes data, Bytes key, string signature) =>
+        global.hash_equals(Hmac.sha512(data, key), signature);
 }

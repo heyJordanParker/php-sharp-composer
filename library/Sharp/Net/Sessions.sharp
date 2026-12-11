@@ -22,7 +22,10 @@ public final class Sessions
 
     private WeakMap<HttpContext, Session> sessions = new WeakMap();
 
-    public Sessions(private Cache cache, private Random random) { }
+    public Sessions(
+        private Cache cache,
+        private Random random,
+    ) {}
 
     public Session of(HttpContext context)
     {
@@ -45,8 +48,8 @@ public final class Sessions
     internal static string entry(string id) => `session:${id}`;
 
     // The cookie's value: the base64url of the JSON of a `SessionCookie`, whose id is encrypted.
-    internal static string cookieOf(string id)
-        => Base64.encode(Json.encode(new SessionCookie(new Secret<string>(id))).toBytes(), true);
+    internal static string cookieOf(string id) =>
+        Base64.encode(Json.encode(new SessionCookie(new Secret<string>(id))).toBytes(), true);
 
     // The id the cookie value holds, or null when it is no value of `cookieOf` that the key ring decrypts.
     private static string? idIn(string? cookie)
@@ -55,11 +58,13 @@ public final class Sessions
             return null;
         }
         const text = decoded.toText();
-        if (Json.parse<JsonValue>(text).ok() is not JsonValue shape
+        if (
+            Json.parse<JsonValue>(text).ok() is not JsonValue shape
             || !(shape.value is Map<string, Any?> fields)
             || !(fields["id"] is Map<string, Any?> id)
             || id.count() != 1
-            || !id.has("encrypted")) {
+            || !id.has("encrypted")
+        ) {
             return null;
         }
 

@@ -9,6 +9,7 @@ public static class Form
     // read as `Query.parse` reads one, a number or a bool from its text, and a list field from PHP's repeated
     // `tags[]=a&tags[]=b`. An `Err` holds one `ParseError` that lists every bad field.
     [ParsesTypeArgument]
-    public static Result<T, ParseError> parse<T>(HttpRequest request)
-        => Internal.parseAs(typeof(T), request.form, true);
+    public static Result<T, ParseError> parse<
+        T
+    >(HttpRequest request) => Internal.parseAs(typeof(T), request.form, true);
 }

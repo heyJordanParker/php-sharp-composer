@@ -8,5 +8,7 @@ import Attribute;
 [Attribute(Attribute.TARGET_CLASS)]
 public class Tag
 {
-    public Tag(public string key { get; }) { }
+    public Tag(
+        public string key { get; },
+    ) {}
 }

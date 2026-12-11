@@ -24,15 +24,16 @@ public static class Float
         return (number is float) && global.is_finite(number) ? number : null;
     }
 
-    private static bool isNumber(string text)
-        => global.preg_match("/\\A[+-]?([0-9]+(\\.[0-9]+)?|\\.[0-9]+)([eE][+-]?[0-9]+)?\\z/", text) is int found && found == 1;
+    private static bool isNumber(string text) =>
+        global.preg_match("/\\A[+-]?([0-9]+(\\.[0-9]+)?|\\.[0-9]+)([eE][+-]?[0-9]+)?\\z/", text) is int found
+            && found == 1;
 
     extension(float value)
     {
         public float abs() => global.abs(value);
 
-        public float clamp(float min, float max)
-            => min > max
+        public float clamp(float min, float max) =>
+            min > max
                 ? throw new ValueError("`clamp` needs a minimum no larger than its maximum, and the minimum is larger.")
                 : value < min ? min : value > max ? max : value;
 
@@ -47,7 +48,7 @@ public static class Float
         // Whether the value is NaN, the one float `==` finds unequal to itself.
         public bool isNaN() => global.is_nan(value);
 
-        public string format(int decimals = 0, string decimalSeparator = ".", string thousandsSeparator = ",")
-            => global.number_format(value, decimals, decimalSeparator, thousandsSeparator);
+        public string format(int decimals = 0, string decimalSeparator = ".", string thousandsSeparator = ",") =>
+            global.number_format(value, decimals, decimalSeparator, thousandsSeparator);
     }
 }

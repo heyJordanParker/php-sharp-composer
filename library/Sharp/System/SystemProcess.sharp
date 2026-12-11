@@ -11,7 +11,8 @@ public effect class SystemProcess : Process
         global.exit(code.code);
     }
 
-    public override int id() => global.getmypid() is int id ? id : throw new RuntimeException("Process.id: the process id cannot be read");
+    public override int id() =>
+        global.getmypid() is int id ? id : throw new RuntimeException("Process.id: the process id cannot be read");
 
     public override ProcessResult run(string program, List<string> arguments = [], Duration? timeout = null)
     {
@@ -21,11 +22,22 @@ public effect class SystemProcess : Process
             throw new RuntimeException("Process.run: no temporary file can be created");
         }
         Map<int, Any> pipes = [:];
-        const process = global.proc_open([program, ...arguments], [0: ["file", "/dev/null", "r"], 1: output, 2: errorOutput], pipes, null, null, ["create_process_group": true]);
+        const process =
+            global.proc_open(
+                [program, ...arguments],
+                [0: ["file", "/dev/null", "r"], 1: output, 2: errorOutput],
+                pipes,
+                null,
+                null,
+                ["create_process_group": true],
+            );
         if (process is bool) {
             throw new RuntimeException(`Process.run: ${program} cannot start`);
         }
-        const exitCode = this.waitFor(process, timeout) ?? throw new RuntimeException(`Process.run: ${program} ran past its timeout`);
+        const exitCode =
+            this.waitFor(process, timeout) ?? throw new RuntimeException(
+                `Process.run: ${program} ran past its timeout`,
+            );
 
         return new ProcessResult(exitCode, this.written(output), this.written(errorOutput));
     }
@@ -37,7 +49,15 @@ public effect class SystemProcess : Process
             throw new RuntimeException("Process.start: no temporary file can be created");
         }
         Map<int, Any> pipes = [:];
-        const process = global.proc_open([program, ...arguments], [0: ["pipe", "r"], 1: ["pipe", "w"], 2: errorOutput], pipes, null, null, ["create_process_group": true]);
+        const process =
+            global.proc_open(
+                [program, ...arguments],
+                [0: ["pipe", "r"], 1: ["pipe", "w"], 2: errorOutput],
+                pipes,
+                null,
+                null,
+                ["create_process_group": true],
+            );
         if (process is bool) {
             throw new RuntimeException(`Process.start: ${program} cannot start`);
         }

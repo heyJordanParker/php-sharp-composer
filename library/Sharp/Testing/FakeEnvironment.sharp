@@ -40,8 +40,10 @@ public class FakeEnvironment : Environment
         this.directory = path;
     }
 
-    public override string require(string name)
-        => this.values.get(name) ?? throw new ValueError(`FakeEnvironment.require: the environment variable "${name}" is not set`);
+    public override string require(string name) =>
+        this.values.get(name) ?? throw new ValueError(
+            `FakeEnvironment.require: the environment variable "${name}" is not set`,
+        );
 
     public override int processorCount() => 1;
 

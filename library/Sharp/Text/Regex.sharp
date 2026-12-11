@@ -6,11 +6,15 @@ extern Internal.silencedWarning uses none;
 
 public struct Regex
 {
-    private Regex(private string pattern { get; }) { }
+    private Regex(
+        private string pattern { get; },
+    ) {}
 
     // A pattern that does not compile gives an `Err` with PHP's reason, as "No ending matching delimiter ')' found".
-    public static Result<Regex, ParseError> parse(string pattern)
-        => Regex.read(pattern) is Regex value ? Result.Ok(value) : Result.Err(new ParseError(["": `Regex.parse: "${pattern}" does not compile: ${Regex.compileError()}`]));
+    public static Result<Regex, ParseError> parse(string pattern) =>
+        Regex.read(pattern) is Regex value
+            ? Result.Ok(value)
+            : Result.Err(new ParseError(["": `Regex.parse: "${pattern}" does not compile: ${Regex.compileError()}`]));
 
     // A pattern that does not compile gives null, and PHP's warning for it reaches no error handler.
     private static Regex? read(string pattern) => global.preg_match(pattern, "") is int ? new Regex(pattern) : null;
@@ -38,8 +42,8 @@ public struct Regex
         return (found is int) ? sets : throw Regex.lastError("matchAll");
     }
 
-    public string replace(string replacement, string text)
-        => global.preg_replace(this.pattern, replacement, text) ?? throw Regex.lastError("replace");
+    public string replace(string replacement, string text) =>
+        global.preg_replace(this.pattern, replacement, text) ?? throw Regex.lastError("replace");
 
     public List<string> split(string text)
     {
@@ -55,5 +59,6 @@ public struct Regex
 
     public static string escape(string text) => global.preg_quote(text, "/");
 
-    private static ValueError lastError(string method) => new ValueError(`Regex.${method}: the pattern failed: ${global.preg_last_error_msg()}`);
+    private static ValueError lastError(string method) =>
+        new ValueError(`Regex.${method}: the pattern failed: ${global.preg_last_error_msg()}`);
 }
