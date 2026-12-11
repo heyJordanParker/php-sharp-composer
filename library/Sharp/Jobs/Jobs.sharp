@@ -1,0 +1,191 @@
+namespace Sharp.Jobs;
+
+import Sharp.Data.Database;
+import Sharp.Data.PostgresDatabase;
+import Sharp.Data.SystemMySqlDatabase;
+import Sharp.Data.SystemSqliteDatabase;
+import Sharp.Encoding.Json;
+import Sharp.Encoding.JsonValue;
+import Sharp.IO.Console;
+import Sharp.Internal;
+import Sharp.Internal.TakesEvent;
+import Sharp.Random;
+import Sharp.Scope;
+import Sharp.System.ExitCode;
+import Sharp.Time.Clock;
+import Sharp.Time.Duration;
+import Sharp.Time.Instant;
+
+extern Internal.emit uses Events;
+
+// Work outside a request, spec section 15, as Hangfire does it: `enqueue` stores an event as a row of the table
+// `sharp_jobs` in the app's own database, and `work`, which an app maps as a command with
+// `Commands.add("jobs:work", "Runs queued jobs until SIGTERM.", this.jobs.work)`, takes each due row under a lock and
+// runs the listeners of its event in a scope of its own. A listener that throws is run again after a growing delay, up
+// to `ATTEMPTS` times, and then the row stays `failed` with its error. The table is made when `Jobs` first runs a
+// statement. It reaches PostgreSQL, MySQL and SQLite, each through its own statements.
+public final class Jobs
+{
+    // How many times a job runs before it stays failed.
+    public const int ATTEMPTS = 10;
+
+    // How long a running job holds its row before another worker takes it, in seconds.
+    private const int LEASE = 1800;
+
+    private bool ready = false;
+    private bool stopping = false;
+
+    public Jobs(private Database database, private Clock clock, private Console console, private Random random) { }
+
+    // Stores `job`, an event, to run its listeners in a worker once `at` has passed, or as soon as one takes it. Inside
+    // a `Database.transaction` the row commits or rolls back with the caller's work.
+    public void enqueue([TakesEvent] Any job, Instant? at = null)
+    {
+        this.prepare();
+        const stored = job as Object ?? throw new ValueError("Jobs.enqueue: the job is no event");
+        const type = Class.of(stored);
+        this.database.execute(
+            "INSERT INTO sharp_jobs (event, payload, run_at, attempts, state) VALUES (?, ?, ?, 0, 'queued')",
+            [type.name(), Json.encode(type.encode(stored)), (at ?? this.clock.now()).epochSeconds]
+        );
+    }
+
+    // Runs due jobs until SIGTERM, then returns once the job in hand has finished.
+    public ExitCode work(WorkOptions options)
+    {
+        this.prepare();
+        this.stopping = false;
+        global.pcntl_async_signals(true);
+        global.pcntl_signal(global.SIGTERM, this.stop);
+        while (!this.stopping) {
+            if (this.take() is Map<string, Any?> row) {
+                this.run(row);
+            } else {
+                this.clock.sleep(Duration.ofSeconds(1));
+            }
+        }
+
+        return ExitCode.success;
+    }
+
+    private void stop(int signal)
+    {
+        this.stopping = true;
+    }
+
+    // Takes the oldest due row: a queued row whose time has passed, or a running row nobody has finished in `LEASE`
+    // seconds. It marks the row running, counts the attempt and gives the row's `id`, `event`, `payload` and `attempts`.
+    private Map<string, Any?>? take()
+    {
+        const now = this.clock.now().epochSeconds;
+        const due = "((state = 'queued' AND run_at <= ?) OR (state = 'running' AND taken_at <= ?))";
+        const parameters = [now, now - Jobs.LEASE];
+        const returning = " RETURNING id, event, payload, attempts";
+        if (this.database is SystemMySqlDatabase) {
+            return this.database.transaction(() => this.takeInMySql(now, due, parameters));
+        }
+        const locked = this.database is PostgresDatabase ? " FOR UPDATE SKIP LOCKED" : "";
+
+        return this.database.queryFirst(
+            `UPDATE sharp_jobs SET state = 'running', taken_at = ${now}, attempts = attempts + 1 WHERE id = (SELECT id FROM sharp_jobs WHERE ${due} ORDER BY run_at LIMIT 1${locked})${returning}`,
+            parameters
+        );
+    }
+
+    // MySQL has no `UPDATE … RETURNING`, so it selects the row it locks, then updates it by its id.
+    private Map<string, Any?>? takeInMySql(int now, string due, List<Any?> parameters)
+    {
+        const row = this.database.queryFirst(
+            `SELECT id, event, payload, attempts + 1 AS attempts FROM sharp_jobs WHERE ${due} ORDER BY run_at LIMIT 1 FOR UPDATE SKIP LOCKED`,
+            parameters
+        );
+        if (row is null) {
+            return null;
+        }
+        this.database.execute(
+            "UPDATE sharp_jobs SET state = 'running', taken_at = ?, attempts = attempts + 1 WHERE id = ?",
+            [now, row.get("id")]
+        );
+
+        return row;
+    }
+
+    private void run(Map<string, Any?> row)
+    {
+        const id = row.get("id") as int ?? 0;
+        const attempts = row.get("attempts") as int ?? 0;
+        const eventName = row.get("event") as string ?? "";
+        const failure = this.attempt(eventName, row.get("payload") as string ?? "");
+        if (failure is null) {
+            this.database.execute("DELETE FROM sharp_jobs WHERE id = ?", [id]);
+
+            return;
+        }
+        const error = `${Class.of(failure).name()}: ${failure.getMessage()}`;
+        this.console.writeError(`Jobs: ${eventName} (job ${id}) failed attempt ${attempts} of ${Jobs.ATTEMPTS}: ${error}\n`);
+        if (attempts >= Jobs.ATTEMPTS) {
+            this.database.execute("UPDATE sharp_jobs SET state = 'failed', error = ? WHERE id = ?", [error, id]);
+
+            return;
+        }
+        const delay = attempts * attempts * attempts * attempts + 15 + this.random.nextInt(0, 31) * (attempts + 1);
+        this.database.execute(
+            "UPDATE sharp_jobs SET state = 'queued', run_at = ?, error = ? WHERE id = ?",
+            [this.clock.now().epochSeconds + delay, error, id]
+        );
+    }
+
+    // Runs the listeners of the stored event, each on a new object whose services the container builds in a scope of
+    // its own. The throw of a listener, or of reading the row, is what it gives, and null when every listener returned.
+    private Throwable? attempt(string eventName, string payload)
+    {
+        try {
+            const built = this.build(eventName, payload);
+            Scope.run(() => Internal.emit(built, "Sharp\\Dispatcher"));
+
+            return null;
+        } catch (Throwable thrown) {
+            return thrown;
+        }
+    }
+
+    // The event the row stores: its class from the class name, and each parameter of its constructor read from the
+    // payload's key of the parameter's name, as the class of the parameter reads it.
+    private Object build(string eventName, string payload)
+    {
+        Any? named = eventName;
+        const type = named as Class<Object> ?? throw new RuntimeException(`Jobs: ${eventName} is no class`);
+        const stored = Json.parse<JsonValue>(payload).unwrap().value as Map<string, Any?>
+            ?? throw new RuntimeException(`Jobs: the payload of ${eventName} is no object`);
+        List<Any?> arguments = [];
+        for (const parameter of type.constructor()?.parameters() ?? []) {
+            const read = parameter.type.parse(stored.get(parameter.name));
+            if (read is Result.Err(ParseError error)) {
+                throw new RuntimeException(`Jobs: the payload of ${eventName} has no ${parameter.name}: ${error.message}`);
+            }
+            arguments.add(read is Result.Ok(Any? value) ? value : null);
+        }
+
+        return type.createInstance(arguments);
+    }
+
+    // Makes the table on the first call, in the types of the store.
+    private void prepare()
+    {
+        if (this.ready) {
+            return;
+        }
+        if (this.database is SystemMySqlDatabase) {
+            this.database.execute(
+                "CREATE TABLE IF NOT EXISTS sharp_jobs (id BIGINT AUTO_INCREMENT PRIMARY KEY, event VARCHAR(255) NOT NULL, payload LONGTEXT NOT NULL, run_at BIGINT NOT NULL, attempts INT NOT NULL DEFAULT 0, state VARCHAR(16) NOT NULL, taken_at BIGINT NULL, error TEXT NULL, INDEX sharp_jobs_due (state, run_at))"
+            );
+        } else {
+            const key = this.database is PostgresDatabase ? "BIGSERIAL PRIMARY KEY" : "INTEGER PRIMARY KEY AUTOINCREMENT";
+            this.database.execute(
+                `CREATE TABLE IF NOT EXISTS sharp_jobs (id ${key}, event TEXT NOT NULL, payload TEXT NOT NULL, run_at BIGINT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL, taken_at BIGINT, error TEXT)`
+            );
+            this.database.execute("CREATE INDEX IF NOT EXISTS sharp_jobs_due ON sharp_jobs (state, run_at)");
+        }
+        this.ready = true;
+    }
+}
