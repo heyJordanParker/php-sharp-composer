@@ -1,0 +1,60 @@
+namespace Sharp.Data;
+
+import Sharp.IO.Console;
+import Sharp.System.ExitCode;
+
+// An app's schema history, as Entity Framework Core keeps it: `migrate`, which an app maps as a command with
+// `Commands.add("migrate", "Applies the pending migrations.", this.migrations.migrate)`, runs each `Migration` of the
+// list `all` whose id the table `sharp_migrations` does not hold yet, in the list's order, each in one
+// `Database.transaction` with the insert of its row there. The table is made when `migrate` runs. A migration that
+// throws stops the command, which writes its message to standard error and returns 1, after the migrations before it.
+public final class Migrations
+{
+    public Migrations(
+        private Database database,
+        private Console console,
+        private List<Migration> all,
+    ) {}
+
+    // Applies the pending migrations, writing "Applied <id>." for each.
+    public ExitCode migrate(MigrateOptions options)
+    {
+        List<string> ids = [];
+        for (const migration of this.all) {
+            if (ids.contains(migration.id)) {
+                this.console.writeError(`Two migrations have the id ${migration.id}.\n`);
+
+                return ExitCode.failure;
+            }
+            ids.add(migration.id);
+        }
+        this.database.execute(
+            "CREATE TABLE IF NOT EXISTS sharp_migrations (id VARCHAR(255) PRIMARY KEY, applied_at VARCHAR(32) NOT NULL)",
+        );
+        List<string> applied = [];
+        for (const row of this.database.query("SELECT id FROM sharp_migrations")) {
+            applied.add(row.get("id") as string ?? "");
+        }
+        for (const migration of this.all) {
+            if (applied.contains(migration.id)) {
+                continue;
+            }
+            try {
+                this.database.transaction(() => {
+                    migration.up(this.database);
+
+                    return this.database.execute("INSERT INTO sharp_migrations (id, applied_at) VALUES (?, CURRENT_TIMESTAMP)", [
+                        migration.id,
+                    ]);
+                });
+            } catch (Throwable failure) {
+                this.console.writeError(`${failure.getMessage()}\n`);
+
+                return ExitCode.failure;
+            }
+            this.console.writeLine(`Applied ${migration.id}.`);
+        }
+
+        return ExitCode.success;
+    }
+}

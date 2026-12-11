@@ -1,0 +1,34 @@
+namespace Sharp.Net;
+
+import Sharp.Encoding.Base64;
+import Sharp.Encoding.Json;
+import Sharp.Encoding.JsonValue;
+import Sharp.Internal.ParsesTypeArgument;
+
+// The value of a cookie whose fields are `Secret`s, which `Sessions` and `Authentication` send: the base64url of the
+// JSON of a struct, each field stored encrypted under `SHARP_KEYS`.
+internal static class ProtectedCookie
+{
+    internal static string protect<T>(T value) => Base64.encode(Json.encode(value).toBytes(), true);
+
+    // The `T` the cookie value holds, or null when it is no value of `protect` that the key ring decrypts: a field that
+    // is not an object holding only `encrypted` is a field no key encrypted.
+    [ParsesTypeArgument]
+    internal static T? unprotect<T>(string? cookie)
+    {
+        if (cookie == null || Base64.decode(cookie, true).ok() is not Bytes decoded) {
+            return null;
+        }
+        const text = decoded.toText();
+        if (Json.parse<JsonValue>(text).ok() is not JsonValue shape || !(shape.value is Map<string, Any?> fields)) {
+            return null;
+        }
+        for (const [name, field] of fields) {
+            if (!(field is Map<string, Any?> held) || held.count() != 1 || !held.has("encrypted")) {
+                return null;
+            }
+        }
+
+        return Json.parse<T>(text).ok();
+    }
+}

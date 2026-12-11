@@ -33,8 +33,10 @@ public class PriorityQueue<TElement, TPriority>
     }
 
     // The element of the lowest priority, which stays in the queue. An empty queue throws `UnderflowException`.
-    public TElement peek()
-        => this.heap.isEmpty() ? throw new UnderflowException("PriorityQueue.peek: the queue is empty") : this.heap[0].element;
+    public TElement peek() =>
+        this.heap.isEmpty()
+            ? throw new UnderflowException("PriorityQueue.peek: the queue is empty")
+            : this.heap[0].element;
 
     // Removes the element of the lowest priority and gives it. An empty queue throws `UnderflowException`.
     public TElement dequeue()

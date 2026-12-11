@@ -3,7 +3,11 @@ namespace Sharp.System;
 // What a program `Process.run` started gave back. A non-zero exit is a value, not an exception.
 public struct ProcessResult
 {
-    public ProcessResult(public int exitCode { get; }, public string output { get; }, public string errorOutput { get; }) { }
+    public ProcessResult(
+        public int exitCode { get; },
+        public string output { get; },
+        public string errorOutput { get; },
+    ) {}
 
     // Whether the program exited with 0.
     public bool successful => this.exitCode == 0;

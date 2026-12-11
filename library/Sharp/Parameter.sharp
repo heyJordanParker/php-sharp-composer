@@ -13,17 +13,18 @@ public class Parameter
         private Class<Object> declaringClass,
         private string method,
         private int position,
-        [NamesMember] public string name { get; },
+        [NamesMember]
+        public string name { get; },
         public Class<Any?> type { get; },
         public bool isOptional { get; },
         public bool isVariadic { get; },
-        public bool hasConstantDefault { get; }
-    ) { }
+        public bool hasConstantDefault { get; },
+    ) {}
 
     // Two values are one parameter when they are the same position of one method, so a `Map<Parameter, V>` keys by the
     // parameter whenever `parameters()` read it.
-    public static bool operator ==(Parameter a, Parameter b)
-        => a.declaringClass == b.declaringClass && a.method == b.method && a.position == b.position && a.name == b.name;
+    public static bool operator ==(Parameter a, Parameter b) =>
+        a.declaringClass == b.declaringClass && a.method == b.method && a.position == b.position && a.name == b.name;
 
     public int hash() => global.crc32(`${this.declaringClass.name()}::${this.method}#${this.position}`);
 
@@ -36,17 +37,18 @@ public class Parameter
     // The attributes of the parameter of the class `TAttribute` or of a class that extends or implements it, as
     // `Class<T>.attributes()` gives a class's.
     [CreatesAttributes]
-    public List<TAttribute> attributes<TAttribute : Object>()
-        => Internal.attributes(this.declaringClass, "parameter", this.method, this.position, typeof(TAttribute));
+    public List<TAttribute> attributes<
+        TAttribute : Object
+    >() => Internal.attributes(this.declaringClass, "parameter", this.method, this.position, typeof(TAttribute));
 
     // The attributes `attributes<TAttribute>()` gives, each as written, building none, spec section 25.
-    public List<AttributeData> attributeData<TAttribute : Object>()
-        => Internal.attributeData(
+    public List<AttributeData> attributeData<TAttribute : Object>() =>
+        Internal.attributeData(
             this.declaringClass,
             "parameter",
             this.method,
             this.position,
             typeof(TAttribute),
-            typeof(AttributeData)
+            typeof(AttributeData),
         );
 }

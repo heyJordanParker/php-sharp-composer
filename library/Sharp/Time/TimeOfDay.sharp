@@ -6,10 +6,25 @@ public struct TimeOfDay : string
     // The ISO-8601 time it is stored as, which `parse` reads back.
     public string value => this.toString();
 
-    public TimeOfDay(public int hour { get; }, public int minute { get; }, public int second { get; } = 0, public int nanosecond { get; } = 0)
-    {
-        if (hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 59 || nanosecond < 0 || nanosecond > 999_999_999) {
-            throw new ValueError(`\`TimeOfDay\` takes a time of day, and ${hour}:${minute}:${second} and ${nanosecond} nanoseconds is not one.`);
+    public TimeOfDay(
+        public int hour { get; },
+        public int minute { get; },
+        public int second { get; } = 0,
+        public int nanosecond { get; } = 0,
+    ) {
+        if (
+            hour < 0
+            || hour > 23
+            || minute < 0
+            || minute > 59
+            || second < 0
+            || second > 59
+            || nanosecond < 0
+            || nanosecond > 999_999_999
+        ) {
+            throw new ValueError(
+                `\`TimeOfDay\` takes a time of day, and ${hour}:${minute}:${second} and ${nanosecond} nanoseconds is not one.`,
+            );
         }
     }
 
@@ -17,10 +32,20 @@ public struct TimeOfDay : string
     public static int operator <=>(TimeOfDay a, TimeOfDay b) => a.nanosecondOfDay <=> b.nanosecondOfDay;
 
     // ISO-8601, as "21:30:00", and "21:30:00.250" with a fraction of a second.
-    public string toString() => `${global.sprintf("%02d:%02d:%02d", this.hour, this.minute, this.second)}${Duration.fractionOf(this.nanosecond)}`;
+    public string toString() =>
+        `${global.sprintf(
+            "%02d:%02d:%02d",
+            this.hour,
+            this.minute,
+            this.second,
+        )}${Duration.fractionOf(this.nanosecond)}`;
 
-    public static Result<TimeOfDay, ParseError> parse(string text)
-        => TimeOfDay.read(text) is TimeOfDay value ? Result.Ok(value) : Result.Err(new ParseError(["": `\`TimeOfDay.parse\` reads an ISO-8601 time of day, such as "21:30:00", and "${text}" is not.`]));
+    public static Result<TimeOfDay, ParseError> parse(string text) =>
+        TimeOfDay.read(text) is TimeOfDay value
+            ? Result.Ok(value)
+            : Result.Err(new ParseError([
+                "": `\`TimeOfDay.parse\` reads an ISO-8601 time of day, such as "21:30:00", and "${text}" is not.`,
+            ]));
 
     // "21:30", "21:30:00" or "21:30:00.250", as an HTML time input gives them.
     private static TimeOfDay? read(string text)
@@ -33,8 +58,11 @@ public struct TimeOfDay : string
         const minute = Int.parse(found[2] ?? "").unwrap();
         const second = (found[3] ?? "") == "" ? 0 : Int.parse(found[3] ?? "").unwrap();
 
-        return hour <= 23 && minute <= 59 && second <= 59 ? new TimeOfDay(hour, minute, second, Duration.fractionNanoseconds(found[4] ?? "")) : null;
+        return hour <= 23 && minute <= 59 && second <= 59
+            ? new TimeOfDay(hour, minute, second, Duration.fractionNanoseconds(found[4] ?? ""))
+            : null;
     }
 
-    private int nanosecondOfDay => ((this.hour * 60 + this.minute) * 60 + this.second) * 1_000_000_000 + this.nanosecond;
+    private int nanosecondOfDay => ((this.hour * 60 + this.minute) * 60 + this.second) * 1_000_000_000
+        + this.nanosecond;
 }

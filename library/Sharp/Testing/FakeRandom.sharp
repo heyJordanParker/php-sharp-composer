@@ -10,7 +10,9 @@ public class FakeRandom : Random
 {
     private Randomizer? seeded = null;
 
-    public FakeRandom(private int seed) { }
+    public FakeRandom(
+        private int seed,
+    ) {}
 
     public override int nextInt(int min, int max)
     {
@@ -34,7 +36,8 @@ public class FakeRandom : Random
 
     public override List<T> shuffle<T>(List<T> items) => this.randomizer().shuffleArray(items);
 
-    public override T? pick<T>(List<T> items) => items.count() == 0 ? null : items[this.randomizer().getInt(0, items.count() - 1)];
+    public override T? pick<T>(List<T> items) =>
+        items.count() == 0 ? null : items[this.randomizer().getInt(0, items.count() - 1)];
 
     // The engine, built from the seed on the first draw and kept.
     private Randomizer randomizer()

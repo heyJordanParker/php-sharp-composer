@@ -36,14 +36,14 @@ public static class Json
     // and `"` inside a string as `<`, `>`, `&`, `'` and `"`, so JSON put inside a `<script>`
     // can't close it. `escapeHtml: false` writes them as themselves, `"` as `\"`.
     public static string encode(
-        [EncodedAsJson] Any? value,
+        [EncodedAsJson]
+        Any? value,
         bool escapeSlashes = false,
         bool escapeUnicode = false,
         bool keepZeroFraction = true,
         int indent = 0,
-        bool escapeHtml = true
-    )
-    {
+        bool escapeHtml = true,
+    ) {
         if (indent < 0) {
             throw new ValueError(`Json.encode: indent is ${indent}, and it must be 0 or more`);
         }
@@ -51,12 +51,12 @@ public static class Json
         return Internal.jsonEncode(
             value,
             (escapeSlashes ? 0 : global.JSON_UNESCAPED_SLASHES)
-                | (escapeUnicode ? 0 : global.JSON_UNESCAPED_UNICODE)
-                | (keepZeroFraction ? global.JSON_PRESERVE_ZERO_FRACTION : 0)
-                | (escapeHtml
-                    ? global.JSON_HEX_TAG | global.JSON_HEX_AMP | global.JSON_HEX_APOS | global.JSON_HEX_QUOT
-                    : 0),
-            indent
+            | (escapeUnicode ? 0 : global.JSON_UNESCAPED_UNICODE)
+            | (keepZeroFraction ? global.JSON_PRESERVE_ZERO_FRACTION : 0)
+            | (escapeHtml
+                ? global.JSON_HEX_TAG | global.JSON_HEX_AMP | global.JSON_HEX_APOS | global.JSON_HEX_QUOT
+                : 0),
+            indent,
         );
     }
 

@@ -8,8 +8,9 @@ import DateTimeZone;
 // zone's one field, so two zones of one name are `==`, and it stores as its name, which `parse` reads back.
 public struct TimeZone : string
 {
-    public TimeZone(public string name { get; })
-    {
+    public TimeZone(
+        public string name { get; },
+    ) {
         if (TimeZone.problem(name, "TimeZone") is string problem) {
             throw new ValueError(`${problem} \`TimeZone.parse\` gives an \`Err\` for it instead.`);
         }
@@ -20,16 +21,24 @@ public struct TimeZone : string
     public static TimeZone utc => new TimeZone("UTC");
 
     // The database's current names, each one `TimeZone` takes.
-    public static List<string> names() => global.array_values(global.timezone_identifiers_list()).filter((string name) => TimeZone.databaseNames.contains(name));
+    public static List<string> names() =>
+        global.array_values(global.timezone_identifiers_list()).filter(
+            (string name) => TimeZone.databaseNames.contains(name),
+        );
 
-    public static Result<TimeZone, ParseError> parse(string name)
-        => TimeZone.problem(name, "TimeZone.parse") is string problem ? Result.Err(new ParseError(["": problem])) : Result.Ok(new TimeZone(name));
+    public static Result<TimeZone, ParseError> parse(string name) =>
+        TimeZone.problem(name, "TimeZone.parse") is string problem
+            ? Result.Err(new ParseError(["": problem]))
+            : Result.Ok(new TimeZone(name));
 
     // Why `subject` refuses `name`, or null for a name of the database or an offset written `+HH:MM` or `-HH:MM` within
     // ±18:00.
     private static string? problem(string name, string subject)
     {
-        if (TimeZone.databaseNames.contains(name) || global.preg_match("/\\A[+-](?:(?:0[0-9]|1[0-7]):[0-5][0-9]|18:00)\\z/", name) == 1) {
+        if (
+            TimeZone.databaseNames.contains(name)
+            || global.preg_match("/\\A[+-](?:(?:0[0-9]|1[0-7]):[0-5][0-9]|18:00)\\z/", name) == 1
+        ) {
             return null;
         }
 
@@ -41,11 +50,13 @@ public struct TimeZone : string
     // The offset of a zone whose clocks never change: "+03:00", "UTC" and "Etc/GMT-3" each have one, and a zone the
     // database gives any change of offset, as "Europe/Sofia", has none. PHP's rules list each change, and none for a
     // zone an offset names, which they give as false.
-    public Duration? fixedOffset
-        => this.rules().getTransitions() is List<Any> changes && changes.count() > 1 ? null : this.offsetAt(new Instant(0));
+    public Duration? fixedOffset => this.rules().getTransitions() is List<Any> changes && changes.count() > 1
+        ? null
+        : this.offsetAt(new Instant(0));
 
     // How far the zone's clocks are ahead of UTC at `instant`.
-    public Duration offsetAt(Instant instant) => Duration.ofSeconds(this.rules().getOffset(DateTimeImmutable.createFromTimestamp(instant.epochSeconds)));
+    public Duration offsetAt(Instant instant) =>
+        Duration.ofSeconds(this.rules().getOffset(DateTimeImmutable.createFromTimestamp(instant.epochSeconds)));
 
     public string toString() => this.name;
 
@@ -86,7 +97,8 @@ public struct TimeZone : string
     // one, and it reads some names of the database, as "CET", "GMT" and "EST", as a fixed abbreviation, whose rules
     // list no transitions, so "CET" would never change its clocks for summer. Checking all 598 names takes 0.6 to 1.9 ms
     // on PHP 8.5's release build, against 115 µs to read the list alone.
-    private static Set<string> databaseNames = global.array_values(global.timezone_identifiers_list(DateTimeZone.ALL_WITH_BC))
+    private static Set<string> databaseNames = global
+        .array_values(global.timezone_identifiers_list(DateTimeZone.ALL_WITH_BC))
         .filter((string name) => new DateTimeZone(name).getTransitions(0, 0) is List<Any>)
         .toSet();
 }

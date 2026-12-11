@@ -34,5 +34,6 @@ public effect class SystemRandom : Random
 
     public override List<T> shuffle<T>(List<T> items) => this.randomizer.shuffleArray(items);
 
-    public override T? pick<T>(List<T> items) => items.count() == 0 ? null : items[this.randomizer.getInt(0, items.count() - 1)];
+    public override T? pick<T>(List<T> items) =>
+        items.count() == 0 ? null : items[this.randomizer.getInt(0, items.count() - 1)];
 }

@@ -12,13 +12,15 @@ public struct Bytes : string
 {
     // The bytes as PHP's string holds them. The engine fills it for a plain PHP string that crosses into a `Bytes`
     // place, and the standard library hands it to PHP's functions.
-    private Bytes(internal string data { get; }) { }
+    private Bytes(
+        internal string data { get; },
+    ) {}
 
     public string value => this.toString();
 
     // The bytes standard base64 `text` writes, as a stored `Bytes` reads back, spec section 10.
-    internal static Result<Bytes, ParseError> parse(string text)
-        => global.base64_decode(text, true) is string data
+    internal static Result<Bytes, ParseError> parse(string text) =>
+        global.base64_decode(text, true) is string data
             ? Result.Ok(new Bytes(data))
             : Result.Err(new ParseError(["": "the text is not valid base64"]));
 

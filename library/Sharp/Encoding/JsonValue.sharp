@@ -10,13 +10,15 @@ extern Internal.jsonProblem uses none;
 // payloads compare without encoding them again. `Json.encode` writes the value it holds.
 public struct JsonValue : JsonSerializable
 {
-    public JsonValue(public Any? value { get; }) { }
+    public JsonValue(
+        public Any? value { get; },
+    ) {}
 
     // A value JSON can hold, as a field `parse` reads gives it, spec section 10: a `JsonValue` field holds the value
     // under its key, whatever JSON value it is. An `Err` names the first part JSON can't hold by its path, as
     // `["items"][1]`.
-    public static Result<JsonValue, ParseError> parse(Any? value)
-        => JsonValue.problem(value) is ParseError error ? Result.Err(error) : Result.Ok(new JsonValue(value));
+    public static Result<JsonValue, ParseError> parse(Any? value) =>
+        JsonValue.problem(value) is ParseError error ? Result.Err(error) : Result.Ok(new JsonValue(value));
 
     // The first part of `value` JSON can't hold, under its path from `value`, or null when JSON can hold all of it.
     private static ParseError? problem(Any? value)
@@ -34,8 +36,8 @@ public struct JsonValue : JsonSerializable
     public static bool operator ==(JsonValue a, JsonValue b) => Internal.equals(a.value, b.value);
 
     // Equal values are of one kind, a number of either kind, so they hash alike.
-    public int hash()
-        => global.is_int(this.value) || global.is_float(this.value) ? 1 : global.crc32(global.gettype(this.value));
+    public int hash() =>
+        global.is_int(this.value) || global.is_float(this.value) ? 1 : global.crc32(global.gettype(this.value));
 
     public Any? jsonSerialize() => this.value;
 }

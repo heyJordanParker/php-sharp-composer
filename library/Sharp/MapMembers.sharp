@@ -51,7 +51,8 @@ public static class MapMembers
 
         public Map<TGroup, TValue> associateBy<TGroup>(Function<TGroup(TValue)> key) => Internal.associateBy(map, key);
 
-        public List<TValue> sortedBy<TOrder>([ComparedByOrder] Function<TOrder(TValue)> selector) => Internal.sortedBy(map, selector);
+        public List<TValue> sortedBy<TOrder>([ComparedByOrder] Function<TOrder(TValue)> selector) =>
+            Internal.sortedBy(map, selector);
     }
 
     extension<TKey, TValue>(ref Map<TKey, TValue> map)
@@ -63,8 +64,8 @@ public static class MapMembers
 
         // The value of the key, or, when the map holds no equal key, what `defaultValue` gives, set under the key first.
         // `defaultValue` runs only for a missing key.
-        public TValue getOrPut([ComparedByEquality] TKey key, Function<TValue()> defaultValue)
-            => Internal.getOrPut(map, key, defaultValue);
+        public TValue getOrPut([ComparedByEquality] TKey key, Function<TValue()> defaultValue) =>
+            Internal.getOrPut(map, key, defaultValue);
     }
 
     extension<TKey, TValue>(Map<TKey, TValue>)

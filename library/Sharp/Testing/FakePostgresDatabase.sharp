@@ -9,17 +9,25 @@ import Sharp.Time.Duration;
 public class FakePostgresDatabase : PostgresDatabase
 {
     // Each statement, in call order, as `FakeDatabase.ran` gives it.
-    public List<List<Any?>> ran { get; private set; } = [];
+    public List<List<Any?>> ran {
+        get;
+        private set;
+    } = [];
 
     // Each channel `listen` named, in call order.
-    public List<string> listened { get; private set; } = [];
+    public List<string> listened {
+        get;
+        private set;
+    } = [];
 
     private FakeAnswers answers;
 
     private int delivered = 0;
 
-    public FakePostgresDatabase(List<List<Map<string, Any?>>> results = [], private List<Notification> notifications = [])
-    {
+    public FakePostgresDatabase(
+        List<List<Map<string, Any?>>> results = [],
+        private List<Notification> notifications = [],
+    ) {
         this.answers = new FakeAnswers("FakePostgresDatabase", results);
     }
 

@@ -1,0 +1,19 @@
+namespace Sharp.Net;
+
+import Sharp.Text.Html;
+
+// What `Antiforgery.tokens` gives a page: the request token a form post carries back, as the hidden input `field`
+// writes it, or as the header `headerName` names for a script's post.
+public struct AntiforgeryTokens
+{
+    public string formFieldName => Antiforgery.fieldName;
+
+    public string headerName => Antiforgery.headerName;
+
+    public AntiforgeryTokens(
+        public string requestToken { get; },
+    ) {}
+
+    public string field() =>
+        `<input name="${this.formFieldName}" type="hidden" value="${Html.escape(this.requestToken)}">`;
+}

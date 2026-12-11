@@ -23,8 +23,10 @@ public effect class SystemEnvironment : Environment
         }
     }
 
-    public override string currentDirectory()
-        => global.getcwd() is string directory ? directory : throw new RuntimeException("Environment.currentDirectory: the current directory cannot be read");
+    public override string currentDirectory() =>
+        global.getcwd() is string directory
+            ? directory
+            : throw new RuntimeException("Environment.currentDirectory: the current directory cannot be read");
 
     public override void changeDirectory(string path)
     {
@@ -33,13 +35,17 @@ public effect class SystemEnvironment : Environment
         }
     }
 
-    public override string require(string name)
-        => global.getenv(name) is string value ? value : throw new ValueError(`Environment.require: the environment variable "${name}" is not set`);
+    public override string require(string name) =>
+        global.getenv(name) is string value
+            ? value
+            : throw new ValueError(`Environment.require: the environment variable "${name}" is not set`);
 
     public override int processorCount() => Internal.processorCount();
 
-    public override string machineName()
-        => global.gethostname() is string name ? name : throw new RuntimeException("Environment.machineName: the host name cannot be read");
+    public override string machineName() =>
+        global.gethostname() is string name
+            ? name
+            : throw new RuntimeException("Environment.machineName: the host name cannot be read");
 
     private static extern List<string> commandLine();
 }

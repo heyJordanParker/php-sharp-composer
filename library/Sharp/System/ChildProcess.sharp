@@ -16,7 +16,13 @@ public class ChildProcess
     // Whether the program's output has ended, so `received` holds the rest of it.
     private bool outputEnded = false;
 
-    internal ChildProcess(private SystemProcess process, private Any handle, private Any? input, private Any? output, private Any errorOutput) { }
+    internal ChildProcess(
+        private SystemProcess process,
+        private Any handle,
+        private Any? input,
+        private Any? output,
+        private Any errorOutput,
+    ) {}
 
     // Writes `text` to the program's input, and waits while the pipe is full. Once the input is closed, it throws
     // `RuntimeException`.

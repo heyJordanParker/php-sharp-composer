@@ -12,6 +12,7 @@ public static class PhpDateTimes
     extension(DateTime value)
     {
         // A plain PHP date at the same instant, in the zone, to the microsecond, as an `Instant`'s gives one.
-        public DateTimeImmutable toPhpDateTime() => value.instant.toPhpDateTime().setTimezone(new DateTimeZone(value.zone.name));
+        public DateTimeImmutable toPhpDateTime() =>
+            value.instant.toPhpDateTime().setTimezone(new DateTimeZone(value.zone.name));
     }
 }

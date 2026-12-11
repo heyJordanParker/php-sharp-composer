@@ -22,8 +22,7 @@ public struct HttpRequest
         public Map<int|string, Any?> form { get; } = [:],
         public List<FormFile> files { get; } = [],
         public string remoteAddress { get; } = "",
-    )
-    {
+    ) {
         Map<string, string> cookies = [:];
         for (const [name, value] of headers) {
             if (global.strpbrk(name, "\r\n") is string) {
