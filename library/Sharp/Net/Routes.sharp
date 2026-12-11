@@ -10,9 +10,11 @@ import Sharp.Internal;
 // `Query.parse` reads a query's values: the pattern's `{name}` segments first, then the URL's query, then the body's
 // fields, a form's or an `application/json` object's, and the first source that holds a name wins. It returns the
 // `HttpResponse` that `Routes` writes: its status, each header and its body. A call that answers nothing writes the
-// status 404, or 405 once a pattern matched the path under another method. A call whose struct can't read the values
-// writes 400 as problem details, RFC 9457, whose `errors` lists each invalid field's problems, and the handler never
-// runs.
+// status 404, or 405 once a pattern matched the path under another method. A POST, PUT, PATCH or DELETE whose body is
+// no `application/json` is a form post, and it must carry the request token `Antiforgery.tokens` gave its page, in the
+// form field or the header the tokens name, or the call writes 400 as problem details, RFC 9457, with the title "The
+// antiforgery token is missing or invalid." A call whose struct can't read the values writes 400 as problem details
+// whose `errors` lists each invalid field's problems. Neither runs the handler.
 public final class Routes
 {
     private HttpContext context;
@@ -97,11 +99,16 @@ public final class Routes
             return this;
         }
         this.answered = true;
+        if (this.forged()) {
+            this.deliver(Routes.problem("The antiforgery token is missing or invalid.", null));
+
+            return this;
+        }
         const route = Routes.read<TRoute>(this.withRequestValues(values));
         if (route is Result.Ok(TRoute value)) {
             this.deliver(handler(this.context, value));
         } else if (route is Result.Err(ParseError error)) {
-            this.deliver(Routes.invalid(error));
+            this.deliver(Routes.problem("One or more validation errors occurred.", error.fields));
         }
 
         return this;
@@ -178,35 +185,60 @@ public final class Routes
     private Map<int|string, Any?> body()
     {
         const request = this.context.request;
-        for (const [name, type] of request.headers) {
-            if (name.lowercase() == "content-type" && type.lowercase().startsWith("application/json")) {
-                Map<int|string, Any?> fields = [:];
-                if (Json.parse<JsonValue>(request.body?.toText() ?? "").ok()?.value is Map<string, Any?> object) {
-                    for (const [field, value] of object) {
-                        fields[field] = value;
-                    }
-                }
-
-                return fields;
+        if (!this.json()) {
+            return request.form;
+        }
+        Map<int|string, Any?> fields = [:];
+        if (Json.parse<JsonValue>(request.body?.toText() ?? "").ok()?.value is Map<string, Any?> object) {
+            for (const [field, value] of object) {
+                fields[field] = value;
             }
         }
 
-        return request.form;
+        return fields;
     }
 
-    // The 400 of a request whose values don't read, RFC 9457's problem details with each field's problems.
-    private static HttpResponse invalid(ParseError error)
+    private bool json() => this.header("content-type")?.lowercase().startsWith("application/json") ?? false;
+
+    // The value of the request's header `wanted`, named in any case.
+    private string? header(string wanted)
     {
-        Map<string, List<string>> errors = [:];
-        for (const [field, problem] of error.fields) {
-            errors[field] = [problem];
+        for (const [name, value] of this.context.request.headers) {
+            if (name.lowercase() == wanted.lowercase()) {
+                return value;
+            }
         }
+
+        return null;
+    }
+
+    // Whether the request is a form post that doesn't carry the request token its page was given.
+    private bool forged()
+    {
+        const method = this.context.request.method;
+        if (this.json() || !(method == HttpMethod.Post || method == HttpMethod.Put || method == HttpMethod.Patch || method == HttpMethod.Delete)) {
+            return false;
+        }
+        const field = this.context.request.form.get(Antiforgery.fieldName);
+
+        return !Antiforgery.holds(this.context, field is string text ? text : this.header(Antiforgery.headerName));
+    }
+
+    // The 400 of a request, RFC 9457's problem details with `title`, and each field's problems when `errors` is given.
+    private static HttpResponse problem(string title, Map<string, string>? errors)
+    {
         Map<string, Any?> details = [
             "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
-            "title": "One or more validation errors occurred.",
+            "title": title,
             "status": 400,
-            "errors": errors,
         ];
+        if (errors != null) {
+            Map<string, List<string>> listed = [:];
+            for (const [field, problem] of errors) {
+                listed[field] = [problem];
+            }
+            details["errors"] = listed;
+        }
 
         return new HttpResponse(400, ["content-type": ["application/problem+json"]], Json.encode(details, escapeHtml: false).toBytes());
     }
