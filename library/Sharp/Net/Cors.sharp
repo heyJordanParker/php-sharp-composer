@@ -1,0 +1,61 @@
+namespace Sharp.Net;
+
+import Sharp.Time.Duration;
+
+// A route group's cross-origin filter, spec section 27, called from a filter method of the app's own: a request whose
+// `Origin` header names one of `origins` is allowed. A preflight, an `OPTIONS` request that carries
+// `Access-Control-Request-Method`, answers 204 with no body, and the response of any other request carries
+// `access-control-allow-origin`, the request's origin, and `vary: Origin`. A request with no `Origin`, or one outside
+// `origins`, goes on to `next` with no CORS header. It never answers `*`, and it sends no credentials header.
+public static class Cors
+{
+    public static HttpResponse allow(
+        HttpContext context,
+        Function<HttpResponse(HttpContext)> next,
+        List<string> origins,
+        List<HttpMethod> methods,
+        List<string> headers,
+        Duration maxAge
+    )
+    {
+        const origin = Cors.header(context.request, "origin");
+        if (origin == null || !origins.contains(origin)) {
+            return next(context);
+        }
+        if (context.request.method == HttpMethod.Options && Cors.header(context.request, "access-control-request-method") != null) {
+            return new HttpResponse(
+                204,
+                [
+                    "access-control-allow-origin": [origin],
+                    "access-control-allow-methods": [methods.map((HttpMethod method) => method.value).join(", ")],
+                    "access-control-allow-headers": [headers.join(", ")],
+                    "access-control-max-age": [`${maxAge.seconds}`],
+                    "vary": ["Origin"],
+                ],
+                "".toBytes()
+            );
+        }
+        const response = next(context);
+        Map<string, List<string>> marked = response.headers;
+        string allowOrigin = "access-control-allow-origin";
+        string vary = "vary";
+        marked[allowOrigin] = [origin];
+        List<string> varies = marked.get(vary) ?? [];
+        varies.add("Origin");
+        marked[vary] = varies;
+
+        return new HttpResponse(response.status, marked, response.body);
+    }
+
+    // The value of the request's header `wanted`, named in any case.
+    private static string? header(HttpRequest request, string wanted)
+    {
+        for (const [name, value] of request.headers) {
+            if (name.lowercase() == wanted) {
+                return value;
+            }
+        }
+
+        return null;
+    }
+}
