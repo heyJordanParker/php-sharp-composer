@@ -5,13 +5,18 @@ namespace Sharp.Net;
 // A policy is a function the app writes, which takes the signed-in user.
 public final class Authorization
 {
-    public Authorization(private Authentication authentication) { }
+    public Authorization(
+        private Authentication authentication,
+    ) {}
 
     // A route group's filter, called from a filter method of the app's own, as `this.authorization.requires(context, next,
     // this.admins)` is in `adminsOnly(context, next)`, which `routes.group("/admin", this.adminsOnly, …)` takes: answers
     // 401 to a request with no user, 403 to one whose user `policy` refuses, and runs `next` for the rest.
-    public HttpResponse requires(HttpContext context, Function<HttpResponse(HttpContext)> next, Function<bool(string)> policy)
-    {
+    public HttpResponse requires(
+        HttpContext context,
+        Function<HttpResponse(HttpContext)> next,
+        Function<bool(string)> policy,
+    ) {
         if (this.authentication.user(context) is not string user) {
             return HttpResponse.statusCode(401);
         }
@@ -21,6 +26,6 @@ public final class Authorization
 
     // Whether the request has a user that `policy` lets act on `resource`. A handler returns `HttpResponse.statusCode(403)`
     // when it is false.
-    public bool allows<TResource>(HttpContext context, Function<bool(string, TResource)> policy, TResource resource)
-        => this.authentication.user(context) is string user && policy(user, resource);
+    public bool allows<TResource>(HttpContext context, Function<bool(string, TResource)> policy, TResource resource) =>
+        this.authentication.user(context) is string user && policy(user, resource);
 }
