@@ -218,7 +218,13 @@ public final class Routes
     private bool forged()
     {
         const method = this.context.request.method;
-        if (this.json() || !(method == HttpMethod.Post || method == HttpMethod.Put || method == HttpMethod.Patch || method == HttpMethod.Delete)) {
+        if (
+            this.json()
+            || !(method == HttpMethod.Post
+                || method == HttpMethod.Put
+                || method == HttpMethod.Patch
+                || method == HttpMethod.Delete)
+        ) {
             return false;
         }
         const field = this.context.request.form.get(Antiforgery.fieldName);
@@ -229,11 +235,12 @@ public final class Routes
     // The 400 of a request, RFC 9457's problem details with `title`, and each field's problems when `errors` is given.
     private static HttpResponse problem(string title, Map<string, string>? errors)
     {
-        Map<string, Any?> details = [
-            "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
-            "title": title,
-            "status": 400,
-        ];
+        Map<string, Any?> details =
+            [
+                "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                "title": title,
+                "status": 400,
+            ];
         if (errors != null) {
             Map<string, List<string>> listed = [:];
             for (const [field, problem] of errors) {
