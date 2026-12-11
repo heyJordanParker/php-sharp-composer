@@ -11,7 +11,9 @@ internal class DatabaseConnection<TConnection : PDO>
 {
     private TConnection? opened = null;
 
-    public DatabaseConnection(private Function<TConnection() uses Database> open) { }
+    public DatabaseConnection(
+        private Function<TConnection() uses Database> open,
+    ) {}
 
     public List<Map<string, Any?>> query(string sql, List<Any?> parameters)
     {
@@ -24,11 +26,11 @@ internal class DatabaseConnection<TConnection : PDO>
         return rows;
     }
 
-    public Map<string, Any?>? queryFirst(string sql, List<Any?> parameters)
-        => this.next(this.run("Database.queryFirst", sql, parameters));
+    public Map<string, Any?>? queryFirst(string sql, List<Any?> parameters) =>
+        this.next(this.run("Database.queryFirst", sql, parameters));
 
-    public Any? scalar(string sql, List<Any?> parameters)
-        => this.run("Database.scalar", sql, parameters).fetch(PDO.FETCH_NUM) is List<Any?> row ? row[0] : null;
+    public Any? scalar(string sql, List<Any?> parameters) =>
+        this.run("Database.scalar", sql, parameters).fetch(PDO.FETCH_NUM) is List<Any?> row ? row[0] : null;
 
     public int execute(string sql, List<Any?> parameters) => this.run("Database.execute", sql, parameters).rowCount();
 
@@ -69,6 +71,6 @@ internal class DatabaseConnection<TConnection : PDO>
     }
 
     // The statement's next row, null after the last.
-    private Map<string, Any?>? next(PDOStatement statement)
-        => statement.fetch(PDO.FETCH_ASSOC) is Map<string, Any?> row ? row : null;
+    private Map<string, Any?>? next(PDOStatement statement) =>
+        statement.fetch(PDO.FETCH_ASSOC) is Map<string, Any?> row ? row : null;
 }

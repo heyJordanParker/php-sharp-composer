@@ -6,6 +6,4 @@ import Attribute;
 // every public member of the class it marks, by reflection, as a router reaches a `[Route]` method. The checker sees
 // no such use, so it counts each as used.
 [Attribute(Attribute.TARGET_CLASS)]
-public class DynamicallyAccessed
-{
-}
+public class DynamicallyAccessed {}

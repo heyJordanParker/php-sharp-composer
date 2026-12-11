@@ -25,7 +25,13 @@ public class SortedMap<TKey, TValue> : Iterable<[TKey, TValue]>
     public TValue? this[TKey key]
     {
         get => this.get(key);
-        set => this.set(key, value ?? throw new ValueError("SortedMap: an entry holds a value, and null is none: remove the key instead"));
+        set =>
+            this.set(
+                key,
+                value ?? throw new ValueError(
+                    "SortedMap: an entry holds a value, and null is none: remove the key instead",
+                ),
+            );
     }
 
     // Each entry, as `[key, value]`, in key order.
@@ -77,24 +83,30 @@ public class SortedMap<TKey, TValue> : Iterable<[TKey, TValue]>
             return this.sortedValues.first(matches);
         }
 
-        return this.sortedValues.isEmpty() ? throw new OutOfRangeException("SortedMap.first: the map is empty") : this.sortedValues[0];
+        return this.sortedValues.isEmpty()
+            ? throw new OutOfRangeException("SortedMap.first: the map is empty")
+            : this.sortedValues[0];
     }
 
     public TValue? firstOrNull(Function<bool(TValue)> predicate) => this.sortedValues.firstOrNull(predicate);
 
     // The value of the last key. An empty map throws `OutOfRangeException`.
-    public TValue last()
-        => this.sortedValues.isEmpty() ? throw new OutOfRangeException("SortedMap.last: the map is empty") : this.sortedValues[this.sortedValues.count() - 1];
+    public TValue last() =>
+        this.sortedValues.isEmpty()
+            ? throw new OutOfRangeException("SortedMap.last: the map is empty")
+            : this.sortedValues[this.sortedValues.count() - 1];
 
     public bool any(Function<bool(TValue)> predicate) => this.sortedValues.any(predicate);
 
-    public Map<TGroup, List<TValue>> groupBy<TGroup : Equatable>(Function<TGroup(TValue)> key) => this.sortedValues.groupBy(key);
+    public Map<TGroup, List<TValue>> groupBy<TGroup : Equatable>(Function<TGroup(TValue)> key) =>
+        this.sortedValues.groupBy(key);
 
-    public Map<TGroup, TValue> associateBy<TGroup : Equatable>(Function<TGroup(TValue)> key) => this.sortedValues.associateBy(key);
+    public Map<TGroup, TValue> associateBy<TGroup : Equatable>(Function<TGroup(TValue)> key) =>
+        this.sortedValues.associateBy(key);
 
     // The values in the order of the keys `selector` gives them, as `<` orders those keys.
-    public List<TValue> sortedBy<TOrder>(Function<TOrder(TValue)> selector)
-        => this.sortedValues.sortedWith((TValue a, TValue b) => Internal.compare(selector(a), selector(b)));
+    public List<TValue> sortedBy<TOrder>(Function<TOrder(TValue)> selector) =>
+        this.sortedValues.sortedWith((TValue a, TValue b) => Internal.compare(selector(a), selector(b)));
 
     // The largest key at or below `key`, or null.
     public TKey? floor(TKey key)

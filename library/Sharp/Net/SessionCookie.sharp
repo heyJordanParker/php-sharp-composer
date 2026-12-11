@@ -5,5 +5,7 @@ import Sharp.Security.Secret;
 // What the `.Sharp.Session` cookie holds, in JSON: the session's id, which stores encrypted, bound to this field.
 internal struct SessionCookie
 {
-    public SessionCookie(public Secret<string> id { get; }) { }
+    public SessionCookie(
+        public Secret<string> id { get; },
+    ) {}
 }

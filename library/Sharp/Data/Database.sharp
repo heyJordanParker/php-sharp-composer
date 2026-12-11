@@ -38,7 +38,7 @@ public effect abstract class Database
         if (this.open) {
             return body();
         }
-        for (int attempt = 1; ; attempt += 1) {
+        for (int attempt = 1;; attempt += 1) {
             this.begin();
             this.open = true;
             Internal.holdEmits();
@@ -60,7 +60,11 @@ public effect abstract class Database
                     throw failure;
                 }
                 if (attempt == Database.ATTEMPTS) {
-                    throw new RuntimeException(`Database.transaction: the transaction conflicted with another ${Database.ATTEMPTS} times, so it was not run again`, 0, failure);
+                    throw new RuntimeException(
+                        `Database.transaction: the transaction conflicted with another ${Database.ATTEMPTS} times, so it was not run again`,
+                        0,
+                        failure,
+                    );
                 }
             }
         }

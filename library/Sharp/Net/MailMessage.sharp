@@ -12,5 +12,5 @@ public struct MailMessage
         public List<MailAddress> cc { get; } = [],
         public List<MailAddress> bcc { get; } = [],
         public MailAddress? replyTo { get; } = null,
-    ) { }
+    ) {}
 }

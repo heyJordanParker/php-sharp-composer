@@ -28,20 +28,20 @@ public final class Routes
         this.context = context;
     }
 
-    public Routes get<TRoute : Object>(string pattern, Function<HttpResponse(HttpContext, TRoute)> handler)
-        => this.route(HttpMethod.Get, pattern, handler);
+    public Routes get<TRoute : Object>(string pattern, Function<HttpResponse(HttpContext, TRoute)> handler) =>
+        this.route(HttpMethod.Get, pattern, handler);
 
-    public Routes post<TRoute : Object>(string pattern, Function<HttpResponse(HttpContext, TRoute)> handler)
-        => this.route(HttpMethod.Post, pattern, handler);
+    public Routes post<TRoute : Object>(string pattern, Function<HttpResponse(HttpContext, TRoute)> handler) =>
+        this.route(HttpMethod.Post, pattern, handler);
 
-    public Routes put<TRoute : Object>(string pattern, Function<HttpResponse(HttpContext, TRoute)> handler)
-        => this.route(HttpMethod.Put, pattern, handler);
+    public Routes put<TRoute : Object>(string pattern, Function<HttpResponse(HttpContext, TRoute)> handler) =>
+        this.route(HttpMethod.Put, pattern, handler);
 
-    public Routes patch<TRoute : Object>(string pattern, Function<HttpResponse(HttpContext, TRoute)> handler)
-        => this.route(HttpMethod.Patch, pattern, handler);
+    public Routes patch<TRoute : Object>(string pattern, Function<HttpResponse(HttpContext, TRoute)> handler) =>
+        this.route(HttpMethod.Patch, pattern, handler);
 
-    public Routes delete<TRoute : Object>(string pattern, Function<HttpResponse(HttpContext, TRoute)> handler)
-        => this.route(HttpMethod.Delete, pattern, handler);
+    public Routes delete<TRoute : Object>(string pattern, Function<HttpResponse(HttpContext, TRoute)> handler) =>
+        this.route(HttpMethod.Delete, pattern, handler);
 
     // Runs `filter` when no route answered yet and the path starts with `prefix`, and writes the response it returns.
     // Its `next` maps the group's routes, each written relative to `prefix`, and returns the response of the one that
@@ -50,9 +50,8 @@ public final class Routes
     public Routes group(
         string prefix,
         Function<HttpResponse(HttpContext, Function<HttpResponse(HttpContext)>)> filter,
-        Function<void(Routes)> map
-    )
-    {
+        Function<void(Routes)> map,
+    ) {
         const outer = this.prefix;
         const inner = outer + prefix;
         if (!this.answered) {
@@ -82,8 +81,11 @@ public final class Routes
         return this;
     }
 
-    private Routes route<TRoute : Object>(HttpMethod method, string pattern, Function<HttpResponse(HttpContext, TRoute)> handler)
-    {
+    private Routes route<TRoute : Object>(
+        HttpMethod method,
+        string pattern,
+        Function<HttpResponse(HttpContext, TRoute)> handler,
+    ) {
         if (this.answered) {
             return this;
         }
@@ -201,16 +203,21 @@ public final class Routes
         for (const [field, problem] of error.fields) {
             errors[field] = [problem];
         }
-        Map<string, Any?> details = [
-            "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
-            "title": "One or more validation errors occurred.",
-            "status": 400,
-            "errors": errors,
-        ];
+        Map<string, Any?> details =
+            [
+                "type" : "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                "title" : "One or more validation errors occurred.",
+                "status" : 400,
+                "errors" : errors,
+            ];
 
-        return new HttpResponse(400, ["content-type": ["application/problem+json"]], Json.encode(details, escapeHtml: false).toBytes());
+        return new HttpResponse(
+            400,
+            ["content-type" : ["application/problem+json"]],
+            Json.encode(details, escapeHtml: false).toBytes(),
+        );
     }
 
-    private static Result<TRoute, ParseError> read<TRoute : Object>(Map<int|string, Any?> values)
-        => Internal.parseAs(typeof(TRoute), values, true);
+    private static Result<TRoute, ParseError> read<TRoute : Object>(Map<int|string, Any?> values) =>
+        Internal.parseAs(typeof(TRoute), values, true);
 }

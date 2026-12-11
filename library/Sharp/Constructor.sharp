@@ -9,8 +9,8 @@ public class Constructor
     internal Constructor(
         private Class<Object> declaringClass,
         public Visibility visibility { get; },
-        private List<Parameter> declared
-    ) { }
+        private List<Parameter> declared,
+    ) {}
 
     // Two values are one constructor when one class declares both, PHP's class having one.
     public static bool operator ==(Constructor a, Constructor b) => a.declaringClass == b.declaringClass;
@@ -23,17 +23,18 @@ public class Constructor
     // The attributes of the constructor of the class `TAttribute` or of a class that extends or implements it, as
     // `Class<T>.attributes()` gives a class's.
     [CreatesAttributes]
-    public List<TAttribute> attributes<TAttribute : Object>()
-        => Internal.attributes(this.declaringClass, "method", "__construct", 0, typeof(TAttribute));
+    public List<TAttribute> attributes<
+        TAttribute : Object
+    >() => Internal.attributes(this.declaringClass, "method", "__construct", 0, typeof(TAttribute));
 
     // The attributes `attributes<TAttribute>()` gives, each as written, building none, spec section 25.
-    public List<AttributeData> attributeData<TAttribute : Object>()
-        => Internal.attributeData(
+    public List<AttributeData> attributeData<TAttribute : Object>() =>
+        Internal.attributeData(
             this.declaringClass,
             "method",
             "__construct",
             0,
             typeof(TAttribute),
-            typeof(AttributeData)
+            typeof(AttributeData),
         );
 }

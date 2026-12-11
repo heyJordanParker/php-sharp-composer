@@ -18,10 +18,14 @@ public struct Url : string
         public string? fragment { get; } = null,
         public string? user { get; } = null,
         public string? password { get; } = null,
-    ) { }
+    ) {}
 
-    public static Result<Url, ParseError> parse(string text)
-        => Url.read(text) is Url value ? Result.Ok(value) : Result.Err(new ParseError(["": `\`Url.parse\` reads an absolute URL, such as "https://example.com/path", and "${text}" is not one.`]));
+    public static Result<Url, ParseError> parse(string text) =>
+        Url.read(text) is Url value
+            ? Result.Ok(value)
+            : Result.Err(new ParseError([
+                "" : `\`Url.parse\` reads an absolute URL, such as "https://example.com/path", and "${text}" is not one.`,
+            ]));
 
     private static Url? read(string text)
     {
@@ -41,13 +45,15 @@ public struct Url : string
         );
     }
 
-    private static string? part(Map<string, int|string> parts, string name) => parts.get(name) is string text ? text : null;
+    private static string? part(Map<string, int|string> parts, string name) =>
+        parts.get(name) is string text ? text : null;
 
     public Map<int|string, Any?> queryValues() => Query.values(this.query ?? "");
 
     public string toString()
     {
-        const credentials = this.user is string user ? user + (this.password is string password ? ":" + password : "") + "@" : "";
+        const credentials =
+            this.user is string user ? user + (this.password is string password ? ":" + password : "") + "@" : "";
         const port = this.port is int number ? `:${number}` : "";
         const query = this.query is string pairs ? "?" + pairs : "";
         const fragment = this.fragment is string anchor ? "#" + anchor : "";

@@ -24,12 +24,12 @@ public final class HttpResponseWriter
         HttpResponseWriter.refuseLineBreaks("cookie", name, value);
         const set = HttpResponseWriter.checked(options);
         global.setcookie(name, value, [
-            "expires": set.maxAge is Duration age ? global.time() + age.seconds : 0,
-            "path": set.path,
-            "domain": set.domain ?? "",
-            "secure": set.secure,
-            "httponly": set.httpOnly,
-            "samesite": set.sameSite.value,
+            "expires" : set.maxAge is Duration age ? global.time() + age.seconds : 0,
+            "path" : set.path,
+            "domain" : set.domain ?? "",
+            "secure" : set.secure,
+            "httponly" : set.httpOnly,
+            "samesite" : set.sameSite.value,
         ]);
     }
 
@@ -39,12 +39,12 @@ public final class HttpResponseWriter
         HttpResponseWriter.refuseLineBreaks("cookie", name, "");
         const set = HttpResponseWriter.checked(options);
         global.setcookie(name, "", [
-            "expires": 1,
-            "path": set.path,
-            "domain": set.domain ?? "",
-            "secure": set.secure,
-            "httponly": set.httpOnly,
-            "samesite": set.sameSite.value,
+            "expires" : 1,
+            "path" : set.path,
+            "domain" : set.domain ?? "",
+            "secure" : set.secure,
+            "httponly" : set.httpOnly,
+            "samesite" : set.sameSite.value,
         ]);
     }
 

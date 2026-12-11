@@ -19,7 +19,8 @@ public class Property
     internal Property(
         private Class<Any?> readOn,
         public Class<Object> declaringClass { get; },
-        [NamesMember] public string name { get; },
+        [NamesMember]
+        public string name { get; },
         public Visibility visibility { get; },
         public Visibility? setVisibility { get; },
         public bool isInitOnly { get; },
@@ -27,8 +28,8 @@ public class Property
         public bool isExtern { get; },
         public bool isVirtual { get; },
         public bool isAbstract { get; },
-        public bool isOverride { get; }
-    ) { }
+        public bool isOverride { get; },
+    ) {}
 
     // Two values are one property when they name it in the class that declares it, so a `Map<Property, V>` keys by the
     // property whenever `properties()` read it.
@@ -78,10 +79,11 @@ public class Property
     // The attributes of the property of the class `TAttribute` or of a class that extends or implements it, as
     // `Class<T>.attributes()` gives a class's.
     [CreatesAttributes]
-    public List<TAttribute> attributes<TAttribute : Object>()
-        => ClassMembers.memberAttributes<TAttribute>(this.declaringClass, this.name);
+    public List<TAttribute> attributes<
+        TAttribute : Object
+    >() => ClassMembers.memberAttributes<TAttribute>(this.declaringClass, this.name);
 
     // The attributes `attributes<TAttribute>()` gives, each as written, building none, spec section 25.
-    public List<AttributeData> attributeData<TAttribute : Object>()
-        => ClassMembers.memberAttributeData<TAttribute>(this.declaringClass, this.name);
+    public List<AttributeData> attributeData<TAttribute : Object>() =>
+        ClassMembers.memberAttributeData<TAttribute>(this.declaringClass, this.name);
 }
