@@ -9,9 +9,14 @@ import Sharp.Net.HttpResponse;
 public class FakeHttp : Http
 {
     // Each request, in call order.
-    public List<HttpRequest> sent { get; private set; } = [];
+    public List<HttpRequest> sent {
+        get;
+        private set;
+    } = [];
 
-    public FakeHttp(private List<HttpResponse> responses) { }
+    public FakeHttp(
+        private List<HttpResponse> responses,
+    ) {}
 
     public override HttpResponse get(string url) => this.send(new HttpRequest(HttpMethod.Get, url));
 

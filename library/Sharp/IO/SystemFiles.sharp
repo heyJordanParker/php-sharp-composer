@@ -34,9 +34,11 @@ public effect class SystemFiles : Files
 
     public override void write(string path, string contents) => SystemFiles.put(path, contents, 0, "Files.write");
 
-    public override void writeBytes(string path, Bytes contents) => SystemFiles.put(path, contents.data, 0, "Files.writeBytes");
+    public override void writeBytes(string path, Bytes contents) =>
+        SystemFiles.put(path, contents.data, 0, "Files.writeBytes");
 
-    public override void append(string path, string contents) => SystemFiles.put(path, contents, global.FILE_APPEND, "Files.append");
+    public override void append(string path, string contents) =>
+        SystemFiles.put(path, contents, global.FILE_APPEND, "Files.append");
 
     public override bool exists(string path) => global.is_file(path);
 
@@ -91,10 +93,13 @@ public effect class SystemFiles : Files
 
     public override int? size(string path) => global.is_file(path) && global.filesize(path) is int size ? size : null;
 
-    public override Instant? lastModified(string path) => global.file_exists(path) && global.filemtime(path) is int time ? new Instant(time) : null;
+    public override Instant? lastModified(string path) =>
+        global.file_exists(path) && global.filemtime(path) is int time ? new Instant(time) : null;
 
-    public override string temporaryFile()
-        => global.tempnam(global.sys_get_temp_dir(), "sharp") is string path ? path : throw new RuntimeException("Files.temporaryFile: no temporary file can be created");
+    public override string temporaryFile() =>
+        global.tempnam(global.sys_get_temp_dir(), "sharp") is string path
+            ? path
+            : throw new RuntimeException("Files.temporaryFile: no temporary file can be created");
 
     public override string temporaryDirectory() => global.sys_get_temp_dir();
 
@@ -122,7 +127,10 @@ public effect class SystemFiles : Files
 
     private static Iterable<string> entries(string directory)
     {
-        const entries = Internal.directoryEntries(directory) ?? throw new RuntimeException(`Files.walk: "${directory}" cannot be read`);
+        const entries =
+            Internal.directoryEntries(directory) ?? throw new RuntimeException(
+                `Files.walk: "${directory}" cannot be read`,
+            );
         for (const [name, folder] of entries) {
             const path = `${directory}/${name}`;
             yield path;

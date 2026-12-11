@@ -1,0 +1,7 @@
+namespace Sharp.Jobs;
+
+// The options of `jobs:work`, which has none: `Commands.add("jobs:work", …, this.jobs.work)` reads this struct.
+public struct WorkOptions
+{
+    public WorkOptions() {}
+}

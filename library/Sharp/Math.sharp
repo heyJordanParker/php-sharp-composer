@@ -33,8 +33,8 @@ public static class Math
     // The angle of the point (x, y) from the positive x axis, from -PI to PI, `y` first.
     public static float atan2(float y, float x) => global.atan2(y, x);
 
-    public static float pow(float base, float exponent)
-        => base == 0.0 && exponent < 0.0
+    public static float pow(float base, float exponent) =>
+        base == 0.0 && exponent < 0.0
             ? throw new DivisionByZeroError("Math.pow: a base of 0 with a negative exponent divides by zero")
             : base ** exponent;
 

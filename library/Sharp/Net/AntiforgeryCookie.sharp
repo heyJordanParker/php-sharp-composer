@@ -6,5 +6,7 @@ import Sharp.Security.Secret;
 // field.
 internal struct AntiforgeryCookie
 {
-    public AntiforgeryCookie(public Secret<string> token { get; }) { }
+    public AntiforgeryCookie(
+        public Secret<string> token { get; },
+    ) {}
 }

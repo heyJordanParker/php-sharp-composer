@@ -38,7 +38,11 @@ public effect class SystemHttp : Http
             throw new RuntimeException(`Http.send: ${request.url} gave no status`);
         }
 
-        return new HttpResponse(code, SystemHttp.headers(global.substr(response, 0, size)), Bytes.held(global.substr(response, size)));
+        return new HttpResponse(
+            code,
+            SystemHttp.headers(global.substr(response, 0, size)),
+            Bytes.held(global.substr(response, size)),
+        );
     }
 
     // The header lines of a response, each name lowercased, with every value it was sent with.

@@ -7,10 +7,16 @@ import Sharp.Time.Instant;
 // A clock for tests that reads `at` until the test or a `sleep` moves it. `sleep` returns at once.
 public class FakeClock : Clock
 {
-    public Instant at { get; private set; }
+    public Instant at {
+        get;
+        private set;
+    }
 
     // Each duration a `sleep` was given, in call order.
-    public List<Duration> slept { get; private set; } = [];
+    public List<Duration> slept {
+        get;
+        private set;
+    } = [];
 
     public FakeClock(Instant at)
     {

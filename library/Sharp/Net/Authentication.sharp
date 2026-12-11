@@ -17,7 +17,9 @@ public final class Authentication
 
     private static Duration renewal => Duration.ofDays(7);
 
-    public Authentication(private Clock clock) { }
+    public Authentication(
+        private Clock clock,
+    ) {}
 
     public void signIn(HttpContext context, string user)
     {
@@ -25,15 +27,18 @@ public final class Authentication
         context.response.cookie(
             Authentication.cookieName,
             ProtectedCookie.protect(new AuthenticationCookie(new Secret<string>(user), new Secret<Instant>(ends))),
-            new CookieOptions(maxAge: Authentication.lifetime)
+            new CookieOptions(maxAge: Authentication.lifetime),
         );
     }
 
     // The user the request's `.Sharp.Auth` holds, or null when it holds none, or when its sign-in has ended.
     public string? user(HttpContext context)
     {
-        if (ProtectedCookie.unprotect<AuthenticationCookie>(context.request.cookies.get(Authentication.cookieName))
-            is not AuthenticationCookie held) {
+        if (
+            ProtectedCookie.unprotect<
+                AuthenticationCookie
+            >(context.request.cookies.get(Authentication.cookieName)) is not AuthenticationCookie held
+        ) {
             return null;
         }
         const left = this.clock.now().until(held.expires.value);
@@ -51,6 +56,6 @@ public final class Authentication
 
     // A route group's filter: `routes.group("/account", this.authentication.required, …)` answers 401 to a request with
     // no user.
-    public HttpResponse required(HttpContext context, Function<HttpResponse(HttpContext)> next)
-        => this.user(context) == null ? HttpResponse.statusCode(401) : next(context);
+    public HttpResponse required(HttpContext context, Function<HttpResponse(HttpContext)> next) =>
+        this.user(context) == null ? HttpResponse.statusCode(401) : next(context);
 }

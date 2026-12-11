@@ -34,16 +34,21 @@ public static class Antiforgery
         return expected != null && sent != null && global.hash_equals(expected, sent);
     }
 
-    private static string? cookieToken(HttpContext context)
-        => ProtectedCookie.unprotect<AntiforgeryCookie>(context.request.cookies.get(Antiforgery.cookieName))?.token.value;
+    private static string? cookieToken(HttpContext context) =>
+        ProtectedCookie.unprotect<AntiforgeryCookie>(context.request.cookies.get(Antiforgery.cookieName))?.token.value;
 
     private static string issue(HttpContext context)
     {
         const token = global.bin2hex(global.random_bytes(16));
-        context.response.cookie(Antiforgery.cookieName, Antiforgery.protect(token), new CookieOptions(sameSite: SameSite.Strict));
+        context.response.cookie(
+            Antiforgery.cookieName,
+            Antiforgery.protect(token),
+            new CookieOptions(sameSite: SameSite.Strict),
+        );
 
         return token;
     }
 
-    private static string protect(string token) => ProtectedCookie.protect(new AntiforgeryCookie(new Secret<string>(token)));
+    private static string protect(string token) =>
+        ProtectedCookie.protect(new AntiforgeryCookie(new Secret<string>(token)));
 }

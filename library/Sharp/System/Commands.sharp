@@ -15,7 +15,10 @@ public final class Commands
     private Map<string, string> descriptions = [:];
     private ExitCode? outcome = null;
 
-    public Commands(private Environment environment, private Console console) { }
+    public Commands(
+        private Environment environment,
+        private Console console,
+    ) {}
 
     // Maps the command `name`, whose options are the parameters of the constructor of `TOptions`. The command the
     // program's arguments name runs here, as the call maps it, and `run` returns its exit code.
@@ -55,15 +58,21 @@ public final class Commands
         return ExitCode.failure;
     }
 
-    private ExitCode invoke<TOptions : Object>(string name, string description, List<string> rest, Function<ExitCode(TOptions)> handler)
-    {
+    private ExitCode invoke<TOptions : Object>(
+        string name,
+        string description,
+        List<string> rest,
+        Function<ExitCode(TOptions)> handler,
+    ) {
         List<string> flags = [];
         List<string> help = [];
         for (const parameter of typeof(TOptions).constructor()?.parameters() ?? []) {
             const flag = Commands.kebab(parameter.name);
             const line = `  --${flag} <${parameter.type.name()}>`;
             flags.add(flag);
-            help.add(parameter.hasConstantDefault ? `${line} (default: ${Commands.text(parameter.defaultValue())})` : line);
+            help.add(
+                parameter.hasConstantDefault ? `${line} (default: ${Commands.text(parameter.defaultValue())})` : line,
+            );
         }
         if (rest.contains("--help")) {
             this.console.writeLine(description);
@@ -114,13 +123,18 @@ public final class Commands
     // Each command's name and description, one to a line.
     private string listing()
     {
-        const width = this.names.map((string name) => name.length()).fold(0, (int widest, int length) => length > widest ? length : widest);
+        const width =
+            this.names.map((string name) => name.length()).fold(0, (int widest, int length) => length > widest
+                ? length
+                : widest);
 
-        return this.names.map((string name) => `${name.padEnd(width)}  ${this.descriptions.get(name) ?? ""}`).join("\n");
+        return this.names.map((string name) => `${name.padEnd(width)}  ${this.descriptions.get(name) ?? ""}`).join(
+            "\n",
+        );
     }
 
-    private static Result<TOptions, ParseError> read<TOptions : Object>(Map<int|string, Any?> values)
-        => Internal.parseAs(typeof(TOptions), values, true);
+    private static Result<TOptions, ParseError> read<TOptions : Object>(Map<int|string, Any?> values) =>
+        Internal.parseAs(typeof(TOptions), values, true);
 
     // `dryRun` as `dry-run`.
     private static string kebab(string name)
@@ -142,10 +156,10 @@ public final class Commands
     }
 
     // A default value as the text it prints.
-    private static string text(Any? value)
-        => value is string text ? text
-            : value is bool flag ? `${flag}`
-            : value is int number ? `${number}`
-            : value is float real ? `${real}`
-            : "null";
+    private static string text(Any? value) =>
+        value is string text
+            ? text
+            : value is bool flag
+                ? `${flag}`
+                : value is int number ? `${number}` : value is float real ? `${real}` : "null";
 }

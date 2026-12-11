@@ -14,5 +14,5 @@ public struct CookieOptions
         public bool secure { get; } = true,
         public bool httpOnly { get; } = true,
         public SameSite sameSite { get; } = SameSite.Lax,
-    ) { }
+    ) {}
 }

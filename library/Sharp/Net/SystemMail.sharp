@@ -20,7 +20,8 @@ public effect class SystemMail : Mail
         if (message.htmlBody is string html) {
             const boundary = global.bin2hex(global.random_bytes(16));
             headers.add(`Content-Type: multipart/alternative; boundary="${boundary}"`);
-            body = `--${boundary}\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n${message.textBody}\r\n`
+            body =
+                `--${boundary}\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n${message.textBody}\r\n`
                 + `--${boundary}\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n${html}\r\n--${boundary}--\r\n`;
         } else {
             headers.add("Content-Type: text/plain; charset=UTF-8");
@@ -32,5 +33,6 @@ public effect class SystemMail : Mail
         }
     }
 
-    private static string addresses(List<MailAddress> list) => global.implode(", ", list.map(address => address.header));
+    private static string addresses(List<MailAddress> list) =>
+        global.implode(", ", list.map(address => address.header));
 }

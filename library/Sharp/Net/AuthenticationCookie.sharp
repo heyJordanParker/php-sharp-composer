@@ -7,5 +7,8 @@ import Sharp.Time.Instant;
 // bound to their fields.
 internal struct AuthenticationCookie
 {
-    public AuthenticationCookie(public Secret<string> user { get; }, public Secret<Instant> expires { get; }) { }
+    public AuthenticationCookie(
+        public Secret<string> user { get; },
+        public Secret<Instant> expires { get; },
+    ) {}
 }

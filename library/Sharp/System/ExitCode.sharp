@@ -10,8 +10,9 @@ public struct ExitCode
     public static ExitCode failure => new ExitCode(1);
 
     // Throws `ValueError` for a code outside 0 to 255, which no process status holds.
-    public ExitCode(public int code { get; })
-    {
+    public ExitCode(
+        public int code { get; },
+    ) {
         if (code < 0 || code > 255) {
             throw new ValueError(`ExitCode: the code ${code} is not from 0 to 255`);
         }

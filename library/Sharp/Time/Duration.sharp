@@ -6,7 +6,9 @@ public struct Duration : string
     // The ISO-8601 duration it is stored as, which `parse` reads back.
     public string value => this.toString();
 
-    public Duration(public int nanoseconds { get; }) { }
+    public Duration(
+        public int nanoseconds { get; },
+    ) {}
 
     public static Duration zero => new Duration(0);
 
@@ -62,22 +64,33 @@ public struct Duration : string
         return `${sign}PT${hourPart}${minutePart}${secondPart}`;
     }
 
-    public static Result<Duration, ParseError> parse(string text)
-        => Duration.read(text) is Duration value ? Result.Ok(value) : Result.Err(new ParseError(["": `\`Duration.parse\` reads ISO-8601, such as "PT1H30M", and "${text}" is not.`]));
+    public static Result<Duration, ParseError> parse(string text) =>
+        Duration.read(text) is Duration value
+            ? Result.Ok(value)
+            : Result.Err(new ParseError([
+                "": `\`Duration.parse\` reads ISO-8601, such as "PT1H30M", and "${text}" is not.`,
+            ]));
 
     // ISO-8601 days, hours, minutes and seconds. A day is 24 hours.
     private static Duration? read(string text)
     {
         Map<int|string, string> found = [:];
-        const pattern = "/\\A(-?)P(?:([0-9]+)D)?(?:T(?:([0-9]+)H)?(?:([0-9]+)M)?(?:([0-9]+)(?:\\.([0-9]{1,9}))?S)?)?\\z/";
-        if (global.preg_match(pattern, text, found) != 1 || global.str_ends_with(text, "P") || global.str_ends_with(text, "T")) {
+        const pattern =
+            "/\\A(-?)P(?:([0-9]+)D)?(?:T(?:([0-9]+)H)?(?:([0-9]+)M)?(?:([0-9]+)(?:\\.([0-9]{1,9}))?S)?)?\\z/";
+        if (
+            global.preg_match(pattern, text, found) != 1
+            || global.str_ends_with(text, "P")
+            || global.str_ends_with(text, "T")
+        ) {
             return null;
         }
-        const length = Duration.ofDays(Duration.number(found, 2))
-            .plus(Duration.ofHours(Duration.number(found, 3)))
-            .plus(Duration.ofMinutes(Duration.number(found, 4)))
-            .plus(Duration.ofSeconds(Duration.number(found, 5)))
-            .plus(new Duration(Duration.fractionNanoseconds(found[6] ?? "")));
+        const length =
+            Duration
+                .ofDays(Duration.number(found, 2))
+                .plus(Duration.ofHours(Duration.number(found, 3)))
+                .plus(Duration.ofMinutes(Duration.number(found, 4)))
+                .plus(Duration.ofSeconds(Duration.number(found, 5)))
+                .plus(new Duration(Duration.fractionNanoseconds(found[6] ?? "")));
 
         return global.str_starts_with(text, "-") ? length.negated() : length;
     }
@@ -89,10 +102,14 @@ public struct Duration : string
             return "";
         }
 
-        return "." + (nanoseconds % 1_000_000 == 0 ? Date.padded(nanoseconds / 1_000_000, 3) : nanoseconds % 1_000 == 0 ? Date.padded(nanoseconds / 1_000, 6) : Date.padded(nanoseconds, 9));
+        return "."
+        + (nanoseconds % 1_000_000 == 0
+            ? Date.padded(nanoseconds / 1_000_000, 3)
+            : nanoseconds % 1_000 == 0 ? Date.padded(nanoseconds / 1_000, 6) : Date.padded(nanoseconds, 9));
     }
 
-    internal static int fractionNanoseconds(string digits) => digits == "" ? 0 : Int.parse(global.str_pad(digits, 9, "0")).unwrap();
+    internal static int fractionNanoseconds(string digits) =>
+        digits == "" ? 0 : Int.parse(global.str_pad(digits, 9, "0")).unwrap();
 
     private static int number(Map<int|string, string> found, int group) => Int.parse(found[group] ?? "").ok() ?? 0;
 }

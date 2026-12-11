@@ -11,11 +11,19 @@ public effect class SystemCache : Cache
     private PDO? store = null;
 
     // The SQLite file. A module sets it.
-    public SystemCache(private string path) { }
+    public SystemCache(
+        private string path,
+    ) {}
 
     public override Bytes? get(string key)
     {
-        const found = this.run("Cache.get", key, "SELECT value FROM cache WHERE key = ? AND (expires IS NULL OR expires > ?)", [global.time()]);
+        const found =
+            this.run(
+                "Cache.get",
+                key,
+                "SELECT value FROM cache WHERE key = ? AND (expires IS NULL OR expires > ?)",
+                [global.time()],
+            );
 
         return found.fetchColumn() is string value ? Bytes.held(value) : null;
     }

@@ -7,7 +7,10 @@ internal class FakeAnswers
 {
     private int answered = 0;
 
-    public FakeAnswers(private string database, private List<List<Map<string, Any?>>> results) { }
+    public FakeAnswers(
+        private string database,
+        private List<List<Map<string, Any?>>> results,
+    ) {}
 
     public List<Map<string, Any?>> query(string sql) => this.rows("query", sql);
 

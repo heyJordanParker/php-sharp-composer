@@ -7,9 +7,14 @@ import Sharp.Net.IpAddress;
 public class FakeDns : Dns
 {
     // Each host looked up, in call order.
-    public List<string> asked { get; private set; } = [];
+    public List<string> asked {
+        get;
+        private set;
+    } = [];
 
-    public FakeDns(private List<List<IpAddress>> answers) { }
+    public FakeDns(
+        private List<List<IpAddress>> answers,
+    ) {}
 
     public override List<IpAddress> addresses(string host)
     {

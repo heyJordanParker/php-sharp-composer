@@ -17,15 +17,16 @@ public effect class SystemPostgresDatabase : PostgresDatabase
     // The connection's settings, as "host=db;dbname=shop". A module sets them.
     public SystemPostgresDatabase(string connection, string? user = null, string? password = null)
     {
-        this.database = new DatabaseConnection<Pgsql>(
-            () => new Pgsql("pgsql:" + connection, user, password, [PDO.ATTR_ERRMODE: PDO.ERRMODE_EXCEPTION])
-        );
+        this.database = new DatabaseConnection<Pgsql>(() => new Pgsql("pgsql:" + connection, user, password, [
+            PDO.ATTR_ERRMODE: PDO.ERRMODE_EXCEPTION,
+        ]));
     }
 
-    public override List<Map<string, Any?>> query(string sql, List<Any?> parameters = []) => this.database.query(sql, parameters);
+    public override List<Map<string, Any?>> query(string sql, List<Any?> parameters = []) =>
+        this.database.query(sql, parameters);
 
-    public override Map<string, Any?>? queryFirst(string sql, List<Any?> parameters = [])
-        => this.database.queryFirst(sql, parameters);
+    public override Map<string, Any?>? queryFirst(string sql, List<Any?> parameters = []) =>
+        this.database.queryFirst(sql, parameters);
 
     public override Any? scalar(string sql, List<Any?> parameters = []) => this.database.scalar(sql, parameters);
 
@@ -51,7 +52,11 @@ public effect class SystemPostgresDatabase : PostgresDatabase
                 milliseconds = Math.min(milliseconds, (left + 999_999) / 1_000_000);
             }
             if (this.database.connected().getNotify(PDO.FETCH_ASSOC, milliseconds) is Map<string, Any?> sent) {
-                return new Notification(sent["message"] as string ?? "", sent["payload"] as string ?? "", sent["pid"] as int ?? 0);
+                return new Notification(
+                    sent["message"] as string ?? "",
+                    sent["payload"] as string ?? "",
+                    sent["pid"] as int ?? 0,
+                );
             }
         }
     }
@@ -74,8 +79,8 @@ public effect class SystemPostgresDatabase : PostgresDatabase
     }
 
     // A serialization failure or a deadlock, SQLSTATE 40001 or 40P01.
-    protected override bool conflicted(Throwable failure)
-        => failure is PDOException refused && (refused.getCode() == "40001" || refused.getCode() == "40P01");
+    protected override bool conflicted(Throwable failure) =>
+        failure is PDOException refused && (refused.getCode() == "40001" || refused.getCode() == "40P01");
 
     // The monotonic clock, in nanoseconds.
     private static int timestamp() => global.hrtime(true) is int nanoseconds ? nanoseconds : 0;

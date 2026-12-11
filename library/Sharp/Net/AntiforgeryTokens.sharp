@@ -10,7 +10,10 @@ public struct AntiforgeryTokens
 
     public string headerName => Antiforgery.headerName;
 
-    public AntiforgeryTokens(public string requestToken { get; }) { }
+    public AntiforgeryTokens(
+        public string requestToken { get; },
+    ) {}
 
-    public string field() => `<input name="${this.formFieldName}" type="hidden" value="${Html.escape(this.requestToken)}">`;
+    public string field() =>
+        `<input name="${this.formFieldName}" type="hidden" value="${Html.escape(this.requestToken)}">`;
 }
