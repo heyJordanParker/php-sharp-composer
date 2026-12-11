@@ -1,0 +1,12 @@
+namespace Sharp.Net;
+
+import Sharp.Security.Secret;
+
+// What the `__Host-Antiforgery` cookie holds, in JSON: the antiforgery token, which stores encrypted, bound to this
+// field.
+internal struct AntiforgeryCookie
+{
+    public AntiforgeryCookie(
+        public Secret<string> token { get; },
+    ) {}
+}

@@ -1,10 +1,8 @@
 namespace Sharp.Net;
 
 import Sharp.Data.Cache;
-import Sharp.Encoding.Base64;
 import Sharp.Encoding.Hex;
 import Sharp.Encoding.Json;
-import Sharp.Encoding.JsonValue;
 import Sharp.Security.Secret;
 import Sharp.Time.Duration;
 import Sharp.WeakMap;
@@ -47,27 +45,9 @@ public final class Sessions
 
     internal static string entry(string id) => `session:${id}`;
 
-    // The cookie's value: the base64url of the JSON of a `SessionCookie`, whose id is encrypted.
-    internal static string cookieOf(string id) =>
-        Base64.encode(Json.encode(new SessionCookie(new Secret<string>(id))).toBytes(), true);
+    // The cookie's value: a `SessionCookie`, whose id is encrypted, as `ProtectedCookie` protects it.
+    internal static string cookieOf(string id) => ProtectedCookie.protect(new SessionCookie(new Secret<string>(id)));
 
     // The id the cookie value holds, or null when it is no value of `cookieOf` that the key ring decrypts.
-    private static string? idIn(string? cookie)
-    {
-        if (cookie == null || Base64.decode(cookie, true).ok() is not Bytes decoded) {
-            return null;
-        }
-        const text = decoded.toText();
-        if (
-            Json.parse<JsonValue>(text).ok() is not JsonValue shape
-            || !(shape.value is Map<string, Any?> fields)
-            || !(fields["id"] is Map<string, Any?> id)
-            || id.count() != 1
-            || !id.has("encrypted")
-        ) {
-            return null;
-        }
-
-        return Json.parse<SessionCookie>(text).ok()?.id.value;
-    }
+    private static string? idIn(string? cookie) => ProtectedCookie.unprotect<SessionCookie>(cookie)?.id.value;
 }
