@@ -149,24 +149,18 @@ public final class Jobs
         }
     }
 
-    // The event the row stores: its class from the class name, and each parameter of its constructor read from the
-    // payload's key of the parameter's name, as the class of the parameter reads it.
+    // The event the row stores: its class from the class name, read from the payload by `Class<T>.parse`, which reads what
+    // `Class<T>.encode` wrote.
     private Object build(string eventName, string payload)
     {
         Any? named = eventName;
         const type = named as Class<Object> ?? throw new RuntimeException(`Jobs: ${eventName} is no class`);
-        const stored = Json.parse<JsonValue>(payload).unwrap().value as Map<string, Any?>
-            ?? throw new RuntimeException(`Jobs: the payload of ${eventName} is no object`);
-        List<Any?> arguments = [];
-        for (const parameter of type.constructor()?.parameters() ?? []) {
-            const read = parameter.type.parse(stored.get(parameter.name));
-            if (read is Result.Err(ParseError error)) {
-                throw new RuntimeException(`Jobs: the payload of ${eventName} has no ${parameter.name}: ${error.message}`);
-            }
-            arguments.add(read is Result.Ok(Any? value) ? value : null);
+        const read = type.parse(Json.parse<JsonValue>(payload).unwrap().value);
+        if (read is Result.Err(ParseError error)) {
+            throw new RuntimeException(`Jobs: the payload of ${eventName} is bad: ${error.message}`);
         }
 
-        return type.createInstance(arguments);
+        return read is Result.Ok(Object built) ? built : throw new RuntimeException(`Jobs: the payload of ${eventName} gave no event`);
     }
 
     // Makes the table on the first call, in the types of the store.
