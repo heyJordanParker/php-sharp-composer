@@ -8,7 +8,10 @@ import Sharp.Time.Instant;
 // `FakeClock` does. A pure fake can't read a `Clock`, which has an effect.
 public class FakeRateLimits : RateLimits
 {
-    public Instant at { get; private set; }
+    public Instant at {
+        get;
+        private set;
+    }
 
     private Map<string, Instant> starts = [:];
 

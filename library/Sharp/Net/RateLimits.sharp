@@ -15,23 +15,29 @@ public effect abstract class RateLimits
     // A route group's filter, called from a filter method of the app's own: runs `next` while `key` has permits left in
     // its window, and else answers 429 as problem details, RFC 9457, with `Retry-After` the time until the window ends in
     // whole seconds, rounded up.
-    public HttpResponse limit(HttpContext context, Function<HttpResponse(HttpContext)> next, string key, int permits, Duration window)
-    {
+    public HttpResponse limit(
+        HttpContext context,
+        Function<HttpResponse(HttpContext)> next,
+        string key,
+        int permits,
+        Duration window,
+    ) {
         const wait = this.take(key, permits, window);
         if (wait == null) {
             return next(context);
         }
-        Map<string, Any?> details = [
-            "type": "https://tools.ietf.org/html/rfc6585#section-4",
-            "title": "Too Many Requests",
-            "status": 429,
-        ];
+        Map<string, Any?> details =
+            [
+                "type": "https://tools.ietf.org/html/rfc6585#section-4",
+                "title": "Too Many Requests",
+                "status": 429,
+            ];
         const seconds = (wait.nanoseconds + 999_999_999) / 1_000_000_000;
 
         return new HttpResponse(
             429,
             ["content-type": ["application/problem+json"], "retry-after": [`${seconds}`]],
-            Json.encode(details, escapeHtml: false).toBytes()
+            Json.encode(details, escapeHtml: false).toBytes(),
         );
     }
 }
