@@ -1,0 +1,173 @@
+namespace Sharp.Jobs;
+
+import Sharp.Time.Date;
+import Sharp.Time.DateTime;
+import Sharp.Time.Instant;
+import Sharp.Time.TimeZone;
+
+// A cron expression of five fields separated by spaces: minute 0 to 59, hour 0 to 23, day of month 1 to 31, month 1 to
+// 12 and day of week 0 to 6, with 0 for Sunday. A field is `*`, a number, a range `a-b`, or a list of those separated
+// by commas, and any of them takes a step `/n`. When both day fields are restricted, a day matches when either matches,
+// as cron does. It stores as its text, which `parse` reads back.
+public struct Cron : string
+{
+    // How many days `next` looks ahead before it gives null.
+    private const int HORIZON = 1830;
+
+    public string value => this.expression;
+
+    public Cron(
+        public string expression { get; },
+    ) {
+        const problems = Cron.problems(expression, "Cron");
+        if (problems.isNotEmpty()) {
+            throw new ValueError(`${new ParseError(problems).message} \`Cron.parse\` gives an \`Err\` for it instead.`);
+        }
+    }
+
+    public static Result<Cron, ParseError> parse(string text)
+    {
+        const problems = Cron.problems(text, "Cron.parse");
+
+        return problems.isEmpty() ? Result.Ok(new Cron(text)) : Result.Err(new ParseError(problems));
+    }
+
+    // The first instant after `after` at which the clocks of `zone` show a time the expression names, or null when none
+    // falls in the next five years. A time a spring change skips is due at the change's instant. A time an autumn change
+    // repeats is due once, at its earlier instant, when the minute and the hour are plain numbers, and at both instants
+    // when either holds `*`, a range, a list or a step.
+    public Instant? next(Instant after, TimeZone zone)
+    {
+        const fields = this.expression.split(" ");
+        const minutes = Cron.marks(fields[0], 0, 59);
+        const hours = Cron.marks(fields[1], 0, 23);
+        const daysOfMonth = Cron.marks(fields[2], 1, 31);
+        const months = Cron.marks(fields[3], 1, 12);
+        const daysOfWeek = Cron.marks(fields[4], 0, 6);
+        const either = !global.str_starts_with(fields[2], "*") && !global.str_starts_with(fields[4], "*");
+        const once = Cron.isNumber(fields[0]) && Cron.isNumber(fields[1]);
+        const first = after.inZone(zone).date.plusDays(-1);
+        for (let offset = 0; offset <= Cron.HORIZON; offset++) {
+            const day = first.plusDays(offset);
+            const byDate = daysOfMonth[day.day];
+            const byWeekday = daysOfWeek[(day.epochDay + 4).mod(7)];
+            if (months[day.month] && (either ? byDate || byWeekday : byDate && byWeekday)) {
+                Instant? found = null;
+                for (let hour = 0; hour < 24; hour++) {
+                    for (let minute = 0; minute < 60; minute++) {
+                        if (hours[hour] && minutes[minute]) {
+                            for (const at of Cron.instantsOf(day, hour, minute, zone, once)) {
+                                if (at > after && (found is null || at < found)) {
+                                    found = at;
+                                }
+                            }
+                        }
+                    }
+                }
+                if (found is Instant due) {
+                    return due;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    // The instants at which the clocks of `zone` show `hour` and `minute` on `day`: one, except that a repeated time has
+    // two when `once` is false, and a skipped time has the change's instant.
+    private static List<Instant> instantsOf(Date day, int hour, int minute, TimeZone zone, bool once)
+    {
+        const text = global.sprintf("%s %02d:%02d:00", day.toString(), hour, minute);
+        const earlier = DateTime.parseLocal(text, zone).unwrap().instant;
+        const shown = earlier.inZone(zone);
+        if (shown.date.epochDay != day.epochDay || shown.hour != hour || shown.minute != minute) {
+            return [Cron.changeBefore(earlier, zone)];
+        }
+        const behind =
+            zone.offsetAt(earlier).seconds - zone.offsetAt(new Instant(earlier.epochSeconds + 86400)).seconds;
+        if (once || behind <= 0) {
+            return [earlier];
+        }
+        const later = new Instant(earlier.epochSeconds + behind);
+        const again = later.inZone(zone);
+        if (again.date.epochDay != day.epochDay || again.hour != hour || again.minute != minute) {
+            return [earlier];
+        }
+
+        return [earlier, later];
+    }
+
+    // The instant of the change of offset before `instant`, a time within a day after the change.
+    private static Instant changeBefore(Instant instant, TimeZone zone)
+    {
+        const offset = zone.offsetAt(instant).seconds;
+        let low = instant.epochSeconds - 86400;
+        let high = instant.epochSeconds;
+        while (high - low > 1) {
+            const middle = low + (high - low) / 2;
+            if (zone.offsetAt(new Instant(middle)).seconds == offset) {
+                high = middle;
+            } else {
+                low = middle;
+            }
+        }
+
+        return new Instant(high);
+    }
+
+    private static bool isNumber(string field) => global.preg_match("/\\A[0-9]+\\z/", field) == 1;
+
+    // Why each field of `text` that `subject` refuses is refused, under its name, and none when the expression is good.
+    private static Map<string, string> problems(string text, string subject)
+    {
+        const names = ["minute", "hour", "dayOfMonth", "month", "dayOfWeek"];
+        const lows = [0, 0, 1, 1, 0];
+        const highs = [59, 23, 31, 12, 6];
+        const fields = text.split(" ");
+        Map<string, string> found = [:];
+        if (fields.count() != 5) {
+            found[""] = `\`${subject}\` reads five fields separated by spaces, such as "30 2 * * *", and "${text}" is not that.`;
+
+            return found;
+        }
+        for (let index = 0; index < 5; index++) {
+            if (Cron.read(fields[index], lows[index], highs[index]) is null) {
+                found[names[index]] = `\`${subject}\` reads ${names[index]} as *, a number from ${lows[index]} to ${highs[index]}, a range a-b, or a list of those, each with an optional step /n, and "${fields[index]}" is not one.`;
+            }
+        }
+
+        return found;
+    }
+
+    // Which numbers from 0 to `high` the field names, by number, in a field `problems` found good.
+    private static List<bool> marks(string field, int low, int high) => Cron.read(field, low, high) ?? [];
+
+    // Which numbers from 0 to `high` a field names, by number, or null when the field is bad.
+    private static List<bool>? read(string field, int low, int high)
+    {
+        List<bool> marked = [];
+        for (let number = 0; number <= high; number++) {
+            marked.add(false);
+        }
+        for (const part of field.split(",")) {
+            Map<int|string, string> found = [:];
+            if (global.preg_match("/\\A(?:(\\*)|([0-9]+)(?:-([0-9]+))?)(?:\\/([0-9]+))?\\z/", part, found) != 1) {
+                return null;
+            }
+            const star = (found[1] ?? "") == "*";
+            const from = star ? low : Int.parse(found[2] ?? "").ok() ?? -1;
+            const hasStep = (found[4] ?? "") != "";
+            const to =
+                star ? high : (found[3] ?? "") != "" ? Int.parse(found[3] ?? "").ok() ?? -1 : hasStep ? high : from;
+            const step = hasStep ? Int.parse(found[4] ?? "").ok() ?? 0 : 1;
+            if (from < low || to > high || from > to || step < 1) {
+                return null;
+            }
+            for (let number = from; number <= to; number += step) {
+                marked.set(number, true);
+            }
+        }
+
+        return marked;
+    }
+}

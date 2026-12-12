@@ -15,15 +15,17 @@ import Sharp.System.ExitCode;
 import Sharp.Time.Clock;
 import Sharp.Time.Duration;
 import Sharp.Time.Instant;
+import Sharp.Time.TimeZone;
 
 extern Internal.emit uses Events;
 
 // Work outside a request, spec section 15, as Hangfire does it: `enqueue` stores an event as a row of the table
 // `sharp_jobs` in the app's own database, and `work`, which an app maps as a command with
-// `Commands.add("jobs:work", "Runs queued jobs until SIGTERM.", this.jobs.work)`, takes each due row under a lock and
+// `Commands.add("jobs:work", "Runs queued and scheduled jobs until SIGTERM.", this.jobs.work)`, takes each due row under a lock and
 // runs the listeners of its event in a scope of its own. A listener that throws is run again after a growing delay, up
-// to `ATTEMPTS` times, and then the row stays `failed` with its error. The table is made when `Jobs` first runs a
-// statement. It reaches PostgreSQL, MySQL and SQLite, each through its own statements.
+// to `ATTEMPTS` times, and then the row stays `failed` with its error. `schedule` declares a recurring job, which
+// `work` enqueues once at each due time of its cron expression, whichever worker reaches the time first. The tables are
+// made when `Jobs` first runs a statement. It reaches PostgreSQL, MySQL and SQLite, each through its own statements.
 public final class Jobs
 {
     // How many times a job runs before it stays failed.
@@ -34,6 +36,8 @@ public final class Jobs
 
     private bool ready = false;
     private bool stopping = false;
+    private Instant? started = null;
+    private Map<string, [Object, Cron, TimeZone]> schedules = [:];
 
     public Jobs(
         private Database database,
@@ -46,14 +50,32 @@ public final class Jobs
     // a `Database.transaction` the row commits or rolls back with the caller's work.
     public void enqueue([TakesEvent] Any job, Instant? at = null)
     {
+        this.store(job as Object ?? throw new ValueError("Jobs.enqueue: the job is no event"), at ?? this.clock.now());
+    }
+
+    // Stores the row of the event `job`, due at `at`.
+    private void store(Object job, Instant at)
+    {
         this.prepare();
-        const stored = job as Object ?? throw new ValueError("Jobs.enqueue: the job is no event");
-        const type = Class.of(stored);
+        const type = Class.of(job);
         this.database.execute("INSERT INTO sharp_jobs (event, payload, run_at, attempts, state) VALUES (?, ?, ?, 0, 'queued')", [
             type.name(),
-            Json.encode(type.encode(stored)),
-            (at ?? this.clock.now()).epochSeconds,
+            Json.encode(type.encode(job)),
+            at.epochSeconds,
         ]);
+    }
+
+    // Declares a recurring job: `work` enqueues `job`, an event, once at each due time of `cron` on the clocks of `zone`,
+    // UTC when it is null, and once for the latest when it runs after several due times have passed. A second schedule
+    // of one name throws `ValueError`. Nothing is stored when it is called, so an app calls it in `main`, before it maps
+    // `jobs:work`.
+    public void schedule(string name, [TakesEvent] Any job, Cron cron, TimeZone? zone = null)
+    {
+        if (this.schedules.has(name)) {
+            throw new ValueError(`Jobs.schedule: "${name}" is scheduled already`);
+        }
+        const stored = job as Object ?? throw new ValueError("Jobs.schedule: the job is no event");
+        this.schedules.set(name, [stored, cron, zone ?? TimeZone.utc]);
     }
 
     // Runs due jobs until SIGTERM, then returns once the job in hand has finished.
@@ -61,9 +83,13 @@ public final class Jobs
     {
         this.prepare();
         this.stopping = false;
+        if (this.started is null) {
+            this.started = this.clock.now();
+        }
         global.pcntl_async_signals(true);
         global.pcntl_signal(global.SIGTERM, this.stop);
         while (!this.stopping) {
+            this.enqueueDue();
             if (this.take() is Map<string, Any?> row) {
                 this.run(row);
             } else {
@@ -77,6 +103,51 @@ public final class Jobs
     private void stop(int signal)
     {
         this.stopping = true;
+    }
+
+    // Enqueues each schedule's job for its latest due time since the schedule's last one, or since the worker started.
+    // Each due time is claimed by its row in `sharp_scheduled`, whose primary key lets one worker insert it, so the job
+    // is enqueued once however many workers reach the time.
+    private void enqueueDue()
+    {
+        const now = this.clock.now();
+        for (const [name, schedule] of this.schedules) {
+            const cron = schedule[1];
+            const zone = schedule[2];
+            let cursor = this.lastDue(name) ?? this.started ?? now;
+            Instant? due = null;
+            while (cron.next(cursor, zone) is Instant at && at <= now) {
+                due = at;
+                cursor = at;
+            }
+            if (due is Instant latest) {
+                this.database.transaction(() => this.claim(name, schedule[0], latest));
+            }
+        }
+    }
+
+    // The latest due time of the schedule `name` that was claimed, null when it has none.
+    private Instant? lastDue(string name) =>
+        this.database.scalar("SELECT MAX(due_at) FROM sharp_scheduled WHERE name = ?", [name]) is int seconds
+            ? new Instant(seconds)
+            : null;
+
+    // Claims the due time `at` of the schedule `name` and enqueues its job when this call claimed it. The insert skips
+    // a key that exists, and gives the rows it added: 1 for the one worker that inserts the key.
+    private bool claim(string name, Object job, Instant at)
+    {
+        const insert =
+            this.database is PostgresDatabase
+                ? "INSERT INTO sharp_scheduled (name, due_at) VALUES (?, ?) ON CONFLICT (name, due_at) DO NOTHING"
+                : `INSERT ${this.database is SystemMySqlDatabase
+                    ? "IGNORE"
+                    : "OR IGNORE"} INTO sharp_scheduled (name, due_at) VALUES (?, ?)`;
+        if (this.database.execute(insert, [name, at.epochSeconds]) != 1) {
+            return false;
+        }
+        this.store(job, at);
+
+        return true;
     }
 
     // Takes the oldest due row: a queued row whose time has passed, or a running row nobody has finished in `LEASE`
@@ -185,6 +256,9 @@ public final class Jobs
             this.database.execute(
                 "CREATE TABLE IF NOT EXISTS sharp_jobs (id BIGINT AUTO_INCREMENT PRIMARY KEY, event VARCHAR(255) NOT NULL, payload LONGTEXT NOT NULL, run_at BIGINT NOT NULL, attempts INT NOT NULL DEFAULT 0, state VARCHAR(16) NOT NULL, taken_at BIGINT NULL, error TEXT NULL, INDEX sharp_jobs_due (state, run_at))",
             );
+            this.database.execute(
+                "CREATE TABLE IF NOT EXISTS sharp_scheduled (name VARCHAR(255) NOT NULL, due_at BIGINT NOT NULL, PRIMARY KEY (name, due_at))",
+            );
         } else {
             const key =
                 this.database is PostgresDatabase ? "BIGSERIAL PRIMARY KEY" : "INTEGER PRIMARY KEY AUTOINCREMENT";
@@ -192,6 +266,9 @@ public final class Jobs
                 `CREATE TABLE IF NOT EXISTS sharp_jobs (id ${key}, event TEXT NOT NULL, payload TEXT NOT NULL, run_at BIGINT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL, taken_at BIGINT, error TEXT)`,
             );
             this.database.execute("CREATE INDEX IF NOT EXISTS sharp_jobs_due ON sharp_jobs (state, run_at)");
+            this.database.execute(
+                "CREATE TABLE IF NOT EXISTS sharp_scheduled (name TEXT NOT NULL, due_at BIGINT NOT NULL, PRIMARY KEY (name, due_at))",
+            );
         }
         this.ready = true;
     }
