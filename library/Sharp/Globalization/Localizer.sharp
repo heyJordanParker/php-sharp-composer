@@ -78,12 +78,16 @@ public final class Localizer
     public string text(string culture, string key, Map<string, Any?> arguments = [:])
     {
         const message =
-            this.messages.get(culture)?.get(key) ?? this.messages.get(this.fallback)?.get(key) ?? throw new OutOfBoundsException(
+            this.messages.get(culture)?.get(key)
+            ?? this.messages.get(this.fallback)?.get(key)
+            ?? throw new OutOfBoundsException(
                 `Localizer.text: no message "${key}" in "${culture}" or in the fallback "${this.fallback}"`,
             );
         const formatted = global.msgfmt_format_message(culture, message, arguments);
 
-        return formatted is string text ? text : throw new ValueError(`Localizer.text: the message "${key}" can't be formatted`);
+        return formatted is string text
+            ? text
+            : throw new ValueError(`Localizer.text: the message "${key}" can't be formatted`);
     }
 
     private static string? header(HttpRequest request, string wanted)
