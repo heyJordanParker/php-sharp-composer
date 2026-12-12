@@ -1,0 +1,27 @@
+namespace Sharp.Testing;
+
+import Sharp.Internal;
+import Sharp.Net.HttpContext;
+import Sharp.Net.HttpMethod;
+import Sharp.Net.HttpRequest;
+import Sharp.Net.HttpResponse;
+import Sharp.Net.HttpResponseWriter;
+
+extern Internal.runFront uses any;
+
+// Sends a request through the web front controller `TFront` in the test's own process, with no server and no socket,
+// spec section 27. It builds `TFront` through the container, as php-http does, runs its `main` with an `HttpContext`
+// whose response is kept in memory, and gives the `HttpResponse` the app answered.
+public class TestServer<TFront : Object>
+{
+    // `send` of a GET of `url`, which a path such as `/health` names on `localhost`.
+    public HttpResponse get(string url) => this.send(new HttpRequest(HttpMethod.Get, url.startsWith("/") ? `http://localhost${url}` : url));
+
+    public HttpResponse send(HttpRequest request)
+    {
+        const recorded = new RecordedResponse();
+        Internal.runFront(typeof(TFront), new HttpContext(request, new HttpResponseWriter(recorded)));
+
+        return new HttpResponse(recorded.statusCode, recorded.headers, recorded.body.toBytes());
+    }
+}

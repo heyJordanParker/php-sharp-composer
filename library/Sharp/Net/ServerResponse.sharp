@@ -1,0 +1,20 @@
+namespace Sharp.Net;
+
+import Sharp.Internal;
+
+extern Internal.writeResponse uses Console;
+
+// The response php-http sends: PHP's own status, header, output, flush and finish functions, which php-http reads the
+// response back from.
+public class ServerResponse : HttpResponseFeature
+{
+    public void status(int code) => global.http_response_code(code);
+
+    public void header(string name, string value) => global.header(`${name}: ${value}`);
+
+    public void write(string text) => Internal.writeResponse(text);
+
+    public void flush() => global.flush();
+
+    public void finish() => global.fastcgi_finish_request();
+}
