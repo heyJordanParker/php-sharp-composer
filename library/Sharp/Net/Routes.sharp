@@ -147,7 +147,7 @@ public final class Routes
             }
         }
         if (response.body.length() > 0) {
-            Internal.writeResponse(response.body.data);
+            this.context.response.write(response.body.data);
         }
     }
 

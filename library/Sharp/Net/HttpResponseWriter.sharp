@@ -1,65 +1,89 @@
 namespace Sharp.Net;
 
-import Sharp.Internal;
 import Sharp.Time.Duration;
 
-extern Internal.writeResponse uses Console;
-
 // The response of the request php-http runs, spec section 27: its status, headers and cookies, and its body, which
-// only `write` adds to. A line break in a header's or a cookie's name or value would start a header of its own, so it
-// is refused, as `HttpRequest` refuses one.
+// only `write` adds to. Each call goes to the `HttpResponseFeature` it was made with, php-http's own in the app and a
+// recorded one under `Sharp.Testing.TestServer`. A line break in a header's or a cookie's name or value would start a
+// header of its own, so it is refused, as `HttpRequest` refuses one.
 public final class HttpResponseWriter
 {
-    public void status(int code) => global.http_response_code(code);
+    public HttpResponseWriter(
+        private HttpResponseFeature feature,
+    ) {}
+
+    public void status(int code) => this.feature.status(code);
 
     public void header(string name, string value)
     {
         HttpResponseWriter.refuseLineBreaks("header", name, value);
-        global.header(`${name}: ${value}`);
+        this.feature.header(name, value);
     }
 
-    // Sends the cookie with `options`, `new CookieOptions()` when it is null.
+    // Sends the cookie with `options`, `new CookieOptions()` when it is null, as the header `set-cookie`.
     public void cookie(string name, string value, CookieOptions? options = null)
     {
         HttpResponseWriter.refuseLineBreaks("cookie", name, value);
-        const set = HttpResponseWriter.checked(options);
-        global.setcookie(name, value, [
-            "expires": set.maxAge is Duration age ? global.time() + age.seconds : 0,
-            "path": set.path,
-            "domain": set.domain ?? "",
-            "secure": set.secure,
-            "httponly": set.httpOnly,
-            "samesite": set.sameSite.value,
-        ]);
+        const set = HttpResponseWriter.checked(name, options);
+        const expiry = set.maxAge is Duration age ? HttpResponseWriter.expiry(age.seconds) : "";
+        this.header("set-cookie", HttpResponseWriter.line(name, global.rawurlencode(value), expiry, set));
     }
 
     // Deletes the cookie the browser holds under `name`, path and domain: it writes it empty with `Max-Age=0`.
     public void deleteCookie(string name, CookieOptions? options = null)
     {
         HttpResponseWriter.refuseLineBreaks("cookie", name, "");
-        const set = HttpResponseWriter.checked(options);
-        global.setcookie(name, "", [
-            "expires": 1,
-            "path": set.path,
-            "domain": set.domain ?? "",
-            "secure": set.secure,
-            "httponly": set.httpOnly,
-            "samesite": set.sameSite.value,
-        ]);
+        const set = HttpResponseWriter.checked(name, options);
+        this.header("set-cookie", HttpResponseWriter.line(name, "deleted", HttpResponseWriter.expiry(-1), set));
     }
 
-    public void write(string text) => Internal.writeResponse(text);
+    public void write(string text) => this.feature.write(text);
 
-    public void flush() => global.flush();
+    public void flush() => this.feature.flush();
 
-    public void finish() => global.fastcgi_finish_request();
+    public void finish() => this.feature.finish();
 
-    // `options`, or the default options when it is null, which a `SameSite=None` cookie that is not `Secure` refuses.
-    private static CookieOptions checked(CookieOptions? options)
+    // The `expires` and `Max-Age` attributes of a cookie that lasts `seconds`, as `setcookie` writes them: a cookie whose
+    // time has passed expires at the first second of 1970 with `Max-Age=0`.
+    private static string expiry(int seconds)
+    {
+        if (seconds <= 0) {
+            return "; expires=Thu, 01 Jan 1970 00:00:01 GMT; Max-Age=0";
+        }
+
+        return `; expires=${global.gmdate("D, d M Y H:i:s \\G\\M\\T", global.time() + seconds)}; Max-Age=${seconds}`;
+    }
+
+    // The value of a `set-cookie` header: the pair, its expiry, and the attributes of `set` in the order `setcookie`
+    // writes them.
+    private static string line(string name, string value, string expiry, CookieOptions set)
+    {
+        const domain = set.domain ?? "";
+        const scope = domain == "" ? "" : `; domain=${domain}`;
+        const secure = set.secure ? "; secure" : "";
+        const httpOnly = set.httpOnly ? "; HttpOnly" : "";
+
+        return `${name}=${value}${expiry}; path=${set.path}${scope}${secure}${httpOnly}; SameSite=${set.sameSite.value}`;
+    }
+
+    // `options`, or the default options when it is null, which a `SameSite=None` cookie that is not `Secure` refuses, as
+    // does a name, a path or a domain that holds a character a cookie's attributes are split on.
+    private static CookieOptions checked(string name, CookieOptions? options)
     {
         const set = options ?? new CookieOptions();
         if (set.sameSite == SameSite.None && !set.secure) {
             throw new ValueError("HttpResponseWriter: a SameSite=None cookie must be Secure");
+        }
+        if (global.strpbrk(name, "=,; \t") is string) {
+            throw new ValueError(`HttpResponseWriter: the cookie name "${name}" holds a character a cookie name can't`);
+        }
+        if (global.strpbrk(set.path, ",; \t") is string) {
+            throw new ValueError(
+                `HttpResponseWriter: the cookie path "${set.path}" holds a character a cookie path can't`,
+            );
+        }
+        if (global.strpbrk(set.domain ?? "", ",; \t") is string) {
+            throw new ValueError("HttpResponseWriter: the cookie domain holds a character a cookie domain can't");
         }
 
         return set;
