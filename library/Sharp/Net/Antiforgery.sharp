@@ -35,7 +35,7 @@ public static class Antiforgery
     }
 
     private static string? cookieToken(HttpContext context) =>
-        ProtectedCookie.unprotect<AntiforgeryCookie>(context.request.cookies.get(Antiforgery.cookieName))?.token.value;
+        ProtectedCookie.unprotect<AntiforgeryCookie>(context.request.cookies[Antiforgery.cookieName])?.token.value;
 
     private static string issue(HttpContext context)
     {

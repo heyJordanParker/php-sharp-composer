@@ -1,0 +1,21 @@
+namespace Sharp.Net;
+
+// The cookies of an `HttpRequest`, spec section 27. `cookies["visitor"]` reads one cookie by its name, which RFC 6265
+// makes case-sensitive, and a cookie the request doesn't hold is null. A loop reads each cookie as its name and its
+// value.
+public class RequestCookies : Iterable<[string, string]>
+{
+    private Map<string, string> values;
+
+    public RequestCookies(Map<string, string> values)
+    {
+        this.values = values;
+    }
+
+    public string? this[string name]
+    {
+        get => this.values.get(name);
+    }
+
+    public Iterable<[string, string]> elements() => this.values;
+}

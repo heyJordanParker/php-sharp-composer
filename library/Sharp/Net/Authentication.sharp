@@ -35,9 +35,9 @@ public final class Authentication
     public string? user(HttpContext context)
     {
         if (
-            ProtectedCookie.unprotect<
-                AuthenticationCookie
-            >(context.request.cookies.get(Authentication.cookieName)) is not AuthenticationCookie held
+            ProtectedCookie.unprotect<AuthenticationCookie>(
+                context.request.cookies[Authentication.cookieName],
+            ) is not AuthenticationCookie held
         ) {
             return null;
         }

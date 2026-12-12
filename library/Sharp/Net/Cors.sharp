@@ -17,13 +17,13 @@ public static class Cors
         List<string> headers,
         Duration maxAge,
     ) {
-        const origin = context.request.headers.get("origin");
+        const origin = context.request.headers["origin"];
         if (origin == null || !origins.contains(origin)) {
             return next(context);
         }
         if (
             context.request.method == HttpMethod.Options
-            && context.request.headers.get("access-control-request-method") != null
+            && context.request.headers["access-control-request-method"] != null
         ) {
             return new HttpResponse(
                 204,

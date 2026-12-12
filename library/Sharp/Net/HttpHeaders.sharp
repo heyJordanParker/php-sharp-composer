@@ -1,0 +1,32 @@
+namespace Sharp.Net;
+
+// The headers of an `HttpRequest`, spec section 27. `headers["accept-language"]` reads one header by its name, written
+// in any case, and a header the request doesn't hold is null. A loop reads each header as its name, lowercase, and its
+// value. The constructor stores each name lowercase, whoever builds the request, and refuses two names that differ
+// only in case with a `ValueError`.
+public class HttpHeaders : Iterable<[string, string]>
+{
+    private Map<string, string> values;
+
+    public HttpHeaders(Map<string, string> values)
+    {
+        Map<string, string> lowercased = [:];
+        Map<string, string> written = [:];
+        for (const [name, value] of values) {
+            const lowered = name.lowercase();
+            if (written.get(lowered) is string first) {
+                throw new ValueError(`HttpRequest: the headers \`${first}\` and \`${name}\` differ only in case`);
+            }
+            written[lowered] = name;
+            lowercased[lowered] = value;
+        }
+        this.values = lowercased;
+    }
+
+    public string? this[string name]
+    {
+        get => this.values.get(name.lowercase());
+    }
+
+    public Iterable<[string, string]> elements() => this.values;
+}

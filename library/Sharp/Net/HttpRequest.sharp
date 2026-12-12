@@ -3,19 +3,19 @@ namespace Sharp.Net;
 import Sharp.Time.Duration;
 
 // A request `Http.send` sends, with its body as `Bytes`, spec section 18, or none, and a request php-http serves. A line
-// break in a header's name or value would start a header of its own, so it is refused. `headers` holds each name
-// lowercase, whoever builds the request, so `headers.get("accept-language")` finds the header however it was written,
-// and two names that differ only in case are refused. `cookies` is what the `Cookie`
-// header holds: each `name=value` pair, split on `;`, with its spaces trimmed and its value percent-decoded as
-// `setcookie` encodes it. A pair with no `=` is skipped, and a name keeps its first pair, RFC 6265 section 5.4. `form`
-// is the fields of a form php-http served, as `Query.values` gives query text, and `files` its uploaded files.
-// `remoteAddress` is the address of the TCP peer that sent a request php-http served, as `$_SERVER['REMOTE_ADDR']` holds
-// it, and no header is read for it, so behind a proxy it is the proxy's. A request `Http.send` sends leaves it empty.
+// break in a header's name or value would start a header of its own, so it is refused. `headers` is the request's
+// `HttpHeaders`, each name lowercase whoever builds the request, read by name as `headers["accept-language"]`.
+// `cookies` is its `RequestCookies`, what the `Cookie` header holds: each `name=value` pair, split on `;`, with its
+// spaces trimmed and its value percent-decoded as `setcookie` encodes it. A pair with no `=` is skipped, and a name
+// keeps its first pair, RFC 6265 section 5.4. `form` is the fields of a form php-http served, as `Query.values` gives
+// query text, and `files` its uploaded files. `remoteAddress` is the address of the TCP peer that sent a request
+// php-http served, as `$_SERVER['REMOTE_ADDR']` holds it, and no header is read for it, so behind a proxy it is the
+// proxy's. A request `Http.send` sends leaves it empty.
 public struct HttpRequest
 {
-    public Map<string, string> headers { get; }
+    public HttpHeaders headers { get; }
 
-    public Map<string, string> cookies { get; }
+    public RequestCookies cookies { get; }
 
     public HttpRequest(
         public HttpMethod method { get; },
@@ -28,8 +28,6 @@ public struct HttpRequest
         public string remoteAddress { get; } = "",
     ) {
         Map<string, string> cookies = [:];
-        Map<string, string> lowercased = [:];
-        Map<string, string> written = [:];
         for (const [name, value] of headers) {
             if (global.strpbrk(name, "\r\n") is string) {
                 throw new ValueError("HttpRequest: a header name holds a line break");
@@ -37,12 +35,6 @@ public struct HttpRequest
             if (global.strpbrk(value, "\r\n") is string) {
                 throw new ValueError(`HttpRequest: the value of the header "${name}" holds a line break`);
             }
-            const lowered = name.lowercase();
-            if (written.get(lowered) is string first) {
-                throw new ValueError(`HttpRequest: the headers \`${first}\` and \`${name}\` differ only in case`);
-            }
-            written[lowered] = name;
-            lowercased[lowered] = value;
             if (name.lowercase() == "cookie") {
                 for (const pair of value.split(";")) {
                     const trimmed = pair.trim(" \t");
@@ -56,7 +48,7 @@ public struct HttpRequest
                 }
             }
         }
-        this.headers = lowercased;
-        this.cookies = cookies;
+        this.headers = new HttpHeaders(headers);
+        this.cookies = new RequestCookies(cookies);
     }
 }

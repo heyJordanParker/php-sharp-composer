@@ -30,7 +30,7 @@ public final class Sessions
         if (this.sessions.get(context) is Session known) {
             return known;
         }
-        const sent = Sessions.idIn(context.request.cookies.get(Sessions.cookieName));
+        const sent = Sessions.idIn(context.request.cookies[Sessions.cookieName]);
         const id = sent ?? Hex.encode(this.random.nextBytes(32));
         Map<string, string> values = [:];
         if (sent != null && this.cache.get(Sessions.entry(id)) is Bytes stored) {

@@ -210,7 +210,7 @@ public final class Routes
     }
 
     private bool json() =>
-        this.context.request.headers.get("content-type")?.lowercase().startsWith("application/json") ?? false;
+        this.context.request.headers["content-type"]?.lowercase().startsWith("application/json") ?? false;
 
     // Whether the request is a form post that doesn't carry the request token its page was given.
     private bool forged()
@@ -229,7 +229,7 @@ public final class Routes
 
         return !Antiforgery.holds(
             this.context,
-            field is string text ? text : this.context.request.headers.get(Antiforgery.headerName.lowercase()),
+            field is string text ? text : this.context.request.headers[Antiforgery.headerName],
         );
     }
 

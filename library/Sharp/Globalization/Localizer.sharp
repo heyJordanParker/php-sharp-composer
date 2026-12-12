@@ -37,7 +37,7 @@ public final class Localizer
     // refuses.
     public string culture(HttpRequest request)
     {
-        const header = request.headers.get("accept-language");
+        const header = request.headers["accept-language"];
         if (header == null) {
             return this.fallback;
         }
