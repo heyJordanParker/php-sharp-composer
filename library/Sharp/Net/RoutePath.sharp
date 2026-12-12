@@ -19,9 +19,22 @@ public final class RoutePath<TRoute : Object>
     }
 
     // The path of the route for `route`: each `{name}` segment takes that field's value, percent-encoded, and each other
-    // field of `route` that isn't null goes in the query string, in field order.
-    public string path(TRoute route)
+    // field of `route` that isn't null goes in the query string, in field order. With no `route`, a pattern with no
+    // `{name}` segment is the path, and one with a segment throws `ValueError`.
+    public string path(TRoute? route = null)
     {
+        if (route is null) {
+            for (const segment of this.pattern.split("/")) {
+                const name = this.named(segment);
+                if (name is string) {
+                    throw new ValueError(
+                        `RoutePath \`${this.pattern}\` fills \`{${name}}\` from a \`${typeof(TRoute).name()}\`: pass one to path`,
+                    );
+                }
+            }
+
+            return this.pattern;
+        }
         const fields = typeof(TRoute).fields().filter((Field field) => !field.isStatic);
         Map<string, Any?> query = [:];
         List<string> segments = [];
