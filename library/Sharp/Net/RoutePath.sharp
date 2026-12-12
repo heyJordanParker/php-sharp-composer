@@ -1,0 +1,51 @@
+namespace Sharp.Net;
+
+// A web app's route, declared once: the pattern of the route that reads the struct `TRoute`, a whole path from `/`
+// whose `{name}` segments each name a field of `TRoute`. `Routes.get` and the methods beside it register the route from
+// it, and `path` builds a link to the route from a `TRoute`, so no code writes the route's path a second time. A
+// segment that names no field of `TRoute` throws `ValueError`.
+public final class RoutePath<TRoute : Object>
+{
+    public RoutePath(
+        public string pattern { get; },
+    ) {
+        const fields = typeof(TRoute).fields();
+        for (const segment of pattern.split("/")) {
+            const name = this.named(segment);
+            if (name is string && !fields.any((Field field) => !field.isStatic && field.name == name)) {
+                throw new ValueError(`RoutePath: \`{${name}}\` names no field of \`${typeof(TRoute).name()}\``);
+            }
+        }
+    }
+
+    // The path of the route for `route`: each `{name}` segment takes that field's value, percent-encoded, and each other
+    // field of `route` that isn't null goes in the query string, in field order.
+    public string path(TRoute route)
+    {
+        const fields = typeof(TRoute).fields().filter((Field field) => !field.isStatic);
+        Map<string, Any?> query = [:];
+        List<string> segments = [];
+        List<string> named = [];
+        for (const segment of this.pattern.split("/")) {
+            const name = this.named(segment);
+            if (name is string) {
+                segments.add(Url.encode(global.strval(fields.first((Field field) => field.name == name).get(route))));
+                named.add(name);
+            } else {
+                segments.add(segment);
+            }
+        }
+        for (const field of fields) {
+            const value = field.get(route);
+            if (!named.contains(field.name) && value is not null) {
+                query[field.name] = value;
+            }
+        }
+
+        return global.implode("/", segments) + (query.isEmpty() ? "" : "?" + Url.buildQuery(query));
+    }
+
+    // The name a `{name}` segment holds, or null for any other segment.
+    private string? named(string segment) =>
+        segment.startsWith("{") && segment.endsWith("}") ? segment.substring(1, segment.length() - 1) : null;
+}
