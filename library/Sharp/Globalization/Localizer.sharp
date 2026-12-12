@@ -32,12 +32,12 @@ public final class Localizer
         return new Localizer(messages, cultures, fallback);
     }
 
-    // The culture of `cultures`, spelled as `cultures` spells it, that the request's `Accept-Language` header, named in
-    // any case, asks for first, or `fallback` when the header is absent or asks for none of them. A tag of quality 0
-    // is one the request refuses.
+    // The culture of `cultures`, spelled as `cultures` spells it, that the request's `Accept-Language` header asks for
+    // first, or `fallback` when the header is absent or asks for none of them. A tag of quality 0 is one the request
+    // refuses.
     public string culture(HttpRequest request)
     {
-        const header = Localizer.header(request, "accept-language");
+        const header = request.headers.get("accept-language");
         if (header == null) {
             return this.fallback;
         }
@@ -88,16 +88,5 @@ public final class Localizer
         return formatted is string text
             ? text
             : throw new ValueError(`Localizer.text: the message "${key}" can't be formatted`);
-    }
-
-    private static string? header(HttpRequest request, string wanted)
-    {
-        for (const [name, value] of request.headers) {
-            if (name.lowercase() == wanted) {
-                return value;
-            }
-        }
-
-        return null;
     }
 }

@@ -209,19 +209,8 @@ public final class Routes
         return fields;
     }
 
-    private bool json() => this.header("content-type")?.lowercase().startsWith("application/json") ?? false;
-
-    // The value of the request's header `wanted`, named in any case.
-    private string? header(string wanted)
-    {
-        for (const [name, value] of this.context.request.headers) {
-            if (name.lowercase() == wanted.lowercase()) {
-                return value;
-            }
-        }
-
-        return null;
-    }
+    private bool json() =>
+        this.context.request.headers.get("content-type")?.lowercase().startsWith("application/json") ?? false;
 
     // Whether the request is a form post that doesn't carry the request token its page was given.
     private bool forged()
@@ -238,7 +227,10 @@ public final class Routes
         }
         const field = this.context.request.form.get(Antiforgery.fieldName);
 
-        return !Antiforgery.holds(this.context, field is string text ? text : this.header(Antiforgery.headerName));
+        return !Antiforgery.holds(
+            this.context,
+            field is string text ? text : this.context.request.headers.get(Antiforgery.headerName.lowercase()),
+        );
     }
 
     // The 400 of a request, RFC 9457's problem details with `title`, and each field's problems when `errors` is given.

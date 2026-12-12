@@ -17,13 +17,13 @@ public static class Cors
         List<string> headers,
         Duration maxAge,
     ) {
-        const origin = Cors.header(context.request, "origin");
+        const origin = context.request.headers.get("origin");
         if (origin == null || !origins.contains(origin)) {
             return next(context);
         }
         if (
             context.request.method == HttpMethod.Options
-            && Cors.header(context.request, "access-control-request-method") != null
+            && context.request.headers.get("access-control-request-method") != null
         ) {
             return new HttpResponse(
                 204,
@@ -47,17 +47,5 @@ public static class Cors
         marked[vary] = varies;
 
         return new HttpResponse(response.status, marked, response.body);
-    }
-
-    // The value of the request's header `wanted`, named in any case.
-    private static string? header(HttpRequest request, string wanted)
-    {
-        for (const [name, value] of request.headers) {
-            if (name.lowercase() == wanted) {
-                return value;
-            }
-        }
-
-        return null;
     }
 }
