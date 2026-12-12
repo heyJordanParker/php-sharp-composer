@@ -21,12 +21,12 @@ public class RecordedResponse : HttpResponseFeature
         private set;
     } = "";
 
-    public void status(int code)
+    public override void status(int code)
     {
         this.statusCode = code;
     }
 
-    public void header(string name, string value)
+    public override void header(string name, string value)
     {
         const key = name.lowercase();
         List<string> values = this.headers.get(key) ?? [];
@@ -34,12 +34,12 @@ public class RecordedResponse : HttpResponseFeature
         this.headers[key] = values;
     }
 
-    public void write(string text)
+    public override void write(string text)
     {
         this.body = this.body + text;
     }
 
-    public void flush() { }
+    public override void flush() { }
 
-    public void finish() { }
+    public override void finish() { }
 }
