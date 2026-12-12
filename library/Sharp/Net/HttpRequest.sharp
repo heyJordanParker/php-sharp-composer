@@ -7,7 +7,8 @@ import Sharp.Time.Duration;
 // `HttpHeaders`, each name lowercase whoever builds the request, read by name as `headers["accept-language"]`.
 // `cookies` is its `RequestCookies`, what the `Cookie` header holds: each `name=value` pair, split on `;`, with its
 // spaces trimmed and its value percent-decoded as `setcookie` encodes it. A pair with no `=` is skipped, and a name
-// keeps its first pair, RFC 6265 section 5.4. `form` is the fields of a form php-http served, as `Query.values` gives
+// keeps its first pair, RFC 6265 section 5.4. The header is parsed the first time `cookies` is read, and the result
+// is kept for the rest of the request, so a request whose handler never reads `cookies` parses nothing. `form` is the fields of a form php-http served, as `Query.values` gives
 // query text, and `files` its uploaded files. `remoteAddress` is the address of the TCP peer that sent a request
 // php-http served, as `$_SERVER['REMOTE_ADDR']` holds it, and no header is read for it, so behind a proxy it is the
 // proxy's. A request `Http.send` sends leaves it empty.
@@ -15,7 +16,7 @@ public struct HttpRequest
 {
     public HttpHeaders headers { get; }
 
-    public RequestCookies cookies { get; }
+    public lazy RequestCookies cookies => HttpRequest.parsed(this.headers);
 
     public HttpRequest(
         public HttpMethod method { get; },
@@ -28,8 +29,12 @@ public struct HttpRequest
         public string remoteAddress { get; } = "",
     ) {
         this.headers = new HttpHeaders(headers);
+    }
+
+    private static RequestCookies parsed(HttpHeaders headers)
+    {
         Map<string, string> cookies = [:];
-        if (this.headers["cookie"] is string header) {
+        if (headers["cookie"] is string header) {
             for (const pair of header.split(";")) {
                 const trimmed = pair.trim(" \t");
                 const at = trimmed.indexOf("=");
@@ -41,6 +46,7 @@ public struct HttpRequest
                 }
             }
         }
-        this.cookies = new RequestCookies(cookies);
+
+        return new RequestCookies(cookies);
     }
 }

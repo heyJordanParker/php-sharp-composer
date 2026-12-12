@@ -1,54 +1,30 @@
 namespace Sharp.Net;
 
+import Sharp.Internal;
+
+extern Internal.headers uses none;
+extern Internal.header uses none;
+extern Internal.headerEntries uses none;
+
 // The headers of an `HttpRequest`, spec section 27. `headers["accept-language"]` reads one header by its name, written
 // in any case, and a header the request doesn't hold is null. A loop reads each header as its name, lowercase, and its
-// value. The constructor stores each name lowercase, whoever builds the request, in ASCII, as an HTTP field name is a
-// token, and refuses a line break in a name or a value, which would start a header of its own, and two names that
+// value. The engine holds them as one table, keyed by the name in lowercase, in ASCII, as an HTTP field name is a
+// token, which the server's parse builds for a request it serves. The constructor builds the same table for any other
+// request, and refuses a line break in a name or a value, which would start a header of its own, and two names that
 // differ only in case, with a `ValueError`.
 public class HttpHeaders : Iterable<[string, string]>
 {
-    private Map<string, string> values;
+    private Any table;
 
     public HttpHeaders(Map<string, string> values)
     {
-        Map<string, string> lowercased = [:];
-        for (const [name, value] of values) {
-            if (global.strpbrk(name, "\r\n") is string) {
-                throw new ValueError("HttpRequest: a header name holds a line break");
-            }
-            if (global.strpbrk(value, "\r\n") is string) {
-                throw new ValueError(`HttpRequest: the value of the header "${name}" holds a line break`);
-            }
-            const lowered = global.strtolower(name);
-            if (lowercased.has(lowered)) {
-                throw new ValueError(
-                    `HttpRequest: the headers \`${HttpHeaders.firstNamed(
-                        values,
-                        lowered,
-                    )}\` and \`${name}\` differ only in case`,
-                );
-            }
-            lowercased[lowered] = value;
-        }
-        this.values = lowercased;
+        this.table = Internal.headers(values);
     }
 
     public string? this[string name]
     {
-        get => this.values.get(global.strtolower(name));
+        get => Internal.header(this.table, name);
     }
 
-    // The first name of `values` that is `lowered` in lowercase.
-    private static string firstNamed(Map<string, string> values, string lowered)
-    {
-        for (const [name, value] of values) {
-            if (global.strtolower(name) == lowered) {
-                return name;
-            }
-        }
-
-        return lowered;
-    }
-
-    public Iterable<[string, string]> elements() => this.values;
+    public Iterable<[string, string]> elements() => Internal.headerEntries(this.table);
 }
