@@ -4,7 +4,7 @@ import Sharp.Net.HttpResponseFeature;
 
 // The response `TestServer` gives the app, kept in memory: the status, 200 until the app sets one, each header under its
 // lowercase name, and the body the app wrote. A flush or a finish sends nothing, since nothing is waiting for it.
-public class RecordedResponse : HttpResponseFeature
+public class FakeHttpResponseFeature : HttpResponseFeature
 {
     public int statusCode {
         get;

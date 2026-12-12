@@ -20,7 +20,7 @@ public class TestServer<TFront : Object>
 
     public HttpResponse send(HttpRequest request)
     {
-        const recorded = new RecordedResponse();
+        const recorded = new FakeHttpResponseFeature();
         Internal.runFront(typeof(TFront), new HttpContext(request, new HttpResponseWriter(recorded)));
 
         return new HttpResponse(recorded.statusCode, recorded.headers, recorded.body.toBytes());

@@ -7,7 +7,7 @@ extern Internal.writeResponse uses Console;
 // The response php-http sends: PHP's own status, header, output, flush and finish functions, which php-http reads the
 // response back from. A header is appended, not replaced, as the `List` an `HttpResponse` keeps for a name holds it, so a
 // response that sets two cookies sends both.
-public effect class ServerResponse : HttpResponseFeature
+public effect class SystemHttpResponseFeature : HttpResponseFeature
 {
     public override void status(int code) => global.http_response_code(code);
 

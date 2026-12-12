@@ -1,7 +1,7 @@
 namespace Sharp.Net;
 
-// The server's end of a response, which `HttpResponseWriter` writes through, spec section 27: `ServerResponse` for the
-// response php-http sends, and `Sharp.Testing.RecordedResponse` for one a test keeps in memory.
+// The server's end of a response, which `HttpResponseWriter` writes through, spec section 27: `SystemHttpResponseFeature` for
+// the response php-http sends, and `Sharp.Testing.FakeHttpResponseFeature` for one a test keeps in memory.
 public effect abstract class HttpResponseFeature
 {
     public abstract void status(int code);
