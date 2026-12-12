@@ -70,6 +70,27 @@ public effect abstract class Database
         }
     }
 
+    // One page of the rows of `sql`, which orders its rows and has no `LIMIT` of its own, with the query's total row
+    // count: `index` counts from 1, and an `index` or `size` below 1 throws `ValueError`. The page's `LIMIT` and `OFFSET`
+    // are written into the SQL, since MySQL refuses them bound, and `parameters` stay bound for the page and the count.
+    // It runs the page's `query`, then the count's `scalar`.
+    public Page<Map<string, Any?>> page(string sql, List<Any?> parameters, int index, int size)
+    {
+        if (index < 1) {
+            throw new ValueError(`Database.page: the index is ${index}, and it counts from 1`);
+        }
+        if (size < 1) {
+            throw new ValueError(`Database.page: the size is ${size}, and it must be 1 or more`);
+        }
+        const items = this.query(`${sql} LIMIT ${size} OFFSET ${(index - 1) * size}`, parameters);
+        const total = this.scalar(`SELECT count(*) FROM (${sql}) AS page`, parameters);
+        if (total is int count) {
+            return new Page<Map<string, Any?>>(items, index, size, count);
+        }
+
+        throw new UnexpectedValueException("Database.page: the count of the query is no int");
+    }
+
     // Begins a serializable transaction.
     protected abstract void begin();
 

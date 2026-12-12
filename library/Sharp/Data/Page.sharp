@@ -1,0 +1,18 @@
+namespace Sharp.Data;
+
+// One page of a query's rows, as `Database.page` gives it. `index` counts from 1.
+public struct Page<T>
+{
+    public Page(
+        public List<T> items { get; },
+        public int index { get; },
+        public int size { get; },
+        public int total { get; },
+    ) {}
+
+    public int totalPages() => (this.total + this.size - 1) / this.size;
+
+    public bool hasPreviousPage() => this.index > 1;
+
+    public bool hasNextPage() => this.index < this.totalPages();
+}
