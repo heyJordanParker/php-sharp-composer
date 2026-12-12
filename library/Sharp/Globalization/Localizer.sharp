@@ -1,0 +1,99 @@
+namespace Sharp.Globalization;
+
+import Sharp.Encoding.Json;
+import Sharp.IO.Files;
+import Sharp.Net.HttpRequest;
+
+// An app's text in the request's language, spec section 27. It holds the messages of each culture, one JSON file of
+// ICU messages per culture, and a module binds it `singleton` with `read`, which reads the files once as the module
+// builds it. `culture(request)` gives the culture of `cultures` that the request's `Accept-Language` header asks for
+// first, each tag by its quality and then by its place in the header, and `fallback` for a request that names none.
+// `text(culture, key, arguments)` formats the message `key` in ICU's message syntax, its plurals and placeholders as
+// `arguments` fills them, and takes it from `fallback` when `culture` has no message of that key.
+public final class Localizer
+{
+    public Localizer(
+        private Map<string, Map<string, string>> messages { get; },
+        public List<string> cultures { get; },
+        public string fallback { get; },
+    ) {}
+
+    // The localizer of the files `<folder>/<culture>.json`, one for each of `cultures`. A culture whose file doesn't
+    // exist throws a `RuntimeException` that names its path.
+    public static Localizer read(Files files, string folder, List<string> cultures, string fallback)
+    {
+        Map<string, Map<string, string>> messages = [:];
+        for (const culture of cultures) {
+            const path = `${folder}/${culture}.json`;
+            const contents = files.read(path) ?? throw new RuntimeException(`Localizer.read: "${path}" does not exist`);
+            messages[culture] = Json.parse<Map<string, string>>(contents).unwrap();
+        }
+
+        return new Localizer(messages, cultures, fallback);
+    }
+
+    // The culture of `cultures`, spelled as `cultures` spells it, that the request's `Accept-Language` header, named in
+    // any case, asks for first, or `fallback` when the header is absent or asks for none of them. A tag of quality 0
+    // is one the request refuses.
+    public string culture(HttpRequest request)
+    {
+        const header = Localizer.header(request, "accept-language");
+        if (header == null) {
+            return this.fallback;
+        }
+
+        List<[string, float]> asked = [];
+        for (const entry of header.split(",")) {
+            const parts = entry.split(";");
+            const tag = parts[0].trim(" \t");
+            float quality = 1.0;
+            for (const parameter of parts.slice(1)) {
+                const pair = parameter.trim(" \t").split("=");
+                if (pair.count() == 2 && pair[0].trim(" \t").lowercase() == "q") {
+                    quality = Float.parse(pair[1].trim(" \t")).ok() ?? 0.0;
+                }
+            }
+            if (tag != "" && quality > 0.0) {
+                asked.add([tag, quality]);
+            }
+        }
+
+        for (const [tag, quality] of asked.sortedByDescending(([string, float] pair) => pair[1])) {
+            const found = global.locale_lookup(this.cultures, tag, true, "");
+            if (found is string name && name != "") {
+                for (const culture of this.cultures) {
+                    if (culture.lowercase() == name.lowercase()) {
+                        return culture;
+                    }
+                }
+            }
+        }
+
+        return this.fallback;
+    }
+
+    // The message `key` of `culture`, or of `fallback` when `culture` has none, formatted with `arguments`. A key in
+    // neither throws an `OutOfBoundsException` that names it and both cultures, and a message ICU can't format throws a
+    // `ValueError` that names the key.
+    public string text(string culture, string key, Map<string, Any?> arguments = [:])
+    {
+        const message =
+            this.messages.get(culture)?.get(key) ?? this.messages.get(this.fallback)?.get(key) ?? throw new OutOfBoundsException(
+                `Localizer.text: no message "${key}" in "${culture}" or in the fallback "${this.fallback}"`,
+            );
+        const formatted = global.msgfmt_format_message(culture, message, arguments);
+
+        return formatted is string text ? text : throw new ValueError(`Localizer.text: the message "${key}" can't be formatted`);
+    }
+
+    private static string? header(HttpRequest request, string wanted)
+    {
+        for (const [name, value] of request.headers) {
+            if (name.lowercase() == wanted) {
+                return value;
+            }
+        }
+
+        return null;
+    }
+}
