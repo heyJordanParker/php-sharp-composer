@@ -15,7 +15,8 @@ extern Internal.runFront uses any;
 public class TestServer<TFront : Object>
 {
     // `send` of a GET of `url`, which a path such as `/health` names on `localhost`.
-    public HttpResponse get(string url) => this.send(new HttpRequest(HttpMethod.Get, url.startsWith("/") ? `http://localhost${url}` : url));
+    public HttpResponse get(string url) =>
+        this.send(new HttpRequest(HttpMethod.Get, url.startsWith("/") ? `http://localhost${url}` : url));
 
     public HttpResponse send(HttpRequest request)
     {

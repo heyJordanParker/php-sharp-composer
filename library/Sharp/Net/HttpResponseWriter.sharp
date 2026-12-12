@@ -8,7 +8,9 @@ import Sharp.Time.Duration;
 // header of its own, so it is refused, as `HttpRequest` refuses one.
 public final class HttpResponseWriter
 {
-    public HttpResponseWriter(private HttpResponseFeature feature) {}
+    public HttpResponseWriter(
+        private HttpResponseFeature feature,
+    ) {}
 
     public void status(int code) => this.feature.status(code);
 
@@ -57,8 +59,11 @@ public final class HttpResponseWriter
     private static string line(string name, string value, string expiry, CookieOptions set)
     {
         const domain = set.domain ?? "";
+        const scope = domain == "" ? "" : `; domain=${domain}`;
+        const secure = set.secure ? "; secure" : "";
+        const httpOnly = set.httpOnly ? "; HttpOnly" : "";
 
-        return `${name}=${value}${expiry}; path=${set.path}${domain == "" ? "" : `; domain=${domain}`}${set.secure ? "; secure" : ""}${set.httpOnly ? "; HttpOnly" : ""}; SameSite=${set.sameSite.value}`;
+        return `${name}=${value}${expiry}; path=${set.path}${scope}${secure}${httpOnly}; SameSite=${set.sameSite.value}`;
     }
 
     // `options`, or the default options when it is null, which a `SameSite=None` cookie that is not `Secure` refuses, as
@@ -73,7 +78,9 @@ public final class HttpResponseWriter
             throw new ValueError(`HttpResponseWriter: the cookie name "${name}" holds a character a cookie name can't`);
         }
         if (global.strpbrk(set.path, ",; \t") is string) {
-            throw new ValueError(`HttpResponseWriter: the cookie path "${set.path}" holds a character a cookie path can't`);
+            throw new ValueError(
+                `HttpResponseWriter: the cookie path "${set.path}" holds a character a cookie path can't`,
+            );
         }
         if (global.strpbrk(set.domain ?? "", ",; \t") is string) {
             throw new ValueError("HttpResponseWriter: the cookie domain holds a character a cookie domain can't");

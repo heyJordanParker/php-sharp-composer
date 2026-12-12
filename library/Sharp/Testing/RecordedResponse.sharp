@@ -39,7 +39,7 @@ public class RecordedResponse : HttpResponseFeature
         this.body = this.body + text;
     }
 
-    public override void flush() { }
+    public override void flush() {}
 
-    public override void finish() { }
+    public override void finish() {}
 }
