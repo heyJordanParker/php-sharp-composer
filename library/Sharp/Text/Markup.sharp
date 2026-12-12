@@ -1,0 +1,51 @@
+namespace Sharp.Text;
+
+import Sharp.Net.Url;
+
+// The builder a component's `render` writes its page through. The compiler writes each call of it from a
+// `.sharphtml` file, so the file's text and tags reach `literal`, and each `@` value reaches the one method that takes
+// its type: a type no method takes is a compile error at the value.
+public final class Markup
+{
+    private string page = "";
+
+    // Markup the file wrote as it is.
+    public void literal(string markup)
+    {
+        this.page += markup;
+    }
+
+    // An `@` value: a `string` is escaped, an `Html` prints as it is, and an `int` or a `float` prints as a number.
+    public void text(string|int|float|Html value)
+    {
+        this.page += value is Html html ? html.markup : Html.escape(value is string text ? text : `${value}`);
+    }
+
+    // A value of an attribute that holds text, written as ` name="value"` with the value escaped.
+    public void attribute(string name, string|int|float value)
+    {
+        this.page += ` ${name}="${Html.escape(value is string text ? text : `${value}`)}"`;
+    }
+
+    // A boolean attribute, written as ` name` when `on` is true and not at all when it is false.
+    public void flag(string name, bool on)
+    {
+        if (on) {
+            this.page += ` ${name}`;
+        }
+    }
+
+    // A value of `href`, `src` or `action`, which only a `Url` holds.
+    public void url(string name, Url value)
+    {
+        this.page += ` ${name}="${Html.escape(value.value)}"`;
+    }
+
+    // The page a component prints inside this one, rendered.
+    public void component(Component view)
+    {
+        this.page += view.render().markup;
+    }
+
+    public Html build() => new Html(this.page);
+}

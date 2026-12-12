@@ -1,6 +1,7 @@
 namespace Sharp.Net;
 
 import Sharp.Encoding.Json;
+import Sharp.Text.Component;
 
 // What a server answers, its body as the `Bytes` it sent, spec section 18, whether `Http.send` received it or a handler
 // returns it for `Routes` to write. A 404 or a 500 is a response, not an exception.
@@ -22,6 +23,10 @@ public struct HttpResponse
     // `text` as UTF-8 text, with the header `content-type: text/plain; charset=utf-8`.
     public static HttpResponse text(string text, int status = 200) =>
         new HttpResponse(status, ["content-type" : ["text/plain; charset=utf-8"]], text.toBytes());
+
+    // `view` rendered, with the header `content-type: text/html; charset=utf-8`.
+    public static HttpResponse html(Component view, int status = 200) =>
+        new HttpResponse(status, ["content-type" : ["text/html; charset=utf-8"]], view.render().markup.toBytes());
 
     // The status alone: no header and an empty body.
     public static HttpResponse statusCode(int status) => new HttpResponse(status, [:], "".toBytes());

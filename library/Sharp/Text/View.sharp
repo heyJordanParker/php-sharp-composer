@@ -1,0 +1,9 @@
+namespace Sharp.Text;
+
+import Attribute;
+
+// On the class a `.sharphtml` file lowers to, which the compiler writes: a framework, the page that serves a request,
+// reaches the view by name, so no use of it or of a member of it is too wide.
+[DynamicallyAccessed]
+[Attribute(Attribute.TARGET_CLASS)]
+public final class View {}

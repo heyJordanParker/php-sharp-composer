@@ -1,0 +1,8 @@
+namespace Sharp.Text;
+
+// A view: the class a `.sharphtml` file compiles to. `HttpResponseWriter.write` and `HttpResponse.html` send what
+// `render` returns as `text/html`.
+public interface Component
+{
+    Html render();
+}

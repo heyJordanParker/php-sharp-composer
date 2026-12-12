@@ -1,7 +1,15 @@
 namespace Sharp.Text;
 
-public static class Html
+// Markup that prints as it is. `Html.raw` takes a string literal, so no value a user typed reaches a page unescaped, and
+// a `.sharphtml` file prints any other `string` through `escape`.
+public final class Html
 {
+    internal Html(
+        public string markup { get; },
+    ) {}
+
+    public static Html raw(string html) => new Html(html);
+
     public static string escape(string text) => global.htmlspecialchars(text);
 
     public static string unescape(string text) => global.htmlspecialchars_decode(text);

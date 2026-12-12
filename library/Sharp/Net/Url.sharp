@@ -22,10 +22,17 @@ public struct Url : string
 
     public static Result<Url, ParseError> parse(string text) =>
         Url.read(text) is Url value
-            ? Result.Ok(value)
+            ? (Url.runsScript(value.scheme)
+                ? Result.Err(new ParseError([
+                    "": `\`Url.parse\` refuses the scheme "${value.scheme}", which runs script in a page.`,
+                ]))
+                : Result.Ok(value))
             : Result.Err(new ParseError([
                 "": `\`Url.parse\` reads an absolute URL, such as "https://example.com/path", and "${text}" is not one.`,
             ]));
+
+    private static bool runsScript(string scheme) =>
+        global.in_array(global.strtolower(scheme), ["javascript", "data", "vbscript"], true);
 
     private static Url? read(string text)
     {

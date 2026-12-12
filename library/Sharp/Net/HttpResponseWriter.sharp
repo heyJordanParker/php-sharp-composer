@@ -1,5 +1,6 @@
 namespace Sharp.Net;
 
+import Sharp.Text.Component;
 import Sharp.Time.Duration;
 
 // The response of the request php-http runs, spec section 27: its status, headers and cookies, and its body, which
@@ -37,7 +38,17 @@ public final class HttpResponseWriter
         this.header("set-cookie", HttpResponseWriter.line(name, "deleted", HttpResponseWriter.expiry(-1), set));
     }
 
-    public void write(string text) => this.feature.write(text);
+    // Writes `content`. A `Component` sets the header `content-type: text/html; charset=utf-8` and writes the markup
+    // it renders.
+    public void write(string|Component content)
+    {
+        if (content is Component view) {
+            this.header("content-type", "text/html; charset=utf-8");
+            this.feature.write(view.render().markup);
+        } else {
+            this.feature.write(content);
+        }
+    }
 
     public void flush() => this.feature.flush();
 
