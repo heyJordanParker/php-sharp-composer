@@ -27,28 +27,20 @@ public struct HttpRequest
         public List<FormFile> files { get; } = [],
         public string remoteAddress { get; } = "",
     ) {
+        this.headers = new HttpHeaders(headers);
         Map<string, string> cookies = [:];
-        for (const [name, value] of headers) {
-            if (global.strpbrk(name, "\r\n") is string) {
-                throw new ValueError("HttpRequest: a header name holds a line break");
-            }
-            if (global.strpbrk(value, "\r\n") is string) {
-                throw new ValueError(`HttpRequest: the value of the header "${name}" holds a line break`);
-            }
-            if (name.lowercase() == "cookie") {
-                for (const pair of value.split(";")) {
-                    const trimmed = pair.trim(" \t");
-                    const at = trimmed.indexOf("=");
-                    if (at != null && at > 0) {
-                        const key = trimmed.substring(0, at);
-                        if (!cookies.has(key)) {
-                            cookies[key] = global.rawurldecode(trimmed.substring(at + 1));
-                        }
+        if (this.headers["cookie"] is string header) {
+            for (const pair of header.split(";")) {
+                const trimmed = pair.trim(" \t");
+                const at = trimmed.indexOf("=");
+                if (at != null && at > 0) {
+                    const key = trimmed.substring(0, at);
+                    if (!cookies.has(key)) {
+                        cookies[key] = global.rawurldecode(trimmed.substring(at + 1));
                     }
                 }
             }
         }
-        this.headers = new HttpHeaders(headers);
         this.cookies = new RequestCookies(cookies);
     }
 }
