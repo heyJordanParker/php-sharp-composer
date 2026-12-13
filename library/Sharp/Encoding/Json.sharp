@@ -1,8 +1,12 @@
 namespace Sharp.Encoding;
 
+import Sharp.AttributeData;
+import Sharp.Constructor;
+import Sharp.EnumCase;
 import Sharp.Internal;
 import Sharp.Internal.EncodedAsJson;
 import Sharp.Internal.ParsesTypeArgument;
+import Sharp.Key;
 
 extern Internal.jsonEncode uses none;
 extern Internal.jsonDecode uses none;
@@ -24,6 +28,25 @@ public static class Json
             return Result.Err(new ParseError(["": failure.getMessage()]));
         }
         return Internal.parseAs(typeof(T), value, false);
+    }
+
+    // The JSON Schema, draft 2020-12, of the type `T`, which accepts what `Json.parse<T>` reads, as .NET's
+    // `JsonSchemaExporter` writes the schema of a type, spec section 10. `string`, `int`, `float` and `bool` give
+    // `string`, `integer`, `number` and `boolean`, a nullable type adds `"null"` to its `type`, a `List<T>` gives an
+    // array of its `items`, a `Map<string, T>` an object whose `additionalProperties` is the schema of `T`, and an enum
+    // its `enum` of the values `parse` reads. A struct or a class gives an object with the `properties` its `parse` reads,
+    // under its keys in the order it reads them, `required` for each that is neither nullable nor defaulted, and
+    // `additionalProperties: false`. `[Description]` on the type or the field gives its `description`. A type that
+    // refers to itself throws `ValueError`.
+    [ParsesTypeArgument]
+    public static JsonValue schema<T>()
+    {
+        Map<string, Any?> document = ["$schema": "https://json-schema.org/draft/2020-12/schema"];
+        for (const [key, value] of Json.describe(typeof(T), [])) {
+            document[key] = value;
+        }
+
+        return new JsonValue(document);
     }
 
     // JSON text of the value. By default `/` stays `/`, each character outside ASCII stays itself and `1.0` stays
@@ -59,6 +82,119 @@ public static class Json
             indent,
         );
     }
+
+    // The schema of `type`, with `visiting`, the names of the types around it, so a type that refers to itself is found.
+    private static Map<string, Any?> describe(Class<Any?> type, List<string> visiting)
+    {
+        if (type.isNullable()) {
+            return Json.orNull(Json.describe(type.nonNullable(), visiting));
+        }
+        if (type == typeof(JsonValue)) {
+            return [:];
+        }
+        if (type == typeof(string)) {
+            return ["type": "string"];
+        }
+        if (type == typeof(int)) {
+            return ["type": "integer"];
+        }
+        if (type == typeof(float)) {
+            return ["type": "number"];
+        }
+        if (type == typeof(bool)) {
+            return ["type": "boolean"];
+        }
+        if (type.genericDefinition() == typeof(List)) {
+            return ["type": "array", "items": Json.describe(type.typeArguments()[0], visiting)];
+        }
+        if (type.genericDefinition() == typeof(Map)) {
+            return ["type": "object", "additionalProperties": Json.describe(type.typeArguments()[1], visiting)];
+        }
+        if (type.isEnum()) {
+            const values = type.enumCases().map((EnumCase each) => each.backingValue ?? each.name);
+
+            return ["type": values[0] is int ? "integer" : "string", "enum": values];
+        }
+        if (visiting.contains(type.name())) {
+            throw new ValueError(`Json.schema: ${type.name()} refers to itself.`);
+        }
+
+        return Json.describeObject(type, [...visiting, type.name()]);
+    }
+
+    // The object schema of the struct or class `type`: a property for each parameter of its main constructor, then for
+    // each other stored field, as `parse` reads them.
+    private static Map<string, Any?> describeObject(Class<Any?> type, List<string> visiting)
+    {
+        Map<string, Any?> properties = [:];
+        List<string> mandatory = [];
+        List<string> covered = [];
+        if (type.constructor() is Constructor constructor) {
+            for (const parameter of constructor.parameters()) {
+                const key = Json.keyOf(parameter.attributeData<Key>(), parameter.name);
+                const property = type.property(parameter.name);
+                const written = Json.textOf(parameter.attributeData<Description>())
+                    ?? Json.textOf(property?.attributeData<Description>() ?? []);
+                covered.add(parameter.name);
+                properties[key] = Json.described(Json.describe(parameter.type, visiting), written);
+                if (!parameter.isOptional && !parameter.type.isNullable()) {
+                    mandatory.add(key);
+                }
+            }
+        }
+        for (const field of type.fields()) {
+            if (field.isStatic || covered.contains(field.name)) {
+                continue;
+            }
+            properties[Json.keyOf(type.property(field.name)?.attributeData<Key>() ?? [], field.name)] = Json.described(
+                Json.describe(field.type, visiting),
+                Json.textOf(type.property(field.name)?.attributeData<Description>() ?? []),
+            );
+            if (!field.hasDefaultValue && !field.type.isNullable()) {
+                mandatory.add(Json.keyOf(type.property(field.name)?.attributeData<Key>() ?? [], field.name));
+            }
+        }
+        Map<string, Any?> object = ["type": "object", "properties": properties];
+        if (mandatory.isNotEmpty()) {
+            object["required"] = mandatory;
+        }
+        object["additionalProperties"] = false;
+
+        return Json.described(object, Json.textOf(type.attributeData<Description>()));
+    }
+
+    // `schema` with its `description` set to `text`, when there is one.
+    private static Map<string, Any?> described(Map<string, Any?> schema, string? text)
+    {
+        Map<string, Any?> result = schema;
+        if (text is string written) {
+            result["description"] = written;
+        }
+
+        return result;
+    }
+
+    // `schema` that also accepts null: `"null"` joins its `type`, and its `enum`, when it has one.
+    private static Map<string, Any?> orNull(Map<string, Any?> schema)
+    {
+        Map<string, Any?> result = schema;
+        if (schema.get("type") is string name) {
+            result["type"] = [name, "null"];
+        }
+        if (schema.get("enum") is List<Any?> values) {
+            result["enum"] = [...values, null];
+        }
+
+        return result;
+    }
+
+    // The key a `[Key]` among `attributes` gives a field, and `name` when none gives one.
+    private static string keyOf(List<AttributeData> attributes, string name) =>
+        attributes.count() > 0 && attributes[0].arguments[0] is string key ? key : name;
+
+    // The text of the first `[Description]` among `attributes`, null when there is none.
+    private static string? textOf(List<AttributeData> attributes) =>
+        attributes.count() > 0 && attributes[0].arguments[0] is string text ? text : null;
 
     // An empty object reads as an empty `Map` and an empty array as an empty `List`, which `encode` writes back as
     // `{}` and `[]`.
