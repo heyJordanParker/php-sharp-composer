@@ -44,7 +44,7 @@ public final class SignedLinks
 
         return new HttpResponse(
             403,
-            ["content-type": ["application/problem+json"]],
+            ["content-type" : ["application/problem+json"]],
             Json.encode(details, escapeHtml: false).toBytes(),
         );
     }
