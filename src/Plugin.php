@@ -19,7 +19,7 @@ final class Plugin implements PluginInterface, EventSubscriberInterface
     }
 
     /**
-     * Installs mago's binary for the installed heyjordanparker/mago-sharp, so its `vendor/bin/mago` runs mago with no
+     * Installs sharp's binary for the installed heyjordanparker/mago-sharp, so its `vendor/bin/sharp` runs sharp with no
      * PHP, as MagoBinary explains. A project without mago-sharp installs nothing.
      */
     public function installMago(Event $event): void

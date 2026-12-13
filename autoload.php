@@ -13,7 +13,7 @@ if (function_exists('Sharp\Internal\readModule')) {
 }
 
 // Each project whose Composer autoloader is registered, and the one this package is installed in, by the folder of its
-// root package as Composer's installed.php records it. mago compile writes each project's class map and exported
+// root package as Composer's installed.php records it. sharp build writes each project's class map and exported
 // functions into its .sharp folder.
 $projects = [];
 foreach ([dirname(__DIR__, 2), ...array_keys(ClassLoader::getRegisteredLoaders())] as $vendorDir) {
