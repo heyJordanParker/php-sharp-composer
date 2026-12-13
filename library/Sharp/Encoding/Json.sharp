@@ -11,6 +11,7 @@ import Sharp.Tag;
 
 extern Internal.jsonEncode uses none;
 extern Internal.jsonDecode uses none;
+extern Internal.variants uses none;
 
 public static class Json
 {
@@ -38,7 +39,7 @@ public static class Json
     // its `enum` of the values `parse` reads. A struct or a class gives an object with the `properties` its `parse` reads,
     // under its keys in the order it reads them, and `required` for each that is neither nullable nor defaulted. As
     // `parse` reads past a field it doesn't know, the schema leaves `additionalProperties` out. A family, spec section
-    // 10, gives a `oneOf` of its `variants()`, each variant's object requiring the family's tag key as a `const` of the
+    // 10, gives a `oneOf` of its variants, each variant's object requiring the family's tag key as a `const` of the
     // variant's `[Key]`. `[Description]` on the type or the field gives its `description`. A type that refers to itself
     // throws `ValueError`.
     [ParsesTypeArgument]
@@ -113,7 +114,7 @@ public static class Json
         if (type.genericDefinition() == typeof(Map)) {
             return ["type": "object", "additionalProperties": Json.describe(type.typeArguments()[1], visiting)];
         }
-        if (type.variants().isNotEmpty()) {
+        if (Json.variantsOf(type).isNotEmpty()) {
             return Json.describeFamily(type, visiting);
         }
         if (type.isEnum()) {
@@ -170,12 +171,19 @@ public static class Json
         return Json.described(object, Json.textOf(type.attributeData<Description>()));
     }
 
+    // The variants of the family `type`, in the order of their names, as `parse` reads them, and none for a class that is
+    // no family.
+    private static List<Class<Any?>> variantsOf(Class<Any?> type) =>
+        Internal.variants(type).map(
+            (Any? variant) => variant as Class<Any?> ?? throw new LogicException("Json.schema: a variant is no class."),
+        );
+
     // The `oneOf` schema of the family `type`, one object for each of its variants.
     private static Map<string, Any?> describeFamily(Class<Any?> type, List<string> visiting)
     {
         const key = Json.keyOf(type.attributeData<Tag>(), "type");
         const alternatives =
-            type.variants().map((Class<Any?> variant) => Json.tagged(
+            Json.variantsOf(type).map((Class<Any?> variant) => Json.tagged(
                 Json.describeObject(variant, visiting),
                 key,
                 variant.tag() ?? "",
