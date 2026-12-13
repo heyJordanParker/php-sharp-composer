@@ -6,6 +6,8 @@ import Sharp.IO.SystemConsole;
 import Sharp.IO.SystemFiles;
 import Sharp.Interop.PhpGlobals;
 import Sharp.Interop.SystemPhpGlobals;
+import Sharp.Logging.Logger;
+import Sharp.Logging.SystemLogger;
 import Sharp.Net.Dns;
 import Sharp.Net.Http;
 import Sharp.Net.Mail;
@@ -31,5 +33,6 @@ module
     singleton Mail = SystemMail;
     singleton Dns = SystemDns;
     singleton PhpGlobals = SystemPhpGlobals;
+    singleton Logger = SystemLogger;
     singleton Dispatcher = ImmediateDispatcher;
 }
