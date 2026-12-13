@@ -34,6 +34,7 @@ extern Internal.constants uses none;
 extern Internal.makeGenericType uses none;
 extern Internal.isAssignable uses none;
 extern Internal.withTag uses none;
+extern Internal.variants uses none;
 extern Internal.tag uses none;
 extern Internal.parseAs uses none;
 extern Internal.storedValue uses none;
@@ -248,6 +249,14 @@ public static class ClassMembers
         // class with `new (typeof(Self).withTag(row.type) ?? throw …)(…)`.
         public Class<T>? withTag(string tag) =>
             Internal.withTag(type, tag) is string variant ? variant as Class<T> : null;
+
+        // The variants of the family the class is, spec section 10, each the class `withTag` gives for its name, in the order
+        // of their names, as the family's `parse` and `Json.encode` read them. It is empty for a class that is no family.
+        // It is pure.
+        public List<Class<T>> variants() =>
+            Internal.variants(type).map(
+                (Any? variant) => variant as Class<T> ?? throw new LogicException("variants: a variant is no class."),
+            );
 
         // The name the family of the class stores for it, spec section 10: its `[Key]`, or its value as a backed
         // machine's case. Null for a class that is no variant of a family. It reads what `withTag` reads, so

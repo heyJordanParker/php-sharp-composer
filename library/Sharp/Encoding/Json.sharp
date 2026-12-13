@@ -7,6 +7,7 @@ import Sharp.Internal;
 import Sharp.Internal.EncodedAsJson;
 import Sharp.Internal.ParsesTypeArgument;
 import Sharp.Key;
+import Sharp.Tag;
 
 extern Internal.jsonEncode uses none;
 extern Internal.jsonDecode uses none;
@@ -35,9 +36,11 @@ public static class Json
     // `string`, `integer`, `number` and `boolean`, a nullable type adds `"null"` to its `type`, a `List<T>` gives an
     // array of its `items`, a `Map<string, T>` an object whose `additionalProperties` is the schema of `T`, and an enum
     // its `enum` of the values `parse` reads. A struct or a class gives an object with the `properties` its `parse` reads,
-    // under its keys in the order it reads them, `required` for each that is neither nullable nor defaulted, and
-    // `additionalProperties: false`. `[Description]` on the type or the field gives its `description`. A type that
-    // refers to itself throws `ValueError`.
+    // under its keys in the order it reads them, and `required` for each that is neither nullable nor defaulted. As
+    // `parse` reads past a field it doesn't know, the schema leaves `additionalProperties` out. A family, spec section
+    // 10, gives a `oneOf` of its `variants()`, each variant's object requiring the family's tag key as a `const` of the
+    // variant's `[Key]`. `[Description]` on the type or the field gives its `description`. A type that refers to itself
+    // throws `ValueError`.
     [ParsesTypeArgument]
     public static JsonValue schema<T>()
     {
@@ -110,6 +113,9 @@ public static class Json
         if (type.genericDefinition() == typeof(Map)) {
             return ["type": "object", "additionalProperties": Json.describe(type.typeArguments()[1], visiting)];
         }
+        if (type.variants().isNotEmpty()) {
+            return Json.describeFamily(type, visiting);
+        }
         if (type.isEnum()) {
             const values = type.enumCases().map((EnumCase each) => each.backingValue ?? each.name);
 
@@ -133,8 +139,10 @@ public static class Json
             for (const parameter of constructor.parameters()) {
                 const key = Json.keyOf(parameter.attributeData<Key>(), parameter.name);
                 const property = type.property(parameter.name);
-                const written = Json.textOf(parameter.attributeData<Description>())
-                    ?? Json.textOf(property?.attributeData<Description>() ?? []);
+                const written =
+                    Json.textOf(parameter.attributeData<Description>()) ?? Json.textOf(
+                        property?.attributeData<Description>() ?? [],
+                    );
                 covered.add(parameter.name);
                 properties[key] = Json.described(Json.describe(parameter.type, visiting), written);
                 if (!parameter.isOptional && !parameter.type.isNullable()) {
@@ -158,9 +166,38 @@ public static class Json
         if (mandatory.isNotEmpty()) {
             object["required"] = mandatory;
         }
-        object["additionalProperties"] = false;
 
         return Json.described(object, Json.textOf(type.attributeData<Description>()));
+    }
+
+    // The `oneOf` schema of the family `type`, one object for each of its variants.
+    private static Map<string, Any?> describeFamily(Class<Any?> type, List<string> visiting)
+    {
+        const key = Json.keyOf(type.attributeData<Tag>(), "type");
+        const alternatives =
+            type.variants().map((Class<Any?> variant) => Json.tagged(
+                Json.describeObject(variant, visiting),
+                key,
+                variant.tag() ?? "",
+            ));
+
+        return Json.described(["oneOf": alternatives], Json.textOf(type.attributeData<Description>()));
+    }
+
+    // The object `schema` with the property `key` first, a `const` of `tag`, and required.
+    private static Map<string, Any?> tagged(Map<string, Any?> schema, string key, string tag)
+    {
+        Map<string, Any?> properties = [key : ["const": tag]];
+        if (schema.get("properties") is Map<string, Any?> own) {
+            for (const [name, value] of own) {
+                properties[name] = value;
+            }
+        }
+        Map<string, Any?> result = schema;
+        result["properties"] = properties;
+        result["required"] = schema.get("required") is List<Any?> names ? [key, ...names] : [key];
+
+        return result;
     }
 
     // `schema` with its `description` set to `text`, when there is one.
