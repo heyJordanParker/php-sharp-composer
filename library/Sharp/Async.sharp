@@ -1,0 +1,7 @@
+namespace Sharp;
+
+// What a call of an `async` method gives, spec section 34: the call has run nothing, and `await` runs it once and gives
+// its `T`. A program never builds one, and the compiler lowers every `Async<T>` to PHP's generator.
+public final class Async<T>
+{
+}
