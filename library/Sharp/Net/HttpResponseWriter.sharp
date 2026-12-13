@@ -38,15 +38,17 @@ public final class HttpResponseWriter
         this.header("set-cookie", HttpResponseWriter.line(name, "deleted", HttpResponseWriter.expiry(-1), set));
     }
 
-    // Writes `content`. A `Component` sets the header `content-type: text/html; charset=utf-8` and writes the markup
-    // it renders.
-    public void write(string|Component content)
+    // Writes `content`. A `string` goes out as its UTF-8 bytes, `Bytes` as they are, and a `Component` sets the header
+    // `content-type: text/html; charset=utf-8` and writes the markup it renders.
+    public void write(string|Component|Bytes content)
     {
         if (content is Component view) {
             this.header("content-type", "text/html; charset=utf-8");
-            this.feature.write(view.render().markup);
+            this.feature.write(view.render().markup.toBytes());
+        } else if (content is Bytes data) {
+            this.feature.write(data);
         } else {
-            this.feature.write(content);
+            this.feature.write(content.toBytes());
         }
     }
 
