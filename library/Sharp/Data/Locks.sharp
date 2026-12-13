@@ -1,0 +1,86 @@
+namespace Sharp.Data;
+
+import RuntimeException;
+import Sharp.Random;
+import Sharp.Time.Clock;
+import Sharp.Time.Duration;
+
+// Named locks over the app's own database, as Laravel's database lock store keeps them, spec section 18: the row of the
+// table `sharp_locks` that holds a name is the lock, so every worker and machine that reaches the database shares it. The
+// table is made when `Locks` first runs a statement. It reaches PostgreSQL, MySQL and SQLite, each through its own
+// statements.
+public final class Locks
+{
+    // How long `run` sleeps between two tries to take a lock held elsewhere.
+    private const int RETRY_MILLISECONDS = 100;
+
+    private bool ready = false;
+
+    public Locks(
+        private Database database,
+        private Clock clock,
+        private Random random,
+    ) {}
+
+    // Takes the lock `name`, runs `body`, and releases the lock whether `body` returns or throws, giving what `body`
+    // gives. A lock held elsewhere is tried again every 100 milliseconds until `wait` has passed, and then `run` throws
+    // `LockTakenError`. The lock holds for `holdFor`, so one whose holder died is taken again after it. Each row keeps
+    // a random owner, so only the run that took the lock releases it.
+    public T run<T>(string name, Duration holdFor, Function<T()> body, Duration wait = Duration.zero)
+    {
+        if (name == "") {
+            throw new ValueError("Locks.run: the name is empty");
+        }
+        this.prepare();
+        const owner = Locks.token(this.random);
+        const giveUp = this.clock.now().epochMilliseconds + wait.milliseconds;
+        while (!this.take(name, owner, holdFor)) {
+            if (this.clock.now().epochMilliseconds >= giveUp) {
+                throw new LockTakenError(name);
+            }
+            this.clock.sleep(Duration.ofMilliseconds(Locks.RETRY_MILLISECONDS));
+        }
+        try {
+            return body();
+        } finally {
+            this.database.execute("DELETE FROM sharp_locks WHERE name = ? AND owner = ?", [name, owner]);
+        }
+    }
+
+    // Takes the lock when no row holds it, or when the row that does has expired: the delete drops an expired row, and the
+    // insert, which skips a name that exists, gives the rows it added, 1 for the one run that inserts the name.
+    private bool take(string name, string owner, Duration holdFor)
+    {
+        const now = this.clock.now().epochSeconds;
+        this.database.execute("DELETE FROM sharp_locks WHERE name = ? AND expires_at <= ?", [name, now]);
+        const insert =
+            this.database is PostgresDatabase
+                ? "INSERT INTO sharp_locks (name, owner, expires_at) VALUES (?, ?, ?) ON CONFLICT (name) DO NOTHING"
+                : `INSERT ${this.database is SystemMySqlDatabase
+                    ? "IGNORE"
+                    : "OR IGNORE"} INTO sharp_locks (name, owner, expires_at) VALUES (?, ?, ?)`;
+
+        return this.database.execute(insert, [name, owner, now + holdFor.seconds]) == 1;
+    }
+
+    // 32 hexadecimal characters, from 16 random bytes.
+    private static string token(Random random) => global.bin2hex(random.nextBytes(16).data);
+
+    // Makes the table on the first call, in the types of the store.
+    private void prepare()
+    {
+        if (this.ready) {
+            return;
+        }
+        if (this.database is SystemMySqlDatabase) {
+            this.database.execute(
+                "CREATE TABLE IF NOT EXISTS sharp_locks (name VARCHAR(255) NOT NULL PRIMARY KEY, owner VARCHAR(64) NOT NULL, expires_at BIGINT NOT NULL)",
+            );
+        } else {
+            this.database.execute(
+                "CREATE TABLE IF NOT EXISTS sharp_locks (name TEXT NOT NULL PRIMARY KEY, owner TEXT NOT NULL, expires_at BIGINT NOT NULL)",
+            );
+        }
+        this.ready = true;
+    }
+}

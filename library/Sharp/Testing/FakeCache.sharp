@@ -11,6 +11,12 @@ public class FakeCache : Cache
         private set;
     }
 
+    // The keys of the entries set with each tag.
+    public Map<string, List<string>> tagged {
+        get;
+        private set;
+    } = [:];
+
     public FakeCache(Map<string, Bytes> entries = [:])
     {
         this.entries = entries;
@@ -18,25 +24,60 @@ public class FakeCache : Cache
 
     public override Bytes? get(string key) => this.entries.get(FakeCache.key(key, "get"));
 
-    public override void set(string key, Bytes value, Duration? expiresAfter = null)
+    public override void set(string key, Bytes value, Duration? expiresAfter = null, List<string> tags = [])
     {
         this.entries[FakeCache.key(key, "set")] = value;
+        this.untag(key);
+        for (const tag of tags) {
+            if (tag == "") {
+                throw new ValueError("FakeCache.set: a tag is empty");
+            }
+            this.tagged[tag] = [...(this.tagged.get(tag) ?? []), key];
+        }
     }
 
     public override void remove(string key)
     {
         this.entries.remove(FakeCache.key(key, "remove"));
+        this.untag(key);
     }
 
-    public override Bytes getOrCreate(string key, Function<Bytes()> create, Duration? expiresAfter = null)
+    public override void removeByTag(string tag)
     {
+        if (tag == "") {
+            throw new ValueError("FakeCache.removeByTag: the tag is empty");
+        }
+        for (const key of this.tagged.get(tag) ?? []) {
+            this.remove(key);
+        }
+    }
+
+    public override Bytes getOrCreate(
+        string key,
+        Function<Bytes()> create,
+        Duration? expiresAfter = null,
+        List<string> tags = [],
+    ) {
         if (this.get(key) is Bytes value) {
             return value;
         }
         const created = create();
-        this.set(key, created, expiresAfter);
+        this.set(key, created, expiresAfter, tags);
 
         return created;
+    }
+
+    // Takes `key` out of the keys of every tag, and a tag left with no keys out of `tagged`.
+    private void untag(string key)
+    {
+        for (const [tag, keys] of this.tagged.toList()) {
+            const left = keys.filter((string held) => held != key);
+            if (left.isEmpty()) {
+                this.tagged.remove(tag);
+            } else {
+                this.tagged[tag] = left;
+            }
+        }
     }
 
     // `key`, which `member` was given, unless it is empty.

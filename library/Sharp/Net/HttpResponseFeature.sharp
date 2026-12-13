@@ -8,7 +8,7 @@ public effect abstract class HttpResponseFeature
 
     public abstract void header(string name, string value);
 
-    public abstract void write(string text);
+    public abstract void write(Bytes data);
 
     public abstract void flush();
 

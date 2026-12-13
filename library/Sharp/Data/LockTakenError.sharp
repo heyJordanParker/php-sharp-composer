@@ -1,0 +1,11 @@
+namespace Sharp.Data;
+
+import RuntimeException;
+
+// Spec section 18: `Locks.run` could not take the lock `name` before its `wait` ended, since another run holds it.
+public class LockTakenError : RuntimeException
+{
+    public LockTakenError(
+        public string name { get; },
+    ) : super(`The lock "${name}" is held by another run.`) {}
+}
