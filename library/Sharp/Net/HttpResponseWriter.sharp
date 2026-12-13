@@ -47,8 +47,8 @@ public final class HttpResponseWriter
             this.feature.write(view.render().markup.toBytes());
         } else if (content is Bytes data) {
             this.feature.write(data);
-        } else if (content is string text) {
-            this.feature.write(text.toBytes());
+        } else {
+            this.feature.write(content.toBytes());
         }
     }
 
