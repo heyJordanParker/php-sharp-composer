@@ -1,0 +1,45 @@
+namespace Sharp.Logging;
+
+// Structured logging with levels. Each member writes one record: its level, the message, the fields, and for `error`
+// and `critical` the exception's class, message and trace. A PHP# template string is interpolated before the call, so
+// the named fields of a record go in a map. A module binds `SystemLogger`, which writes one JSON line to standard
+// error, and a test passes a `Sharp.Testing.FakeLogger`.
+public effect abstract class Logger
+{
+    public abstract void trace(string message, Map<string, Any> fields = [:]);
+
+    public abstract void debug(string message, Map<string, Any> fields = [:]);
+
+    public abstract void information(string message, Map<string, Any> fields = [:]);
+
+    public abstract void warning(string message, Map<string, Any> fields = [:]);
+
+    public abstract void error(string message, Map<string, Any> fields = [:], Throwable? exception = null);
+
+    public abstract void critical(string message, Map<string, Any> fields = [:], Throwable? exception = null);
+
+    // The record a call writes, whose keys are `level`, `message`, `fields` and `exception`, the last null or a map of
+    // the exception's `class`, `message` and `trace`.
+    protected static Map<string, Any?> record(
+        LogLevel level,
+        string message,
+        Map<string, Any> fields,
+        Throwable? exception,
+    ) {
+        Map<string, Any?> thrown = [:];
+        if (exception != null) {
+            thrown = [
+                "class": Class.of(exception).name(),
+                "message": exception.getMessage(),
+                "trace": exception.getTraceAsString(),
+            ];
+        }
+
+        return [
+            "level": level.name,
+            "message": message,
+            "fields": fields,
+            "exception": exception == null ? null : thrown,
+        ];
+    }
+}

@@ -1,0 +1,92 @@
+namespace Sharp.Logging;
+
+import DateTimeImmutable;
+import SplFileObject;
+import Sharp.Encoding.Json;
+import Sharp.Interop.PhpDates;
+
+// Writes each record at or above the minimum level as one JSON line to standard error, with its `timestamp`, `level`,
+// `message`, `fields` and `exception`. The minimum level is the environment variable `LOG_LEVEL`, read once when the
+// logger is built: one of `Trace`, `Debug`, `Information`, `Warning`, `Error` and `Critical`, `Information` when it is
+// not set.
+public effect class SystemLogger : Logger
+{
+    private static List<LogLevel> order = [
+        LogLevel.Trace,
+        LogLevel.Debug,
+        LogLevel.Information,
+        LogLevel.Warning,
+        LogLevel.Error,
+        LogLevel.Critical,
+    ];
+
+    private LogLevel? minimum = null;
+
+    private SplFileObject? stream = null;
+
+    public override void trace(string message, Map<string, Any> fields = [:])
+    {
+        this.write(LogLevel.Trace, message, fields, null);
+    }
+
+    public override void debug(string message, Map<string, Any> fields = [:])
+    {
+        this.write(LogLevel.Debug, message, fields, null);
+    }
+
+    public override void information(string message, Map<string, Any> fields = [:])
+    {
+        this.write(LogLevel.Information, message, fields, null);
+    }
+
+    public override void warning(string message, Map<string, Any> fields = [:])
+    {
+        this.write(LogLevel.Warning, message, fields, null);
+    }
+
+    public override void error(string message, Map<string, Any> fields = [:], Throwable? exception = null)
+    {
+        this.write(LogLevel.Error, message, fields, exception);
+    }
+
+    public override void critical(string message, Map<string, Any> fields = [:], Throwable? exception = null)
+    {
+        this.write(LogLevel.Critical, message, fields, exception);
+    }
+
+    private void write(LogLevel level, string message, Map<string, Any> fields, Throwable? exception)
+    {
+        const minimum = this.minimum ??= SystemLogger.minimumLevel();
+        if (SystemLogger.rank(level) < SystemLogger.rank(minimum)) {
+            return;
+        }
+        Map<string, Any?> line = ["timestamp": new DateTimeImmutable("now").toInstant().toString()];
+        for (const [key, value] of Logger.record(level, message, fields, exception)) {
+            line[key] = value;
+        }
+        const stream = this.stream ??= new SplFileObject("php://stderr", "w");
+        stream.fwrite(Json.encode(line, escapeHtml: false) + "\n");
+    }
+
+    private static int rank(LogLevel level) => SystemLogger.order.indexOf(level) ?? 0;
+
+    private static LogLevel minimumLevel()
+    {
+        const name = global.getenv("LOG_LEVEL");
+
+        return name is string text ? SystemLogger.level(text) : LogLevel.Information;
+    }
+
+    private static LogLevel level(string name)
+    {
+        for (const level of SystemLogger.order) {
+            if (level.name == name) {
+                return level;
+            }
+        }
+
+        throw new ValueError(
+            `Logger: the log level "${name}" is not one of Trace, Debug, Information, Warning, Error and Critical`,
+        );
+    }
+}
