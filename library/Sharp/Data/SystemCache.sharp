@@ -28,24 +28,49 @@ public effect class SystemCache : Cache
         return found.fetchColumn() is string value ? Bytes.held(value) : null;
     }
 
-    public override void set(string key, Bytes value, Duration? expiresAfter = null)
+    public override void set(string key, Bytes value, Duration? expiresAfter = null, List<string> tags = [])
     {
         const expires = expiresAfter is Duration after ? global.time() + after.seconds : null;
         this.run("Cache.set", key, "REPLACE INTO cache (key, value, expires) VALUES (?, ?, ?)", [value.data, expires]);
+        this.run("Cache.set", key, "DELETE FROM cache_tags WHERE key = ?");
+        for (const tag of tags) {
+            if (tag == "") {
+                throw new ValueError("Cache.set: a tag is empty");
+            }
+            this.run("Cache.set", key, "INSERT OR IGNORE INTO cache_tags (key, tag) VALUES (?, ?)", [tag]);
+        }
     }
 
     public override void remove(string key)
     {
         this.run("Cache.remove", key, "DELETE FROM cache WHERE key = ?");
+        this.run("Cache.remove", key, "DELETE FROM cache_tags WHERE key = ?");
     }
 
-    public override Bytes getOrCreate(string key, Function<Bytes()> create, Duration? expiresAfter = null)
+    public override void removeByTag(string tag)
     {
+        if (tag == "") {
+            throw new ValueError("Cache.removeByTag: the tag is empty");
+        }
+        this.run("Cache.removeByTag", tag, "DELETE FROM cache WHERE key IN (SELECT key FROM cache_tags WHERE tag = ?)");
+        this.run(
+            "Cache.removeByTag",
+            tag,
+            "DELETE FROM cache_tags WHERE key IN (SELECT key FROM cache_tags WHERE tag = ?)",
+        );
+    }
+
+    public override Bytes getOrCreate(
+        string key,
+        Function<Bytes()> create,
+        Duration? expiresAfter = null,
+        List<string> tags = [],
+    ) {
         if (this.get(key) is Bytes value) {
             return value;
         }
         const created = create();
-        this.set(key, created, expiresAfter);
+        this.set(key, created, expiresAfter, tags);
 
         return created;
     }
@@ -73,6 +98,10 @@ public effect class SystemCache : Cache
         try {
             const open = new PDO(`sqlite:${this.path}`, null, null, [PDO.ATTR_ERRMODE: PDO.ERRMODE_EXCEPTION]);
             open.exec("CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, value BLOB NOT NULL, expires INTEGER)");
+            open.exec(
+                "CREATE TABLE IF NOT EXISTS cache_tags (key TEXT NOT NULL, tag TEXT NOT NULL, PRIMARY KEY (key, tag))",
+            );
+            open.exec("CREATE INDEX IF NOT EXISTS cache_tags_by_tag ON cache_tags (tag)");
             this.store = open;
 
             return open;
