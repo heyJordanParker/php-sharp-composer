@@ -5,9 +5,12 @@ import Sharp.Time.Duration;
 // HTTP requests, through curl.
 public effect class SystemHttp : Http
 {
-    public override HttpResponse get(string url) => this.send(new HttpRequest(HttpMethod.Get, url));
+    public override async HttpResponse get(string url)
+    {
+        return await this.send(new HttpRequest(HttpMethod.Get, url));
+    }
 
-    public override HttpResponse send(HttpRequest request)
+    public override async HttpResponse send(HttpRequest request)
     {
         if (!Url.isValid(request.url)) {
             throw new ValueError(`Http.send: "${request.url}" is not a valid URL`);
