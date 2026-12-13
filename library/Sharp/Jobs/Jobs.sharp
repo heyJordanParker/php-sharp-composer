@@ -74,10 +74,35 @@ public final class Jobs
 
             return;
         }
+        const key = global.hash("sha256", `${type.name()}|${payload}`);
+        if (this.database is SystemMySqlDatabase) {
+            if (this.database.scalar("SELECT GET_LOCK(?, 30)", [key]) != 1) {
+                throw new RuntimeException(`Jobs.enqueue: the lock of ${type.name()} was not taken in 30 seconds`);
+            }
+            try {
+                this.database.transaction(() => this.storeUnique(key, type.name(), payload, at, now, uniqueFor));
+            } finally {
+                this.database.scalar("SELECT RELEASE_LOCK(?)", [key]);
+            }
+
+            return;
+        }
+        this.database.transaction(() => this.storeUnique(key, type.name(), payload, at, now, uniqueFor));
+    }
+
+    // Stores the row of the event `eventName` unless a queued or running row of the same event and payload is younger
+    // than `uniqueFor` seconds, in the lock on `key`, the hash of the event and its payload: PostgreSQL's transaction
+    // lock, held until the transaction ends. MySQL's `GET_LOCK` is taken around the transaction, and SQLite takes its
+    // one write lock at the statement that reads the row and inserts, so no other connection inserts between them.
+    private void storeUnique(string key, string eventName, string payload, Instant at, Instant now, int uniqueFor)
+    {
+        if (this.database is PostgresDatabase) {
+            this.database.scalar("SELECT pg_advisory_xact_lock(?)", [global.hexdec(global.substr(key, 0, 15))]);
+        }
         const from = this.database is SystemMySqlDatabase ? " FROM DUAL" : "";
         this.database.execute(
             `INSERT INTO sharp_jobs (event, payload, run_at, attempts, state) SELECT ?, ?, ?, 0, 'queued'${from} WHERE NOT EXISTS (SELECT 1 FROM sharp_jobs WHERE event = ? AND payload = ? AND state IN ('queued', 'running') AND run_at > ?)`,
-            [type.name(), payload, at.epochSeconds, type.name(), payload, now.epochSeconds - uniqueFor],
+            [eventName, payload, at.epochSeconds, eventName, payload, now.epochSeconds - uniqueFor],
         );
     }
 
