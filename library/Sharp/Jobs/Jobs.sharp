@@ -9,6 +9,7 @@ import Sharp.Encoding.JsonValue;
 import Sharp.IO.Console;
 import Sharp.Internal;
 import Sharp.Internal.TakesEvent;
+import Sharp.Math;
 import Sharp.Random;
 import Sharp.Scope;
 import Sharp.System.ExitCode;
@@ -23,7 +24,9 @@ extern Internal.emit uses Events;
 // `sharp_jobs` in the app's own database, and `work`, which an app maps as a command with
 // `Commands.add("jobs:work", "Runs queued and scheduled jobs until SIGTERM.", this.jobs.work)`, takes each due row under a lock and
 // runs the listeners of its event in a scope of its own. A listener that throws is run again after a growing delay, up
-// to `ATTEMPTS` times, and then the row stays `failed` with its error. `schedule` declares a recurring job, which
+// to `ATTEMPTS` times, and then the row stays `failed` with its error, unless the event's class writes `[AutomaticRetry]`
+// for its own attempts and delays. `[UniqueFor]` on an event's class keeps `enqueue` from storing a second row of the
+// same payload while one is pending. `schedule` declares a recurring job, which
 // `work` enqueues once at each due time of its cron expression, whichever worker reaches the time first. The tables are
 // made when `Jobs` first runs a statement. It reaches PostgreSQL, MySQL and SQLite, each through its own statements.
 public final class Jobs
@@ -38,6 +41,7 @@ public final class Jobs
     private bool stopping = false;
     private Instant? started = null;
     private Map<string, [Object, Cron, TimeZone]> schedules = [:];
+    private Map<string, [int, List<int>, int?]> policies = [:];
 
     public Jobs(
         private Database database,
@@ -50,19 +54,51 @@ public final class Jobs
     // a `Database.transaction` the row commits or rolls back with the caller's work.
     public void enqueue([TakesEvent] Any job, Instant? at = null)
     {
-        this.store(job as Object ?? throw new ValueError("Jobs.enqueue: the job is no event"), at ?? this.clock.now());
+        const now = this.clock.now();
+        this.store(job as Object ?? throw new ValueError("Jobs.enqueue: the job is no event"), at ?? now, now);
     }
 
-    // Stores the row of the event `job`, due at `at`.
-    private void store(Object job, Instant at)
+    // Stores the row of the event `job`, due at `at`, at the time `now`.
+    private void store(Object job, Instant at, Instant now)
     {
         this.prepare();
         const type = Class.of(job);
-        this.database.execute("INSERT INTO sharp_jobs (event, payload, run_at, attempts, state) VALUES (?, ?, ?, 0, 'queued')", [
-            type.name(),
-            Json.encode(type.encode(job)),
-            at.epochSeconds,
-        ]);
+        const payload = Json.encode(type.encode(job));
+        const uniqueFor = this.policy(type)[2];
+        if (uniqueFor is null) {
+            this.database.execute("INSERT INTO sharp_jobs (event, payload, run_at, attempts, state) VALUES (?, ?, ?, 0, 'queued')", [
+                type.name(),
+                payload,
+                at.epochSeconds,
+            ]);
+
+            return;
+        }
+        const from = this.database is SystemMySqlDatabase ? " FROM DUAL" : "";
+        this.database.execute(
+            `INSERT INTO sharp_jobs (event, payload, run_at, attempts, state) SELECT ?, ?, ?, 0, 'queued'${from} WHERE NOT EXISTS (SELECT 1 FROM sharp_jobs WHERE event = ? AND payload = ? AND state IN ('queued', 'running') AND run_at > ?)`,
+            [type.name(), payload, at.epochSeconds, type.name(), payload, now.epochSeconds - uniqueFor],
+        );
+    }
+
+    // The attempts, the delays and the seconds of uniqueness the class `type` of an event writes with `[AutomaticRetry]`
+    // and `[UniqueFor]`, read from its attributes once. An event with none has `ATTEMPTS`, no delays and no uniqueness.
+    private [int, List<int>, int?] policy(Class<Object> type)
+    {
+        const name = type.name();
+        const known = this.policies.get(name);
+        if (known is not null) {
+            return known;
+        }
+        const retry = type.attributeData<AutomaticRetry>();
+        const unique = type.attributeData<UniqueFor>();
+        const attempts = retry.count() > 0 ? retry[0].arguments[0] as int ?? Jobs.ATTEMPTS : Jobs.ATTEMPTS;
+        const delays = retry.count() > 0 ? retry[0].arguments[1] as List<int> ?? [] : [];
+        const seconds = unique.count() > 0 ? unique[0].arguments[0] as int : null;
+        const policy = [attempts, delays, seconds];
+        this.policies.set(name, policy);
+
+        return policy;
     }
 
     // Declares a recurring job: `work` enqueues `job`, an event, once at each due time of `cron` on the clocks of `zone`,
@@ -121,7 +157,7 @@ public final class Jobs
                 cursor = at;
             }
             if (due is Instant latest) {
-                this.database.transaction(() => this.claim(name, schedule[0], latest));
+                this.database.transaction(() => this.claim(name, schedule[0], latest, now));
             }
         }
     }
@@ -134,7 +170,7 @@ public final class Jobs
 
     // Claims the due time `at` of the schedule `name` and enqueues its job when this call claimed it. The insert skips
     // a key that exists, and gives the rows it added: 1 for the one worker that inserts the key.
-    private bool claim(string name, Object job, Instant at)
+    private bool claim(string name, Object job, Instant at, Instant now)
     {
         const insert =
             this.database is PostgresDatabase
@@ -145,7 +181,7 @@ public final class Jobs
         if (this.database.execute(insert, [name, at.epochSeconds]) != 1) {
             return false;
         }
-        this.store(job, at);
+        this.store(job, at, now);
 
         return true;
     }
@@ -193,6 +229,7 @@ public final class Jobs
         const id = row.get("id") as int ?? 0;
         const attempts = row.get("attempts") as int ?? 0;
         const eventName = row.get("event") as string ?? "";
+        const policy = this.policy(this.eventClass(eventName));
         const failure = this.attempt(eventName, row.get("payload") as string ?? "");
         if (failure is null) {
             this.database.execute("DELETE FROM sharp_jobs WHERE id = ?", [id]);
@@ -201,14 +238,18 @@ public final class Jobs
         }
         const error = `${Class.of(failure).name()}: ${failure.getMessage()}`;
         this.console.writeError(
-            `Jobs: ${eventName} (job ${id}) failed attempt ${attempts} of ${Jobs.ATTEMPTS}: ${error}\n`,
+            `Jobs: ${eventName} (job ${id}) failed attempt ${attempts} of ${policy[0]}: ${error}\n`,
         );
-        if (attempts >= Jobs.ATTEMPTS) {
+        if (attempts >= policy[0]) {
             this.database.execute("UPDATE sharp_jobs SET state = 'failed', error = ? WHERE id = ?", [error, id]);
 
             return;
         }
-        const delay = attempts * attempts * attempts * attempts + 15 + this.random.nextInt(0, 31) * (attempts + 1);
+        const delays = policy[1];
+        const delay =
+            delays.count() > 0
+                ? delays[Math.min(attempts, delays.count()) - 1]
+                : attempts * attempts * attempts * attempts + 15 + this.random.nextInt(0, 31) * (attempts + 1);
         this.database.execute("UPDATE sharp_jobs SET state = 'queued', run_at = ?, error = ? WHERE id = ?", [
             this.clock.now().epochSeconds + delay,
             error,
@@ -230,12 +271,19 @@ public final class Jobs
         }
     }
 
+    // The class a row's `event` names.
+    private Class<Object> eventClass(string eventName)
+    {
+        Any? named = eventName;
+
+        return named as Class<Object> ?? throw new RuntimeException(`Jobs: ${eventName} is no class`);
+    }
+
     // The event the row stores: its class from the class name, read from the payload by `Class<T>.parse`, which reads what
     // `Class<T>.encode` wrote.
     private Object build(string eventName, string payload)
     {
-        Any? named = eventName;
-        const type = named as Class<Object> ?? throw new RuntimeException(`Jobs: ${eventName} is no class`);
+        const type = this.eventClass(eventName);
         const read = type.parse(Json.parse<JsonValue>(payload).unwrap().value);
         if (read is Result.Err(ParseError error)) {
             throw new RuntimeException(`Jobs: the payload of ${eventName} is bad: ${error.message}`);
