@@ -7,7 +7,8 @@ import Sharp.Internal;
 // `new Commands(this.environment, this.console).add("orders:prune", "Deletes old orders.", this.orders.prune).run()`.
 // A command's handler takes one struct that holds its options, read as `Routes` reads a route's values, so
 // `--dry-run` binds the parameter `dryRun`, a parameter the line leaves out takes its default, and `--help` prints the
-// commands, or a command's options. `run` returns the handler's `ExitCode`, and 1 for a line it refuses, after it
+// commands, or a command's arguments and options. A parameter marked `[Argument]` is read by position instead: the next
+// token without `--` binds it, in parameter order, and it is required unless its type is nullable or it has a default. `run` returns the handler's `ExitCode`, and 1 for a line it refuses, after it
 // writes the problem and the command's name to standard error.
 public final class Commands
 {
@@ -24,6 +25,7 @@ public final class Commands
     // program's arguments name runs here, as the call maps it, and `run` returns its exit code.
     public Commands add<TOptions : Object>(string name, string description, Function<ExitCode(TOptions)> handler)
     {
+        Commands.checkArgumentOrder<TOptions>();
         this.names.add(name);
         this.descriptions.set(name, description);
         const words = this.environment.arguments();
@@ -66,7 +68,19 @@ public final class Commands
     ) {
         List<string> flags = [];
         List<string> help = [];
+        List<string> positions = [];
+        List<string> optional = [];
+        List<string> arguments = [];
         for (const parameter of typeof(TOptions).constructor()?.parameters() ?? []) {
+            if (parameter.attributes<Argument>().count() > 0) {
+                const isOptional = Commands.isOptional(parameter);
+                positions.add(parameter.name);
+                if (isOptional) {
+                    optional.add(parameter.name);
+                }
+                arguments.add(isOptional ? `  [<${parameter.name}>]` : `  <${parameter.name}>`);
+                continue;
+            }
             const flag = Commands.kebab(parameter.name);
             const line = `  --${flag} <${parameter.type.name()}>`;
             flags.add(flag);
@@ -76,6 +90,9 @@ public final class Commands
         }
         if (rest.contains("--help")) {
             this.console.writeLine(description);
+            for (const line of arguments) {
+                this.console.writeLine(line);
+            }
             for (const line of help) {
                 this.console.writeLine(line);
             }
@@ -84,11 +101,18 @@ public final class Commands
         }
         Map<int|string, Any?> values = [:];
         let index = 0;
+        let taken = 0;
         while (index < rest.count()) {
             const token = rest[index];
             index++;
             if (!token.startsWith("--")) {
-                return this.refuse(name, `Unrecognized argument '${token}'.`);
+                if (taken == positions.count()) {
+                    return this.refuse(name, `Unrecognized argument '${token}'.`);
+                }
+                values[positions[taken]] = token;
+                taken++;
+
+                continue;
             }
             const body = token.substring(2);
             const equals = body.indexOf("=");
@@ -103,6 +127,11 @@ public final class Commands
                 index++;
             } else {
                 values[Commands.camel(flag)] = "true";
+            }
+        }
+        for (const position of positions) {
+            if (!values.has(position) && !optional.contains(position)) {
+                return this.refuse(name, `Required argument missing for command: '${name}'.`);
             }
         }
         const options = Commands.read<TOptions>(values);
@@ -132,6 +161,28 @@ public final class Commands
             "\n",
         );
     }
+
+    // Throws `ValueError` for a required argument after an optional one, as System.CommandLine's arities cannot read.
+    private static void checkArgumentOrder<TOptions : Object>()
+    {
+        let optional = "";
+        for (const parameter of typeof(TOptions).constructor()?.parameters() ?? []) {
+            if (parameter.attributes<Argument>().count() == 0) {
+                continue;
+            }
+            if (Commands.isOptional(parameter)) {
+                optional = optional == "" ? parameter.name : optional;
+            } else if (optional != "") {
+                const parts = typeof(TOptions).name().split(".");
+                const owner = parts[parts.count() - 1];
+                throw new ValueError(
+                    `\`${owner}.${parameter.name}\` is required, so it comes before the optional \`${owner}.${optional}\`.`,
+                );
+            }
+        }
+    }
+
+    private static bool isOptional(Parameter parameter) => parameter.isOptional || parameter.type.isNullable();
 
     private static Result<TOptions, ParseError> read<TOptions : Object>(Map<int|string, Any?> values) =>
         Internal.parseAs(typeof(TOptions), values, true);

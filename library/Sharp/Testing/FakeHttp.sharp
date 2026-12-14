@@ -18,9 +18,12 @@ public class FakeHttp : Http
         private List<HttpResponse> responses,
     ) {}
 
-    public override HttpResponse get(string url) => this.send(new HttpRequest(HttpMethod.Get, url));
+    public override async HttpResponse get(string url)
+    {
+        return await this.send(new HttpRequest(HttpMethod.Get, url));
+    }
 
-    public override HttpResponse send(HttpRequest request)
+    public override async HttpResponse send(HttpRequest request)
     {
         const answered = this.sent.count();
         if (answered >= this.responses.count()) {
