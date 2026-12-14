@@ -21,7 +21,7 @@
         "phpunit/phpunit": "^10.5"
     },
     "suggest": {
-        "ext-curl": "To show the progress of mago's binary download"
+        "ext-curl": "To show the progress of sharp's binary download"
     },
     "autoload": {
         "psr-4": {
