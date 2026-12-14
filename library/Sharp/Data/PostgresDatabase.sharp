@@ -8,9 +8,9 @@ import Sharp.Time.Duration;
 public abstract class PostgresDatabase : Database
 {
     // Listens on `channel`, so `wait` gives what each `NOTIFY` sends it from then on.
-    public abstract void listen(string channel) uses Database;
+    public abstract async void listen(string channel) uses Database;
 
     // The next notification on a channel `listen` named, or null when none arrives within `timeout`. A null timeout
     // waits until one arrives.
-    public abstract Notification? wait(Duration? timeout = null) uses Database;
+    public abstract async Notification? wait(Duration? timeout = null) uses Database;
 }

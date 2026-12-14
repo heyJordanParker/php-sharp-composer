@@ -26,20 +26,20 @@ public class ChildProcess
 
     // Writes `text` to the program's input, and waits while the pipe is full. Once the input is closed, it throws
     // `RuntimeException`.
-    public void writeInput(string text)
+    public async void writeInput(string text)
     {
         this.process.write(this.input, text);
     }
 
     // Closes the program's input, so a program that reads it to its end, as `cat`, goes on.
-    public void closeInput()
+    public async void closeInput()
     {
         this.process.close(this.input);
     }
 
     // The next line of the program's output without its line ending, waiting for it while the program runs. null once
     // the output has ended.
-    public string? readOutputLine()
+    public async string? readOutputLine()
     {
         while (true) {
             if (global.strpos(this.received, "\n") is int end) {
@@ -67,19 +67,19 @@ public class ChildProcess
 
     // Closes the input and gives the program's output to its end, past each line `readOutputLine` gave, then waits for
     // the program. The output is read before the wait, so a program that fills the pipe never blocks it.
-    public string readOutput()
+    public async string readOutput()
     {
-        this.closeInput();
+        await this.closeInput();
         this.readRest();
-        this.wait();
+        await this.wait();
 
         return this.received;
     }
 
     // Everything the program writes to its error output, once it ends.
-    public string readError()
+    public async string readError()
     {
-        this.wait();
+        await this.wait();
 
         return this.process.written(this.errorOutput);
     }
@@ -88,12 +88,12 @@ public class ChildProcess
     // `Process.run` gives it. While it waits, it reads the program's output as it arrives, so a program that fills the
     // pipe goes on. Past `timeout`, it ends the program, as `Process.run` does, records -1 and throws
     // `RuntimeException`, so `readOutput` and `readError` still give what the program wrote.
-    public int wait(Duration? timeout = null)
+    public async int wait(Duration? timeout = null)
     {
         if (this.exitCode is int code) {
             return code;
         }
-        this.closeInput();
+        await this.closeInput();
         const exited = this.process.waitFor(this.handle, timeout, this);
         this.exitCode = exited ?? -1;
         if (exited is not int status) {
@@ -126,7 +126,7 @@ public class ChildProcess
     }
 
     // Ends the program at once, with SIGKILL. A program that was waited for already is left as it is.
-    public void kill()
+    public async void kill()
     {
         this.process.kill(this.handle);
     }

@@ -8,19 +8,19 @@ import Sharp.Time.Duration;
 public effect abstract class Cache
 {
     // null on a miss or an expired entry.
-    public abstract Bytes? get(string key);
+    public abstract async Bytes? get(string key);
 
-    public abstract void set(string key, Bytes value, Duration? expiresAfter = null, List<string> tags = []);
+    public abstract async void set(string key, Bytes value, Duration? expiresAfter = null, List<string> tags = []);
 
     // A missing key is not an error.
-    public abstract void remove(string key);
+    public abstract async void remove(string key);
 
     // Every entry set with `tag`. A tag with no entries is not an error.
-    public abstract void removeByTag(string tag);
+    public abstract async void removeByTag(string tag);
 
     // The cached value, or else the one `create` gives, which the cache keeps with `expiresAfter` and `tags`. Each call
     // has the effects of `create`.
-    public abstract Bytes getOrCreate(
+    public abstract async Bytes getOrCreate(
         string key,
         Function<Bytes()> create,
         Duration? expiresAfter = null,

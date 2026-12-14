@@ -3,7 +3,7 @@ namespace Sharp.Net;
 // Sends mail through PHP's mail(), which hands the message to the local mail program.
 public effect class SystemMail : Mail
 {
-    public override void send(MailMessage message)
+    public override async void send(MailMessage message)
     {
         List<string> headers = [`From: ${message.from.header}`, "MIME-Version: 1.0"];
         if (message.cc.count() > 0) {

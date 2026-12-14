@@ -20,12 +20,12 @@ public final class Localizer
 
     // The localizer of the files `<folder>/<culture>.json`, one for each of `cultures`. A culture whose file doesn't
     // exist throws a `RuntimeException` that names its path.
-    public static Localizer read(Files files, string folder, List<string> cultures, string fallback)
+    public static async Localizer read(Files files, string folder, List<string> cultures, string fallback)
     {
         Map<string, Map<string, string>> messages = [:];
         for (const culture of cultures) {
             const path = `${folder}/${culture}.json`;
-            const contents = files.read(path) ?? throw new RuntimeException(`Localizer.read: "${path}" does not exist`);
+            const contents = await files.read(path) ?? throw new RuntimeException(`Localizer.read: "${path}" does not exist`);
             messages[culture] = Json.parse<Map<string, string>>(contents).unwrap();
         }
 

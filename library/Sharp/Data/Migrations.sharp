@@ -17,7 +17,7 @@ public final class Migrations
     ) {}
 
     // Applies the pending migrations, writing "Applied <id>." for each.
-    public ExitCode migrate(MigrateOptions options)
+    public async async ExitCode migrate(MigrateOptions options)
     {
         List<string> ids = [];
         for (const migration of this.all) {
@@ -28,11 +28,11 @@ public final class Migrations
             }
             ids.add(migration.id);
         }
-        this.database.execute(
+        await this.database.execute(
             "CREATE TABLE IF NOT EXISTS sharp_migrations (id VARCHAR(255) PRIMARY KEY, applied_at VARCHAR(32) NOT NULL)",
         );
         List<string> applied = [];
-        for (const row of this.database.query("SELECT id FROM sharp_migrations")) {
+        for (const row of await this.database.query("SELECT id FROM sharp_migrations")) {
             applied.add(row.get("id") as string ?? "");
         }
         for (const migration of this.all) {
@@ -40,7 +40,7 @@ public final class Migrations
                 continue;
             }
             try {
-                this.database.transaction(() => {
+                await this.database.transaction(() => {
                     migration.up(this.database);
 
                     return this.database.execute("INSERT INTO sharp_migrations (id, applied_at) VALUES (?, CURRENT_TIMESTAMP)", [

@@ -12,7 +12,7 @@ public class FakeMail : Mail
         private set;
     } = [];
 
-    public override void send(MailMessage message)
+    public override async void send(MailMessage message)
     {
         this.sent.add(message);
     }

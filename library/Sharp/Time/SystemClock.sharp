@@ -5,8 +5,7 @@ import Sharp.Async;
 import Sharp.Interop.PhpDates;
 import Sharp.Internal;
 
-extern Internal.suspend uses Clock;
-extern Internal.timeout uses Clock;
+extern Internal.timeout uses none;
 
 // The machine's clock.
 public effect class SystemClock : Clock

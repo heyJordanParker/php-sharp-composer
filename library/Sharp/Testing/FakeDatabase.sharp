@@ -20,7 +20,7 @@ public class FakeDatabase : Database
         this.answers = new FakeAnswers("FakeDatabase", results);
     }
 
-    public override List<Map<string, Any?>> query(string sql, List<Any?> parameters = [])
+    public override async List<Map<string, Any?>> query(string sql, List<Any?> parameters = [])
     {
         const rows = this.answers.query(sql);
         this.ran.add([sql, ...parameters]);
@@ -28,7 +28,7 @@ public class FakeDatabase : Database
         return rows;
     }
 
-    public override Map<string, Any?>? queryFirst(string sql, List<Any?> parameters = [])
+    public override async Map<string, Any?>? queryFirst(string sql, List<Any?> parameters = [])
     {
         const row = this.answers.queryFirst(sql);
         this.ran.add([sql, ...parameters]);
@@ -36,7 +36,7 @@ public class FakeDatabase : Database
         return row;
     }
 
-    public override Any? scalar(string sql, List<Any?> parameters = [])
+    public override async Any? scalar(string sql, List<Any?> parameters = [])
     {
         const value = this.answers.scalar(sql);
         this.ran.add([sql, ...parameters]);
@@ -44,7 +44,7 @@ public class FakeDatabase : Database
         return value;
     }
 
-    public override int execute(string sql, List<Any?> parameters = [])
+    public override async int execute(string sql, List<Any?> parameters = [])
     {
         const changed = this.answers.execute(sql);
         this.ran.add([sql, ...parameters]);
@@ -52,17 +52,17 @@ public class FakeDatabase : Database
         return changed;
     }
 
-    protected override void begin()
+    protected override async void begin()
     {
         this.ran.add(["BEGIN"]);
     }
 
-    protected override void commit()
+    protected override async void commit()
     {
         this.ran.add(["COMMIT"]);
     }
 
-    protected override void rollback()
+    protected override async void rollback()
     {
         this.ran.add(["ROLLBACK"]);
     }

@@ -7,8 +7,7 @@ import Sharp.Time.Duration;
 import Sharp.Time.Instant;
 import Sharp.Time.TimedOut;
 
-extern Internal.suspend uses Clock;
-extern Internal.timeout uses Clock;
+extern Internal.expire uses none;
 
 // A clock for tests that reads `at` until the test or a `sleep` moves it. `sleep` returns at once, and a `sleep` that
 // passes the limit of a `timeout` moves the clock to the limit and stops the call there.
@@ -24,6 +23,9 @@ public class FakeClock : Clock
         get;
         private set;
     } = [];
+
+    // The limit of a `timeout` that ended, which no `sleep` passes.
+    private const int ENDED = 9_223_372_036_854_775_807;
 
     // The limits of the `timeout`s that run, in `timestamp()`s, the outermost first.
     private List<int> limits = [];
@@ -65,7 +67,10 @@ public class FakeClock : Clock
             const limit = this.limits.min();
             const outermost = this.limits.indexOf(limit) ?? 0;
             this.advance(new Duration(limit - this.timestamp()));
-            Internal.suspend(`expire\n${this.limits.count() - 1 - outermost}`);
+            for (int index = outermost; index < this.limits.count(); index += 1) {
+                this.limits.set(index, FakeClock.ENDED);
+            }
+            Internal.expire(this.limits.count() - 1 - outermost);
         }
         this.advance(duration);
     }

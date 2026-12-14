@@ -26,14 +26,14 @@ public class FakeFiles : Files
         this.directories = directories;
     }
 
-    public override string? read(string path) => this.files.get(path);
+    public override async string? read(string path) => this.files.get(path);
 
-    public override Bytes? readBytes(string path) =>
+    public override async Bytes? readBytes(string path) =>
         this.files.get(path) is string contents ? Bytes.held(contents) : null;
 
-    public override List<string>? readLines(string path)
+    public override async List<string>? readLines(string path)
     {
-        if (this.read(path) is not string contents) {
+        if (await this.read(path) is not string contents) {
             return null;
         }
 
@@ -44,26 +44,26 @@ public class FakeFiles : Files
         return global.preg_split("/\\r\\n|\\n|\\r/", global.rtrim(contents, "\r\n")) is List<string> lines ? lines : [];
     }
 
-    public override Iterable<string>? readLinesLazily(string path) => this.readLines(path);
+    public override async Iterable<string>? readLinesLazily(string path) => await this.readLines(path);
 
-    public override void write(string path, string contents)
+    public override async void write(string path, string contents)
     {
         this.files[path] = contents;
     }
 
-    public override void writeBytes(string path, Bytes contents)
+    public override async void writeBytes(string path, Bytes contents)
     {
         this.files[path] = contents.data;
     }
 
-    public override void append(string path, string contents)
+    public override async void append(string path, string contents)
     {
         this.files[path] = (this.files.get(path) ?? "") + contents;
     }
 
-    public override bool exists(string path) => this.files.has(path);
+    public override async bool exists(string path) => this.files.has(path);
 
-    public override bool isDirectory(string path)
+    public override async bool isDirectory(string path)
     {
         const folder = global.rtrim(path, "/");
 
@@ -71,19 +71,19 @@ public class FakeFiles : Files
         || [...this.directories, ...this.files.keys()].any(entry => entry.startsWith(`${folder}/`));
     }
 
-    public override void delete(string path)
+    public override async void delete(string path)
     {
         this.files.remove(path);
     }
 
-    public override void copy(string from, string to)
+    public override async void copy(string from, string to)
     {
         this.files[to] = this.files.get(from) ?? throw new RuntimeException(
             `FakeFiles.copy: "${from}" cannot be copied to "${to}"`,
         );
     }
 
-    public override void move(string from, string to)
+    public override async void move(string from, string to)
     {
         this.files[to] = this.files.get(from) ?? throw new RuntimeException(
             `FakeFiles.move: "${from}" cannot be moved to "${to}"`,
@@ -91,9 +91,9 @@ public class FakeFiles : Files
         this.files.remove(from);
     }
 
-    public override List<string>? list(string directory)
+    public override async List<string>? list(string directory)
     {
-        if (!this.isDirectory(directory)) {
+        if (!await this.isDirectory(directory)) {
             return null;
         }
         const prefix = `${global.rtrim(directory, "/")}/`;
@@ -105,48 +105,48 @@ public class FakeFiles : Files
             .sortedWith((a, b) => a <=> b);
     }
 
-    public override void createDirectory(string path)
+    public override async void createDirectory(string path)
     {
-        if (!this.isDirectory(path)) {
+        if (!await this.isDirectory(path)) {
             this.directories.add(global.rtrim(path, "/"));
         }
     }
 
-    public override void deleteDirectory(string path)
+    public override async void deleteDirectory(string path)
     {
-        if (!this.isDirectory(path) || (this.list(path)?.count() ?? 0) > 0) {
+        if (!await this.isDirectory(path) || ((await this.list(path))?.count() ?? 0) > 0) {
             throw new RuntimeException(`FakeFiles.deleteDirectory: "${path}" cannot be deleted`);
         }
         this.directories.remove(global.rtrim(path, "/"));
     }
 
-    public override int? size(string path) => this.files.get(path) is string contents ? global.strlen(contents) : null;
+    public override async int? size(string path) => this.files.get(path) is string contents ? global.strlen(contents) : null;
 
-    public override Instant? lastModified(string path) =>
-        this.files.has(path) || this.isDirectory(path) ? new Instant(0) : null;
+    public override async Instant? lastModified(string path) =>
+        this.files.has(path) || await this.isDirectory(path) ? new Instant(0) : null;
 
-    public override string temporaryFile()
+    public override async string temporaryFile()
     {
         this.temporaryFiles += 1;
-        const path = `${this.temporaryDirectory()}/sharp${this.temporaryFiles}`;
+        const path = `${await this.temporaryDirectory()}/sharp${this.temporaryFiles}`;
         this.files[path] = "";
 
         return path;
     }
 
-    public override string temporaryDirectory() => "/tmp";
+    public override async string temporaryDirectory() => "/tmp";
 
-    public override Iterable<string>? walk(string directory) =>
-        this.isDirectory(directory) ? this.below(global.rtrim(directory, "/")) : null;
+    public override async Iterable<string>? walk(string directory) =>
+        await this.isDirectory(directory) ? await this.below(global.rtrim(directory, "/")) : null;
 
     // Each path below `folder`, a folder before its contents and each folder's entries in name order.
-    private List<string> below(string folder)
+    private async List<string> below(string folder)
     {
         List<string> paths = [];
-        for (const name of this.list(folder) ?? []) {
+        for (const name of await this.list(folder) ?? []) {
             const path = `${folder}/${name}`;
             paths.add(path);
-            for (const inner of this.below(path)) {
+            for (const inner of await this.below(path)) {
                 paths.add(inner);
             }
         }

@@ -14,7 +14,7 @@ public effect class SystemProcess : Process
     public override int id() =>
         global.getmypid() is int id ? id : throw new RuntimeException("Process.id: the process id cannot be read");
 
-    public override ProcessResult run(string program, List<string> arguments = [], Duration? timeout = null)
+    public override async ProcessResult run(string program, List<string> arguments = [], Duration? timeout = null)
     {
         const output = global.tmpfile();
         const errorOutput = global.tmpfile();

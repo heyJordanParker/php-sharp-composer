@@ -3,7 +3,7 @@ namespace Sharp.Net;
 import Sharp.Internal;
 import Sharp.Time.Duration;
 
-extern Internal.suspend uses Http;
+extern Internal.suspend uses any;
 
 // HTTP requests, through the HTTP client of the engine, which runs on its own I/O thread while the request waits.
 public effect class SystemHttp : Http

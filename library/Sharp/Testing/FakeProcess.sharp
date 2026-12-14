@@ -34,7 +34,7 @@ public class FakeProcess : Process
 
     public override int id() => 1;
 
-    public override ProcessResult run(string program, List<string> arguments = [], Duration? timeout = null)
+    public override async ProcessResult run(string program, List<string> arguments = [], Duration? timeout = null)
     {
         const answered = this.ran.count();
         if (answered >= this.results.count()) {

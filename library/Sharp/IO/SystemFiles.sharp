@@ -8,13 +8,13 @@ extern Internal.directoryEntries uses Files;
 // The disk's files and folders.
 public effect class SystemFiles : Files
 {
-    public override string? read(string path) => SystemFiles.contents(path, "Files.read")?.toText();
+    public override async string? read(string path) => SystemFiles.contents(path, "Files.read")?.toText();
 
-    public override Bytes? readBytes(string path) => SystemFiles.contents(path, "Files.readBytes");
+    public override async Bytes? readBytes(string path) => SystemFiles.contents(path, "Files.readBytes");
 
-    public override List<string>? readLines(string path)
+    public override async List<string>? readLines(string path)
     {
-        if (this.read(path) is not string contents) {
+        if (await this.read(path) is not string contents) {
             return null;
         }
 
@@ -25,47 +25,47 @@ public effect class SystemFiles : Files
         return global.preg_split("/\\r\\n|\\n|\\r/", global.rtrim(contents, "\r\n")) is List<string> lines ? lines : [];
     }
 
-    public override Iterable<string>? readLinesLazily(string path)
+    public override async Iterable<string>? readLinesLazily(string path)
     {
         SystemFiles.local(path, "Files.readLinesLazily");
 
         return global.is_file(path) ? SystemFiles.lines(path) : null;
     }
 
-    public override void write(string path, string contents) => SystemFiles.put(path, contents, 0, "Files.write");
+    public override async void write(string path, string contents) => SystemFiles.put(path, contents, 0, "Files.write");
 
-    public override void writeBytes(string path, Bytes contents) =>
+    public override async void writeBytes(string path, Bytes contents) =>
         SystemFiles.put(path, contents.data, 0, "Files.writeBytes");
 
-    public override void append(string path, string contents) =>
+    public override async void append(string path, string contents) =>
         SystemFiles.put(path, contents, global.FILE_APPEND, "Files.append");
 
-    public override bool exists(string path) => global.is_file(path);
+    public override async bool exists(string path) => global.is_file(path);
 
-    public override bool isDirectory(string path) => global.is_dir(path);
+    public override async bool isDirectory(string path) => global.is_dir(path);
 
-    public override void delete(string path)
+    public override async void delete(string path)
     {
         if (global.is_file(path) && !global.unlink(path)) {
             throw new RuntimeException(`Files.delete: "${path}" cannot be deleted`);
         }
     }
 
-    public override void copy(string from, string to)
+    public override async void copy(string from, string to)
     {
         if (!global.copy(from, to)) {
             throw new RuntimeException(`Files.copy: "${from}" cannot be copied to "${to}"`);
         }
     }
 
-    public override void move(string from, string to)
+    public override async void move(string from, string to)
     {
         if (!global.rename(from, to)) {
             throw new RuntimeException(`Files.move: "${from}" cannot be moved to "${to}"`);
         }
     }
 
-    public override List<string>? list(string directory)
+    public override async List<string>? list(string directory)
     {
         if (!global.is_dir(directory)) {
             return null;
@@ -77,33 +77,33 @@ public effect class SystemFiles : Files
         return entries.filter(entry => entry != "." && entry != "..");
     }
 
-    public override void createDirectory(string path)
+    public override async void createDirectory(string path)
     {
         if (!global.is_dir(path) && !global.mkdir(path, 0o777, true)) {
             throw new RuntimeException(`Files.createDirectory: "${path}" cannot be created`);
         }
     }
 
-    public override void deleteDirectory(string path)
+    public override async void deleteDirectory(string path)
     {
         if (!global.rmdir(path)) {
             throw new RuntimeException(`Files.deleteDirectory: "${path}" cannot be deleted`);
         }
     }
 
-    public override int? size(string path) => global.is_file(path) && global.filesize(path) is int size ? size : null;
+    public override async int? size(string path) => global.is_file(path) && global.filesize(path) is int size ? size : null;
 
-    public override Instant? lastModified(string path) =>
+    public override async Instant? lastModified(string path) =>
         global.file_exists(path) && global.filemtime(path) is int time ? new Instant(time) : null;
 
-    public override string temporaryFile() =>
+    public override async string temporaryFile() =>
         global.tempnam(global.sys_get_temp_dir(), "sharp") is string path
             ? path
             : throw new RuntimeException("Files.temporaryFile: no temporary file can be created");
 
-    public override string temporaryDirectory() => global.sys_get_temp_dir();
+    public override async string temporaryDirectory() => global.sys_get_temp_dir();
 
-    public override Iterable<string>? walk(string directory)
+    public override async Iterable<string>? walk(string directory)
     {
         SystemFiles.local(directory, "Files.walk");
 

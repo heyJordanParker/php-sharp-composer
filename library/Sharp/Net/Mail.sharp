@@ -4,5 +4,5 @@ namespace Sharp.Net;
 // `Sharp.Testing.FakeMail`.
 public effect abstract class Mail
 {
-    public abstract void send(MailMessage message);
+    public abstract async void send(MailMessage message);
 }

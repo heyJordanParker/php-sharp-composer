@@ -8,7 +8,7 @@ extern Internal.resolve uses Dns;
 public effect class SystemDns : Dns
 {
     // In the order the system resolver gives them.
-    public override List<IpAddress> addresses(string host)
+    public override async List<IpAddress> addresses(string host)
     {
         if (global.filter_var(host, global.FILTER_VALIDATE_DOMAIN, global.FILTER_FLAG_HOSTNAME) is not string) {
             throw new ValueError(`Dns.addresses: "${host}" is not a valid host name`);

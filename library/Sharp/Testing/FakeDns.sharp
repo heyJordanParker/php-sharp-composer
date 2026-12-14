@@ -16,7 +16,7 @@ public class FakeDns : Dns
         private List<List<IpAddress>> answers,
     ) {}
 
-    public override List<IpAddress> addresses(string host)
+    public override async List<IpAddress> addresses(string host)
     {
         const answered = this.asked.count();
         if (answered >= this.answers.count()) {

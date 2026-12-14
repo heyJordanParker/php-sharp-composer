@@ -13,7 +13,7 @@ public effect abstract class Process
     public abstract int id();
 
     // Runs `program` with `arguments` and waits for it, with no input. A non-zero exit is a returned value.
-    public abstract ProcessResult run(string program, List<string> arguments = [], Duration? timeout = null);
+    public abstract async ProcessResult run(string program, List<string> arguments = [], Duration? timeout = null);
 
     // Starts `program` with `arguments` and returns while it runs, with its input a pipe the returned `ChildProcess`
     // writes.

@@ -36,30 +36,30 @@ public final class Session
     // The value kept under `key`, or null.
     public Bytes? get(string key) => this.values[key] is string text ? Base64.decode(text).unwrap() : null;
 
-    public void set(string key, Bytes value)
+    public async void set(string key, Bytes value)
     {
         this.values[key] = Base64.encode(value);
-        this.write();
+        await this.write();
     }
 
     // A key the session doesn't hold is not an error.
-    public void remove(string key)
+    public async void remove(string key)
     {
         this.values.remove(key);
-        this.write();
+        await this.write();
     }
 
-    public void clear()
+    public async void clear()
     {
         this.values = [:];
-        this.write();
+        await this.write();
     }
 
     public List<string> keys() => this.values.keys();
 
-    private void write()
+    private async void write()
     {
-        this.cache.set(Sessions.entry(this.id), Json.encode(this.values).toBytes(), this.idle);
+        await this.cache.set(Sessions.entry(this.id), Json.encode(this.values).toBytes(), this.idle);
         if (!this.announced) {
             this.announced = true;
             this.context.response.cookie(Sessions.cookieName, Sessions.cookieOf(this.id));

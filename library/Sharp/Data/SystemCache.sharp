@@ -15,7 +15,7 @@ public effect class SystemCache : Cache
         private string path,
     ) {}
 
-    public override Bytes? get(string key)
+    public override async Bytes? get(string key)
     {
         const found =
             this.run(
@@ -28,7 +28,7 @@ public effect class SystemCache : Cache
         return found.fetchColumn() is string value ? Bytes.held(value) : null;
     }
 
-    public override void set(string key, Bytes value, Duration? expiresAfter = null, List<string> tags = [])
+    public override async void set(string key, Bytes value, Duration? expiresAfter = null, List<string> tags = [])
     {
         const expires = expiresAfter is Duration after ? global.time() + after.seconds : null;
         this.run("Cache.set", key, "REPLACE INTO cache (key, value, expires) VALUES (?, ?, ?)", [value.data, expires]);
@@ -41,13 +41,13 @@ public effect class SystemCache : Cache
         }
     }
 
-    public override void remove(string key)
+    public override async void remove(string key)
     {
         this.run("Cache.remove", key, "DELETE FROM cache WHERE key = ?");
         this.run("Cache.remove", key, "DELETE FROM cache_tags WHERE key = ?");
     }
 
-    public override void removeByTag(string tag)
+    public override async void removeByTag(string tag)
     {
         if (tag == "") {
             throw new ValueError("Cache.removeByTag: the tag is empty");
@@ -60,17 +60,17 @@ public effect class SystemCache : Cache
         );
     }
 
-    public override Bytes getOrCreate(
+    public override async Bytes getOrCreate(
         string key,
         Function<Bytes()> create,
         Duration? expiresAfter = null,
         List<string> tags = [],
     ) {
-        if (this.get(key) is Bytes value) {
+        if (await this.get(key) is Bytes value) {
             return value;
         }
         const created = create();
-        this.set(key, created, expiresAfter, tags);
+        await this.set(key, created, expiresAfter, tags);
 
         return created;
     }
