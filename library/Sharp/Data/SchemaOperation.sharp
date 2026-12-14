@@ -1,0 +1,21 @@
+namespace Sharp.Data;
+
+// One operation a migration records. Each kind reads the fields it names in `MigrationBuilder`, and the others keep
+// their defaults.
+internal struct SchemaOperation
+{
+    internal SchemaOperation(
+        internal OperationKind kind { get; },
+        internal string table { get; } = "",
+        internal string name { get; } = "",
+        internal string newName { get; } = "",
+        internal List<ColumnDefinition> columns { get; } = [],
+        internal List<string> keyColumns { get; } = [],
+        internal List<SchemaOperation> foreignKeys { get; } = [],
+        internal string principalTable { get; } = "",
+        internal List<string> principalColumns { get; } = [],
+        internal ReferentialAction onDelete { get; } = ReferentialAction.NoAction,
+        internal bool unique { get; } = false,
+        internal string sql { get; } = "",
+    ) {}
+}
