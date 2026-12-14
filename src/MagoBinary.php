@@ -66,6 +66,9 @@ final class MagoBinary
                 throw new RuntimeException("The release archive {$name}.tar.gz holds no {$name}/sharp.");
             }
             chmod($binary, 0o755);
+            if (!rename("{$work}/{$name}/library-code", "{$bin}/{$triple}/library-code")) {
+                throw new RuntimeException("The release archive {$name}.tar.gz holds no {$name}/library-code.");
+            }
         } finally {
             $filesystem->removeDirectory($work);
         }
