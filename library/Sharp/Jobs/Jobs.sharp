@@ -94,7 +94,7 @@ public final class Jobs
     // than `uniqueFor` seconds, in the lock on `key`, the hash of the event and its payload: PostgreSQL's transaction
     // lock, held until the transaction ends. MySQL's `GET_LOCK` is taken around the transaction, and SQLite takes its
     // one write lock at the statement that reads the row and inserts, so no other connection inserts between them.
-    private async async void storeUnique(string key, string eventName, string payload, Instant at, Instant now, int uniqueFor)
+    private async void storeUnique(string key, string eventName, string payload, Instant at, Instant now, int uniqueFor)
     {
         if (this.database is PostgresDatabase) {
             await this.database.scalar("SELECT pg_advisory_xact_lock(?)", [global.hexdec(global.substr(key, 0, 15))]);
@@ -213,7 +213,7 @@ public final class Jobs
 
     // Takes the oldest due row: a queued row whose time has passed, or a running row nobody has finished in `LEASE`
     // seconds. It marks the row running, counts the attempt and gives the row's `id`, `event`, `payload` and `attempts`.
-    private async async Map<string, Any?>? take()
+    private async Map<string, Any?>? take()
     {
         const now = this.clock.now().epochSeconds;
         const due = "((state = 'queued' AND run_at <= ?) OR (state = 'running' AND taken_at <= ?))";
@@ -249,7 +249,7 @@ public final class Jobs
         return row;
     }
 
-    private async async async void run(Map<string, Any?> row)
+    private async void run(Map<string, Any?> row)
     {
         const id = row.get("id") as int ?? 0;
         const attempts = row.get("attempts") as int ?? 0;
@@ -320,7 +320,7 @@ public final class Jobs
     }
 
     // Makes the table on the first call, in the types of the store.
-    private async async async async async void prepare()
+    private async void prepare()
     {
         if (this.ready) {
             return;

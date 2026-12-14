@@ -9,5 +9,5 @@ public abstract class Migration
     public abstract string id { get; }
 
     // Makes the change through `database`, inside the transaction that records the migration.
-    public abstract void up(Database database) uses Database;
+    public abstract async void up(Database database) uses Database;
 }

@@ -26,7 +26,7 @@ public final class Locks
     // gives. A lock held elsewhere is tried again every 100 milliseconds until `wait` has passed, and then `run` throws
     // `LockTakenError`. The lock holds for `holdFor`, so one whose holder died is taken again after it. Each row keeps
     // a random owner, so only the run that took the lock releases it.
-    public async async async T run<T>(string name, Duration holdFor, Function<T()> body, Duration wait = Duration.zero)
+    public async T run<T>(string name, Duration holdFor, Function<Async<T>()> body, Duration wait = Duration.zero)
     {
         if (name == "") {
             throw new ValueError("Locks.run: the name is empty");
@@ -41,7 +41,7 @@ public final class Locks
             await this.clock.sleep(Duration.ofMilliseconds(Locks.RETRY_MILLISECONDS));
         }
         try {
-            return body();
+            return await body();
         } finally {
             await this.database.execute("DELETE FROM sharp_locks WHERE name = ? AND owner = ?", [name, owner]);
         }
@@ -67,7 +67,7 @@ public final class Locks
     private static string token(Random random) => global.bin2hex(random.nextBytes(16).data);
 
     // Makes the table on the first call, in the types of the store.
-    private async async void prepare()
+    private async void prepare()
     {
         if (this.ready) {
             return;

@@ -24,7 +24,7 @@ public final class Sessions
         private SessionOptions options = new SessionOptions(),
     ) {}
 
-    public async async Session of(HttpContext context)
+    public async Session of(HttpContext context)
     {
         if (this.sessions.get(context) is Session known) {
             return known;

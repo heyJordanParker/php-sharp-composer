@@ -17,7 +17,7 @@ public final class Migrations
     ) {}
 
     // Applies the pending migrations, writing "Applied <id>." for each.
-    public async async ExitCode migrate(MigrateOptions options)
+    public async ExitCode migrate(MigrateOptions options)
     {
         List<string> ids = [];
         for (const migration of this.all) {
@@ -40,13 +40,7 @@ public final class Migrations
                 continue;
             }
             try {
-                await this.database.transaction(() => {
-                    migration.up(this.database);
-
-                    return this.database.execute("INSERT INTO sharp_migrations (id, applied_at) VALUES (?, CURRENT_TIMESTAMP)", [
-                        migration.id,
-                    ]);
-                });
+                await this.database.transaction(() => this.apply(migration));
             } catch (Throwable failure) {
                 this.console.writeError(`${failure.getMessage()}\n`);
 
@@ -56,5 +50,15 @@ public final class Migrations
         }
 
         return ExitCode.success;
+    }
+
+    // Runs the change and records it, inside the transaction that `migrate` opens.
+    private async int apply(Migration migration)
+    {
+        await migration.up(this.database);
+
+        return await this.database.execute("INSERT INTO sharp_migrations (id, applied_at) VALUES (?, CURRENT_TIMESTAMP)", [
+            migration.id,
+        ]);
     }
 }
