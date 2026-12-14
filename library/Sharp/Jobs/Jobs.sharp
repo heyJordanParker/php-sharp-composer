@@ -29,7 +29,7 @@ extern Internal.emit uses Events;
 // same payload while one is pending. `schedule` declares a recurring job, which
 // `work` enqueues once at each due time of its cron expression, whichever worker reaches the time first. The tables are
 // made when `Jobs` first runs a statement. It reaches PostgreSQL, MySQL and SQLite, each through its own statements.
-public final class Jobs
+public synchronized final class Jobs
 {
     // How many times a job runs before it stays failed.
     public const int ATTEMPTS = 10;

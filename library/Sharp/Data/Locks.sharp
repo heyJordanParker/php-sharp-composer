@@ -9,7 +9,7 @@ import Sharp.Time.Duration;
 // table `sharp_locks` that holds a name is the lock, so every worker and machine that reaches the database shares it. The
 // table is made when `Locks` first runs a statement. It reaches PostgreSQL, MySQL and SQLite, each through its own
 // statements.
-public final class Locks
+public synchronized final class Locks
 {
     // How long `run` sleeps between two tries to take a lock held elsewhere.
     private const int RETRY_MILLISECONDS = 100;

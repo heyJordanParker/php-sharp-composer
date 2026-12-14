@@ -6,7 +6,7 @@ import Sharp.Time.Instant;
 // Files for tests over `files`, each path to its text, and `directories`, so nothing on disk is read or written. A
 // folder is one of `directories`, or one that holds a file or a folder. Each file and folder last changed at the Unix
 // epoch.
-public class FakeFiles : Files
+public synchronized class FakeFiles : Files
 {
     public Map<string, string> files {
         get;

@@ -8,7 +8,7 @@ import Sharp.Time.Duration;
 // The values one visitor keeps across requests, which `Sessions.of` gives. `set`, `remove` and `clear` write the values
 // through to the app's `Cache` at once. The first write of a session that came with no cookie sends the cookie
 // `.Sharp.Session`, so a visitor who never stores a value gets none.
-public final class Session
+public synchronized final class Session
 {
     private Cache cache;
     private HttpContext context;
