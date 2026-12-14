@@ -15,26 +15,7 @@ final class Plugin implements PluginInterface, EventSubscriberInterface
 {
     public static function getSubscribedEvents(): array
     {
-        return [ScriptEvents::POST_AUTOLOAD_DUMP => [['installMago'], ['checkEngine']]];
-    }
-
-    /**
-     * Installs sharp's binary for the installed heyjordanparker/mago-sharp, so its `vendor/bin/sharp` runs sharp with no
-     * PHP, as MagoBinary explains. A project without mago-sharp installs nothing.
-     */
-    public function installMago(Event $event): void
-    {
-        $composer = $event->getComposer();
-        $mago = $composer->getRepositoryManager()->getLocalRepository()->findPackage('heyjordanparker/mago-sharp', '*');
-        if ($mago === null) {
-            return;
-        }
-
-        MagoBinary::install(
-            ltrim($mago->getPrettyVersion(), 'v'),
-            (string) $composer->getInstallationManager()->getInstallPath($mago),
-            $event->getIO(),
-        );
+        return [ScriptEvents::POST_AUTOLOAD_DUMP => [['checkEngine']]];
     }
 
     /**
