@@ -60,7 +60,11 @@ public final class Jobs
     {
         const now = this.clock.now();
         try {
-            return this.store(job as Object ?? throw new ValueError("Jobs.enqueue: the job is no event"), at ?? now, now);
+            return this.store(
+                job as Object ?? throw new ValueError("Jobs.enqueue: the job is no event"),
+                at ?? now,
+                now,
+            );
         } catch (PDOException failure) {
             throw Jobs.explained(failure);
         }
