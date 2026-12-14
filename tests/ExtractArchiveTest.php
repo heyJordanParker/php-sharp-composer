@@ -35,7 +35,7 @@ use function var_export;
 use const PHP_BINARY;
 
 /**
- * The plugin installs the `mago` it downloads from the GitHub release, so it extracts an archive only when the archive's
+ * The plugin installs the `sharp` it downloads from the GitHub release, so it extracts an archive only when the archive's
  * SHA-256 is the one the heyjordanparker/mago-sharp release pins in composer/sha256sums.txt.
  */
 final class ExtractArchiveTest extends TestCase
@@ -46,7 +46,7 @@ final class ExtractArchiveTest extends TestCase
     {
         $this->directory = sys_get_temp_dir() . '/' . uniqid('mago-extract-', true);
         mkdir("{$this->directory}/release", 0o755, true);
-        mkdir("{$this->directory}/mago-1.0.0-test");
+        mkdir("{$this->directory}/sharp-1.0.0-test");
     }
 
     protected function tearDown(): void
@@ -70,18 +70,18 @@ final class ExtractArchiveTest extends TestCase
 
     public function testAnArchiveWithTheSha256TheReleasePinsInstalls(): void
     {
-        file_put_contents("{$this->directory}/mago-1.0.0-test/mago", 'the mago binary');
+        file_put_contents("{$this->directory}/sharp-1.0.0-test/sharp", 'the sharp binary');
         $archive = $this->archive();
 
         MagoBinary::extractArchive($archive, (string) hash_file('sha256', $archive), "{$this->directory}/release");
 
-        self::assertSame('the mago binary', file_get_contents("{$this->directory}/release/mago-1.0.0-test/mago"));
+        self::assertSame('the sharp binary', file_get_contents("{$this->directory}/release/sharp-1.0.0-test/sharp"));
         self::assertFileDoesNotExist($archive);
     }
 
     public function testAnArchiveLargerThanPhpsDefaultMemoryLimitInstalls(): void
     {
-        $binary = fopen("{$this->directory}/mago-1.0.0-test/mago", 'wb');
+        $binary = fopen("{$this->directory}/sharp-1.0.0-test/sharp", 'wb');
         for ($megabyte = 0; $megabyte < 200; $megabyte++) {
             fwrite($binary, str_repeat("\0", 1_048_576));
         }
@@ -113,13 +113,13 @@ final class ExtractArchiveTest extends TestCase
 
         self::assertIsResource($process);
         self::assertSame(0, proc_close($process), (string) file_get_contents($log));
-        self::assertSame(209_715_200, filesize("{$this->directory}/release/mago-1.0.0-test/mago"));
+        self::assertSame(209_715_200, filesize("{$this->directory}/release/sharp-1.0.0-test/sharp"));
         self::assertFileDoesNotExist($archive);
     }
 
     public function testAnArchiveWithAnotherSha256IsRefusedWithBothHashesAndNothingIsExtracted(): void
     {
-        file_put_contents("{$this->directory}/mago-1.0.0-test/mago", 'the mago binary');
+        file_put_contents("{$this->directory}/sharp-1.0.0-test/sharp", 'the sharp binary');
         $archive = $this->archive();
         $actual = hash_file('sha256', $archive);
         $pinned = hash('sha256', 'the archive the release built');
@@ -129,20 +129,20 @@ final class ExtractArchiveTest extends TestCase
             self::fail('A tampered archive was extracted.');
         } catch (RuntimeException $exception) {
             self::assertSame(
-                "The downloaded mago-1.0.0-test.tar.gz has SHA-256 {$actual}, and heyjordanparker/mago-sharp pins "
+                "The downloaded sharp-1.0.0-test.tar.gz has SHA-256 {$actual}, and heyjordanparker/mago-sharp pins "
                 . "{$pinned} for it, so it is not the archive the release built. It was deleted, and nothing was "
                 . 'extracted.',
                 $exception->getMessage(),
             );
         }
 
-        self::assertFalse(file_exists("{$this->directory}/release/mago-1.0.0-test"));
+        self::assertFalse(file_exists("{$this->directory}/release/sharp-1.0.0-test"));
         self::assertFileDoesNotExist($archive);
     }
 
     public function testAnArchiveTarCannotReadIsRefusedWithTarsErrorAndDeleted(): void
     {
-        $archive = "{$this->directory}/mago-1.0.0-test.tar.gz";
+        $archive = "{$this->directory}/sharp-1.0.0-test.tar.gz";
         file_put_contents($archive, 'not a gzip stream');
 
         try {
@@ -150,7 +150,7 @@ final class ExtractArchiveTest extends TestCase
             self::fail('An archive tar cannot read was extracted.');
         } catch (RuntimeException $exception) {
             self::assertMatchesRegularExpression(
-                '/^tar could not extract mago-1\.0\.0-test\.tar\.gz \(exit code [1-9]\d*\): \S/',
+                '/^tar could not extract sharp-1\.0\.0-test\.tar\.gz \(exit code [1-9]\d*\): \S/',
                 $exception->getMessage(),
             );
         }
@@ -164,13 +164,13 @@ final class ExtractArchiveTest extends TestCase
         file_put_contents(
             "{$this->directory}/sha256sums.txt",
             hash('sha256', 'darwin')
-            . "  mago-1.0.0-aarch64-apple-darwin.tar.gz\n"
-            . "{$pinned}  mago-1.0.0-x86_64-unknown-linux-gnu.tar.gz\n",
+            . "  sharp-1.0.0-aarch64-apple-darwin.tar.gz\n"
+            . "{$pinned}  sharp-1.0.0-x86_64-unknown-linux-gnu.tar.gz\n",
         );
 
         self::assertSame($pinned, MagoBinary::archiveChecksum(
             "{$this->directory}/sha256sums.txt",
-            'mago-1.0.0-x86_64-unknown-linux-gnu.tar.gz',
+            'sharp-1.0.0-x86_64-unknown-linux-gnu.tar.gz',
         ));
     }
 
@@ -178,50 +178,50 @@ final class ExtractArchiveTest extends TestCase
     {
         file_put_contents(
             "{$this->directory}/sha256sums.txt",
-            hash('sha256', 'darwin') . "  mago-1.0.0-aarch64-apple-darwin.tar.gz\n",
+            hash('sha256', 'darwin') . "  sharp-1.0.0-aarch64-apple-darwin.tar.gz\n",
         );
 
         $this->expectExceptionObject(
             new RuntimeException(
-                "{$this->directory}/sha256sums.txt pins no SHA-256 for mago-1.0.0-x86_64-unknown-linux-gnu.tar.gz, so "
+                "{$this->directory}/sha256sums.txt pins no SHA-256 for sharp-1.0.0-x86_64-unknown-linux-gnu.tar.gz, so "
                 . 'its download cannot be verified.',
             ),
         );
 
-        MagoBinary::archiveChecksum("{$this->directory}/sha256sums.txt", 'mago-1.0.0-x86_64-unknown-linux-gnu.tar.gz');
+        MagoBinary::archiveChecksum("{$this->directory}/sha256sums.txt", 'sharp-1.0.0-x86_64-unknown-linux-gnu.tar.gz');
     }
 
     public function testAPackageWithoutTheReleaseFileIsRefused(): void
     {
         $this->expectExceptionObject(
             new RuntimeException(
-                "{$this->directory}/sha256sums.txt does not exist, so no mago download can be verified. Only a "
+                "{$this->directory}/sha256sums.txt does not exist, so no sharp download can be verified. Only a "
                 . 'heyjordanparker/mago-sharp release ships it: require a release version.',
             ),
         );
 
-        MagoBinary::archiveChecksum("{$this->directory}/sha256sums.txt", 'mago-1.0.0-x86_64-unknown-linux-gnu.tar.gz');
+        MagoBinary::archiveChecksum("{$this->directory}/sha256sums.txt", 'sharp-1.0.0-x86_64-unknown-linux-gnu.tar.gz');
     }
 
     /**
-     * A release archive as release.yml packs it with the system `tar`: the `mago-1.0.0-test` directory, holding the
+     * A release archive as release.yml packs it with the system `tar`: the `sharp-1.0.0-test` directory, holding the
      * binary the test wrote. The directory is deleted, so only the archive's extraction can bring it back.
      */
     private function archive(): string
     {
-        $archive = "{$this->directory}/mago-1.0.0-test.tar.gz";
+        $archive = "{$this->directory}/sharp-1.0.0-test.tar.gz";
         $log = "{$this->directory}/tar.log";
         $pipes = [];
         $process = proc_open(
-            ['tar', '-czf', $archive, '-C', $this->directory, 'mago-1.0.0-test'],
+            ['tar', '-czf', $archive, '-C', $this->directory, 'sharp-1.0.0-test'],
             [2 => ['file', $log, 'w']],
             $pipes,
         );
 
         self::assertIsResource($process);
         self::assertSame(0, proc_close($process), (string) file_get_contents($log));
-        unlink("{$this->directory}/mago-1.0.0-test/mago");
-        rmdir("{$this->directory}/mago-1.0.0-test");
+        unlink("{$this->directory}/sharp-1.0.0-test/sharp");
+        rmdir("{$this->directory}/sharp-1.0.0-test");
 
         return $archive;
     }

@@ -31,7 +31,7 @@ use function uniqid;
 use function unlink;
 
 /**
- * One vendor/ serves every platform it is mounted on: composer/bin/mago runs the binary of the platform it starts on,
+ * One vendor/ serves every platform it is mounted on: composer/bin/sharp runs the binary of the platform it starts on,
  * and downloads a missing platform's binary, checked against the SHA-256 the package pins, before it runs it.
  */
 final class LauncherTest extends TestCase
@@ -48,13 +48,13 @@ final class LauncherTest extends TestCase
         $this->package = "{$this->directory}/package";
         mkdir("{$this->package}/composer/bin/aarch64-apple-darwin", 0o755, true);
         mkdir("{$this->directory}/stubs");
-        mkdir("{$this->directory}/release/mago-9.9.9-" . self::LINUX, 0o755, true);
-        copy(dirname(__DIR__, 2) . '/mago/composer/bin/mago', "{$this->package}/composer/bin/mago");
-        chmod("{$this->package}/composer/bin/mago", 0o755);
+        mkdir("{$this->directory}/release/sharp-9.9.9-" . self::LINUX, 0o755, true);
+        copy(dirname(__DIR__, 2) . '/mago/composer/bin/sharp', "{$this->package}/composer/bin/sharp");
+        chmod("{$this->package}/composer/bin/sharp", 0o755);
         file_put_contents("{$this->package}/composer/bin/version", "9.9.9\n");
-        $this->executable("{$this->package}/composer/bin/aarch64-apple-darwin/mago", 'echo "darwin $*"');
-        $this->executable("{$this->directory}/release/mago-9.9.9-" . self::LINUX . '/mago', 'echo "linux $*"');
-        $this->execute(['tar', '-czf', "{$this->directory}/archive.tar.gz", '-C', "{$this->directory}/release", 'mago-9.9.9-' . self::LINUX], []);
+        $this->executable("{$this->package}/composer/bin/aarch64-apple-darwin/sharp", 'echo "darwin $*"');
+        $this->executable("{$this->directory}/release/sharp-9.9.9-" . self::LINUX . '/sharp', 'echo "linux $*"');
+        $this->execute(['tar', '-czf', "{$this->directory}/archive.tar.gz", '-C', "{$this->directory}/release", 'sharp-9.9.9-' . self::LINUX], []);
         $this->pin((string) hash_file('sha256', "{$this->directory}/archive.tar.gz"));
         $this->executable("{$this->directory}/stubs/ldd", 'echo "ldd (GNU libc) 2.36"');
         $this->executable(
@@ -94,10 +94,10 @@ final class LauncherTest extends TestCase
         self::assertSame(0, $status, $stderr);
         self::assertSame("linux one two\n", $stdout);
         self::assertSame(
-            'https://github.com/heyJordanParker/php-sharp/releases/download/v9.9.9/mago-9.9.9-' . self::LINUX . ".tar.gz\n",
+            'https://github.com/heyJordanParker/php-sharp/releases/download/v9.9.9/sharp-9.9.9-' . self::LINUX . ".tar.gz\n",
             file_get_contents("{$this->directory}/downloaded"),
         );
-        self::assertFileExists("{$this->package}/composer/bin/" . self::LINUX . '/mago');
+        self::assertFileExists("{$this->package}/composer/bin/" . self::LINUX . '/sharp');
         self::assertSame([], glob("{$this->package}/composer/bin/.download-*"));
     }
 
@@ -125,7 +125,7 @@ final class LauncherTest extends TestCase
         self::assertSame(75, $status, $stderr);
         self::assertSame('', $stdout);
         self::assertStringContainsString(
-            "Downloading mago's binary from https://github.com/heyJordanParker/php-sharp/releases/download/v9.9.9/mago-9.9.9-"
+            "Downloading sharp's binary from https://github.com/heyJordanParker/php-sharp/releases/download/v9.9.9/sharp-9.9.9-"
             . self::LINUX . '.tar.gz failed (curl exited 7). Run it again once the network answers.',
             $stderr,
         );
@@ -137,9 +137,9 @@ final class LauncherTest extends TestCase
         if (!is_dir("{$this->package}/composer/bin/{$triple}")) {
             mkdir("{$this->package}/composer/bin/{$triple}", 0o755, true);
         }
-        $this->executable("{$this->package}/composer/bin/{$triple}/mago", 'echo "this machine $*"');
+        $this->executable("{$this->package}/composer/bin/{$triple}/sharp", 'echo "this machine $*"');
 
-        [$status, $stdout] = $this->execute(["{$this->package}/composer/bin/mago", 'one', 'two'], []);
+        [$status, $stdout] = $this->execute(["{$this->package}/composer/bin/sharp", 'one', 'two'], []);
 
         self::assertSame(0, $status);
         self::assertSame("this machine one two\n", $stdout);
@@ -147,7 +147,7 @@ final class LauncherTest extends TestCase
 
     private function pin(string $checksum): void
     {
-        file_put_contents("{$this->package}/composer/sha256sums.txt", "{$checksum}  mago-9.9.9-" . self::LINUX . ".tar.gz\n");
+        file_put_contents("{$this->package}/composer/sha256sums.txt", "{$checksum}  sharp-9.9.9-" . self::LINUX . ".tar.gz\n");
     }
 
     private function executable(string $path, string $body): void
@@ -162,7 +162,7 @@ final class LauncherTest extends TestCase
         $this->executable("{$this->directory}/stubs/uname", "echo '{$uname}'");
 
         return $this->execute(
-            ["{$this->package}/composer/bin/mago", 'one', 'two'],
+            ["{$this->package}/composer/bin/sharp", 'one', 'two'],
             ['PATH' => implode(':', ["{$this->directory}/stubs", '/usr/bin', '/bin'])],
         );
     }

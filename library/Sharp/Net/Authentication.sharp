@@ -2,32 +2,42 @@ namespace Sharp.Net;
 
 import Sharp.Security.Secret;
 import Sharp.Time.Clock;
-import Sharp.Time.Duration;
 import Sharp.Time.Instant;
 
 // The signed-in user of a web app's visitors, spec section 27. A module binds it `singleton`, as it binds `Sessions`.
-// `signIn` sends the cookie `.Sharp.Auth`, which holds the user and when the sign-in ends, both stored encrypted under
-// `SHARP_KEYS` as a `Secret` field is, so a cookie the key ring did not encrypt, or cannot decrypt, counts as no user.
-// A sign-in lasts 14 days, and `user` signs the visitor in again for 14 days once fewer than 7 are left.
+// `signIn` sends the cookie `.Sharp.Auth`, which holds the user, when the sign-in was issued and when it ends, and
+// whether it persists, stored encrypted under `SHARP_KEYS` as a `Secret` field is, so a cookie the key ring did not
+// encrypt, or cannot decrypt, counts as no user. A sign-in ends at the `expiresUtc` of its `AuthenticationProperties`,
+// else the `expireTimeSpan` of the `AuthenticationOptions` after it, and only a persistent one outlives the browser
+// session. With `slidingExpiration`, `user` signs the visitor in again for the same span, with the same persistence,
+// once more than half of the span is gone.
 public final class Authentication
 {
     internal static string cookieName => ".Sharp.Auth";
 
-    private static Duration lifetime => Duration.ofDays(14);
-
-    private static Duration renewal => Duration.ofDays(7);
-
     public Authentication(
         private Clock clock,
+        private AuthenticationOptions options = new AuthenticationOptions(),
     ) {}
 
-    public void signIn(HttpContext context, string user)
-    {
-        const ends = this.clock.now().plus(Authentication.lifetime);
+    public void signIn(
+        HttpContext context,
+        string user,
+        AuthenticationProperties properties = new AuthenticationProperties(),
+    ) {
+        const issued = this.clock.now();
+        const ends = properties.expiresUtc ?? issued.plus(this.options.expireTimeSpan);
         context.response.cookie(
             Authentication.cookieName,
-            ProtectedCookie.protect(new AuthenticationCookie(new Secret<string>(user), new Secret<Instant>(ends))),
-            new CookieOptions(maxAge: Authentication.lifetime),
+            ProtectedCookie.protect(
+                new AuthenticationCookie(
+                    new Secret<string>(user),
+                    new Secret<Instant>(issued),
+                    new Secret<Instant>(ends),
+                    new Secret<bool>(properties.isPersistent),
+                ),
+            ),
+            new CookieOptions(maxAge: properties.isPersistent ? issued.until(ends) : null),
         );
     }
 
@@ -41,12 +51,17 @@ public final class Authentication
         ) {
             return null;
         }
-        const left = this.clock.now().until(held.expires.value);
-        if (left.nanoseconds <= 0) {
+        const now = this.clock.now();
+        if (now.until(held.expires.value).nanoseconds <= 0) {
             return null;
         }
-        if (left.nanoseconds < Authentication.renewal.nanoseconds) {
-            this.signIn(context, held.user.value);
+        const span = held.issued.value.until(held.expires.value);
+        if (this.options.slidingExpiration && held.issued.value.until(now).nanoseconds * 2 > span.nanoseconds) {
+            this.signIn(
+                context,
+                held.user.value,
+                new AuthenticationProperties(isPersistent: held.persistent.value, expiresUtc: now.plus(span)),
+            );
         }
 
         return held.user.value;

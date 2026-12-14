@@ -1,0 +1,14 @@
+namespace Sharp.Net;
+
+import Sharp.Time.Duration;
+
+// How `Authentication` ends a sign-in, as ASP.NET Core's cookie authentication options do. A sign-in lasts
+// `expireTimeSpan` from its issue unless its `AuthenticationProperties` name an end. With `slidingExpiration`, `user`
+// issues the sign-in again for the same span once more than half of it is gone.
+public struct AuthenticationOptions
+{
+    public AuthenticationOptions(
+        public Duration expireTimeSpan { get; } = Duration.ofDays(14),
+        public bool slidingExpiration { get; } = true,
+    ) {}
+}
