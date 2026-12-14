@@ -54,14 +54,14 @@ public class FakeCache : Cache
 
     public override async Bytes getOrCreate(
         string key,
-        Function<Bytes()> create,
+        Function<Async<Bytes>()> create,
         Duration? expiresAfter = null,
         List<string> tags = [],
     ) {
         if (await this.get(key) is Bytes value) {
             return value;
         }
-        const created = create();
+        const created = await create();
         await this.set(key, created, expiresAfter, tags);
 
         return created;

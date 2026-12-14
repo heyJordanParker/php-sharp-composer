@@ -22,7 +22,7 @@ public effect abstract class Cache
     // has the effects of `create`.
     public abstract async Bytes getOrCreate(
         string key,
-        Function<Bytes()> create,
+        Function<Async<Bytes>()> create,
         Duration? expiresAfter = null,
         List<string> tags = [],
     );

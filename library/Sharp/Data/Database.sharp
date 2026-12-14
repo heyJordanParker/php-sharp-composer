@@ -6,6 +6,9 @@ import Sharp.Internal;
 extern Internal.holdEmits uses none;
 extern Internal.releaseEmits uses Events;
 extern Internal.dropEmits uses none;
+extern Internal.scoped uses none;
+extern Internal.scopeValue uses none;
+extern Internal.unscope uses none;
 
 // A SQL database. A row is a `Map<string, Any?>`, which a struct's `parse` turns into a typed value. A module binds the
 // provider of its database, `SystemPostgresDatabase`, `SystemMySqlDatabase` or `SystemSqliteDatabase`, and a test
@@ -14,8 +17,6 @@ public effect abstract class Database
 {
     // How many times `transaction` runs a body that conflicts with another transaction before it throws.
     public const int ATTEMPTS = 5;
-
-    private bool open = false;
 
     // Every row.
     public abstract async List<Map<string, Any?>> query(string sql, List<Any?> parameters = []);
@@ -33,38 +34,36 @@ public effect abstract class Database
     // the database refuses the transaction because another one changed what it read, the whole body runs again, up to
     // `ATTEMPTS` times. Each `emit` of the body reaches the app's dispatcher once the transaction commits, and never
     // when it rolls back, and an exception a listener throws then leaves `transaction` with the transaction committed.
-    // A `transaction` inside a body runs in the open one. A body that `Clock.timeout` stops rolls back, and the rollback
+    // A `transaction` inside the call chain of a body runs in the open one, and a call another chain makes does not. A body that `Clock.timeout` stops rolls back, and the rollback
     // runs to its end before `timeout` returns.
     public async T transaction<T>(Function<Async<T>() uses Database, Events> body)
     {
-        if (this.open) {
+        const key = `transaction.${global.spl_object_id(this)}`;
+        if (Internal.scopeValue(key) != null) {
             return await body();
         }
         for (int attempt = 1;; attempt += 1) {
             await this.begin();
-            this.open = true;
             Internal.holdEmits();
-            Throwable? failed = null;
-            bool rolledBack = false;
+            const call = Internal.scoped(key, true, body());
+            bool committed = false;
+            bool settled = false;
             try {
-                const result = await body();
+                const result = await call;
                 await this.commit();
-                this.open = false;
+                committed = true;
+                settled = true;
                 Internal.releaseEmits();
 
                 return result;
             } catch (Throwable failure) {
-                failed = failure;
-            } finally {
-                if (this.open) {
-                    this.open = false;
-                    rolledBack = true;
-                    Internal.dropEmits();
-                    await this.rollback();
+                if (committed) {
+                    throw failure;
                 }
-            }
-            if (failed is Throwable failure) {
-                if (!rolledBack || !this.conflicted(failure)) {
+                settled = true;
+                Internal.dropEmits();
+                await this.rollback();
+                if (!this.conflicted(failure)) {
                     throw failure;
                 }
                 if (attempt == Database.ATTEMPTS) {
@@ -73,6 +72,12 @@ public effect abstract class Database
                         0,
                         failure,
                     );
+                }
+            } finally {
+                Internal.unscope(call);
+                if (!settled) {
+                    Internal.dropEmits();
+                    await this.rollback();
                 }
             }
         }
