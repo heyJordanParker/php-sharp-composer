@@ -7,5 +7,7 @@ import Attribute;
 [Attribute(Attribute.TARGET_PROPERTY)]
 public class OnDelete
 {
-    public OnDelete(public DeleteBehavior behavior { get; }) {}
+    public OnDelete(
+        public DeleteBehavior behavior { get; },
+    ) {}
 }

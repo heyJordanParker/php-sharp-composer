@@ -7,5 +7,7 @@ import Attribute;
 [Attribute(Attribute.TARGET_PROPERTY)]
 public class InverseProperty
 {
-    public InverseProperty(public string property { get; }) {}
+    public InverseProperty(
+        public string property { get; },
+    ) {}
 }

@@ -7,5 +7,7 @@ import Attribute;
 [Attribute(Attribute.TARGET_PARAMETER | Attribute.TARGET_PROPERTY)]
 public class Column
 {
-    public Column(public string name { get; }) {}
+    public Column(
+        public string name { get; },
+    ) {}
 }

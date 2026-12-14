@@ -7,5 +7,7 @@ import Attribute;
 [Attribute(Attribute.TARGET_PROPERTY)]
 public class ForeignKey
 {
-    public ForeignKey(public string name { get; }) {}
+    public ForeignKey(
+        public string name { get; },
+    ) {}
 }

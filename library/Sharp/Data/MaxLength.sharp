@@ -6,5 +6,7 @@ import Attribute;
 [Attribute(Attribute.TARGET_PARAMETER | Attribute.TARGET_PROPERTY)]
 public class MaxLength
 {
-    public MaxLength(public int length { get; }) {}
+    public MaxLength(
+        public int length { get; },
+    ) {}
 }

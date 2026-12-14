@@ -55,7 +55,9 @@ internal final class EntityModel
             const column = columns.firstOrNull(candidate => candidate.property.name == foreign);
             const bare = property.type.isNullable() ? property.type.nonNullable() : property.type;
             if (column == null || !(bare is Class<Object> target)) {
-                throw new ValueError(`${type.name()}.${property.name} needs a [ForeignKey] naming the property that holds the key.`);
+                throw new ValueError(
+                    `${type.name()}.${property.name} needs a [ForeignKey] naming the property that holds the key.`,
+                );
             }
             relations.add(new EntityRelation(property, target, column));
         }
