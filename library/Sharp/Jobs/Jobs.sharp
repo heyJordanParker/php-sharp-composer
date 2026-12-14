@@ -168,7 +168,8 @@ public final class Jobs
 
     // Enqueues each schedule's job for its latest due time since the schedule's last one, or since the worker started.
     // Each due time is claimed by its row in `sharp_scheduled`, whose primary key lets one worker insert it, so the job
-    // is enqueued once however many workers reach the time.
+    // is enqueued once however many workers reach the time. A claim deletes the schedule's earlier rows, so the table
+    // keeps one row a schedule, its last claimed due time.
     private async void enqueueDue()
     {
         const now = this.clock.now();
@@ -194,7 +195,8 @@ public final class Jobs
             : null;
 
     // Claims the due time `at` of the schedule `name` and enqueues its job when this call claimed it. The insert skips
-    // a key that exists, and gives the rows it added: 1 for the one worker that inserts the key.
+    // a key that exists, and gives the rows it added: 1 for the one worker that inserts the key, which then deletes the
+    // schedule's earlier due times in the same transaction.
     private async bool claim(string name, Object job, Instant at, Instant now)
     {
         const insert =
@@ -206,6 +208,7 @@ public final class Jobs
         if (await this.database.execute(insert, [name, at.epochSeconds]) != 1) {
             return false;
         }
+        await this.database.execute("DELETE FROM sharp_scheduled WHERE name = ? AND due_at < ?", [name, at.epochSeconds]);
         await this.store(job, at, now);
 
         return true;
