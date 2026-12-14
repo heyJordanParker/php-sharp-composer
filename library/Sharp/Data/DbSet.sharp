@@ -1,0 +1,26 @@
+namespace Sharp.Data;
+
+// The entities of one table that a `DbContext` tracks, as Entity Framework Core's `DbSet<T>`: `add` and `remove` change
+// what the next `saveChanges` writes, and `toList` reads every row of the table.
+public final class DbSet<T : Object>
+{
+    internal DbSet(
+        private DbContext context,
+        private Class<T> type,
+    ) {}
+
+    // Adds `entity`, and each entity its relations hold, for the next `saveChanges` to insert.
+    public void add(T entity)
+    {
+        this.context.track(entity, this.type);
+    }
+
+    // Marks `entity` for the next `saveChanges` to delete.
+    public void remove(T entity)
+    {
+        this.context.untrack(entity, this.type);
+    }
+
+    // Every row of the table as entities, which the context tracks: two reads of one key give one object.
+    public async List<T> toList() => this.context.loadAll(this.type);
+}

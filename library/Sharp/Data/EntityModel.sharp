@@ -1,0 +1,88 @@
+namespace Sharp.Data;
+
+import Sharp.Time.Date;
+import Sharp.Time.Instant;
+
+// What an entity class says about its table, read from its attributes as Entity Framework Core reads them: the table, the
+// columns of its stored properties, its key, the relations that point at other entities, and its indexes.
+internal final class EntityModel
+{
+    internal EntityModel(
+        internal Class<Object> type { get; },
+        internal string table { get; },
+        internal List<EntityColumn> columns { get; },
+        internal EntityColumn key { get; },
+        internal List<EntityRelation> relations { get; },
+        internal List<Index> indexes { get; },
+    ) {}
+
+    // The model of the class `type`, which names its table with `[Table]` and its key with `[Key]`.
+    internal static EntityModel of(Class<Object> type)
+    {
+        const tables = type.attributes<Table>();
+        if (tables.isEmpty()) {
+            throw new ValueError(`${type.name()} has no [Table]. Name its table: [Table("...")].`);
+        }
+        const primary = type.attributes<PrimaryKey>().firstOrNull(any => true)?.property;
+        List<EntityColumn> columns = [];
+        List<Property> references = [];
+        EntityColumn? key = null;
+        for (const property of type.properties()) {
+            if (property.isStatic || (property.getter() != null && property.setter() == null)) {
+                continue;
+            }
+            const declared = property.type;
+            const bare = declared.isNullable() ? declared.nonNullable() : declared;
+            if (EntityModel.isEntity(bare)) {
+                references.add(property);
+
+                continue;
+            }
+            if (bare.genericDefinition() == typeof(List)) {
+                continue;
+            }
+            const isKey = !property.attributes<Key>().isEmpty() || primary == property.name;
+            const name = property.attributes<Column>().firstOrNull(any => true)?.name ?? property.name;
+            const column = new EntityColumn(property, name, declared, isKey, EntityModel.fieldsOf(bare));
+            columns.add(column);
+            if (isKey) {
+                key = column;
+            }
+        }
+        List<EntityRelation> relations = [];
+        for (const property of references) {
+            const foreign = property.attributes<ForeignKey>().firstOrNull(any => true)?.name;
+            const column = columns.firstOrNull(candidate => candidate.property.name == foreign);
+            const bare = property.type.isNullable() ? property.type.nonNullable() : property.type;
+            if (column == null || !(bare is Class<Object> target)) {
+                throw new ValueError(`${type.name()}.${property.name} needs a [ForeignKey] naming the property that holds the key.`);
+            }
+            relations.add(new EntityRelation(property, target, column));
+        }
+
+        return new EntityModel(
+            type,
+            tables[0].name,
+            columns,
+            key ?? throw new ValueError(`${type.name()} has no key. Mark it: [Key].`),
+            relations,
+            type.attributes<Index>(),
+        );
+    }
+
+    // Whether `type` is a class that names its table.
+    internal static bool isEntity(Class<Any?> type) => !type.attributes<Table>().isEmpty();
+
+    // The properties of the struct `type` that its columns hold, none for a type a column holds whole.
+    private static List<Property> fieldsOf(Class<Any?> type) =>
+        type == typeof(Instant) || type == typeof(Date) || type == typeof(Decimal) || !type.isStruct()
+            ? []
+            : type.properties().filter(field => !field.isStatic);
+
+    // Every column of the table the entity's properties are stored in, in property order.
+    internal List<string> columnNames() => this.columns.flatMap(column => column.columnNames());
+
+    // The relation that holds `column`'s key, or null.
+    internal EntityRelation? relationOf(EntityColumn column) =>
+        this.relations.firstOrNull(relation => relation.foreignKey.name == column.name);
+}

@@ -1,0 +1,11 @@
+namespace Sharp.Data;
+
+import Attribute;
+
+// As Entity Framework Core's `[PrimaryKey]` reads: on an entity class, the property that is its primary key, as `[Key]`
+// on the property says.
+[Attribute(Attribute.TARGET_CLASS)]
+public class PrimaryKey
+{
+    public PrimaryKey(public string property { get; }) {}
+}
