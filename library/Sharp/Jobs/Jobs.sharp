@@ -208,7 +208,10 @@ public final class Jobs
         if (await this.database.execute(insert, [name, at.epochSeconds]) != 1) {
             return false;
         }
-        await this.database.execute("DELETE FROM sharp_scheduled WHERE name = ? AND due_at < ?", [name, at.epochSeconds]);
+        await this.database.execute("DELETE FROM sharp_scheduled WHERE name = ? AND due_at < ?", [
+            name,
+            at.epochSeconds,
+        ]);
         await this.store(job, at, now);
 
         return true;
