@@ -81,15 +81,17 @@ public final class Jobs
     {
         const type = Class.of(job);
         const locked = this.database is SystemSqliteDatabase ? "" : " FOR UPDATE";
-        const state =
-            this.database.queryFirst(`SELECT id FROM sharp_jobs WHERE id = ?${locked}`, [after.value]) is null
-                ? "queued"
-                : "awaiting";
+        const state = this.database.queryFirst(`SELECT id FROM sharp_jobs WHERE id = ?${locked}`, [
+                after.value,
+            ]) is null ? "queued" : "awaiting";
 
-        return this.insert(
-            "INSERT INTO sharp_jobs (event, payload, run_at, attempts, state, parent_id) VALUES (?, ?, ?, 0, ?, ?)",
-            [type.name(), Json.encode(type.encode(job)), now.epochSeconds, state, after.value],
-        );
+        return this.insert("INSERT INTO sharp_jobs (event, payload, run_at, attempts, state, parent_id) VALUES (?, ?, ?, 0, ?, ?)", [
+            type.name(),
+            Json.encode(type.encode(job)),
+            now.epochSeconds,
+            state,
+            after.value,
+        ]);
     }
 
     // Runs the `INSERT` `sql` and gives the id of the row it stored, 0 when it stored none.
@@ -114,10 +116,11 @@ public final class Jobs
         const payload = Json.encode(type.encode(job));
         const uniqueFor = this.policy(type)[2];
         if (uniqueFor is null) {
-            return new JobId(this.insert(
-                "INSERT INTO sharp_jobs (event, payload, run_at, attempts, state) VALUES (?, ?, ?, 0, 'queued')",
-                [type.name(), payload, at.epochSeconds],
-            ));
+            return new JobId(this.insert("INSERT INTO sharp_jobs (event, payload, run_at, attempts, state) VALUES (?, ?, ?, 0, 'queued')", [
+                type.name(),
+                payload,
+                at.epochSeconds,
+            ]));
         }
         const key = global.hash("sha256", `${type.name()}|${payload}`);
         if (this.database is SystemMySqlDatabase) {
@@ -125,17 +128,27 @@ public final class Jobs
                 throw new RuntimeException(`Jobs.enqueue: the lock of ${type.name()} was not taken in 30 seconds`);
             }
             try {
-                return new JobId(
-                    this.database.transaction(() => this.storeUnique(key, type.name(), payload, at, now, uniqueFor)),
-                );
+                return new JobId(this.database.transaction(() => this.storeUnique(
+                    key,
+                    type.name(),
+                    payload,
+                    at,
+                    now,
+                    uniqueFor,
+                )));
             } finally {
                 this.database.scalar("SELECT RELEASE_LOCK(?)", [key]);
             }
         }
 
-        return new JobId(
-            this.database.transaction(() => this.storeUnique(key, type.name(), payload, at, now, uniqueFor)),
-        );
+        return new JobId(this.database.transaction(() => this.storeUnique(
+            key,
+            type.name(),
+            payload,
+            at,
+            now,
+            uniqueFor,
+        )));
     }
 
     // Stores the row of the event `eventName` unless a queued or running row of the same event and payload is younger
@@ -150,17 +163,17 @@ public final class Jobs
         }
         const from = this.database is SystemMySqlDatabase ? " FROM DUAL" : "";
         const pending = "event = ? AND payload = ? AND state IN ('queued', 'running') AND run_at > ?";
-        const id = this.insert(
-            `INSERT INTO sharp_jobs (event, payload, run_at, attempts, state) SELECT ?, ?, ?, 0, 'queued'${from} WHERE NOT EXISTS (SELECT 1 FROM sharp_jobs WHERE ${pending})`,
-            [eventName, payload, at.epochSeconds, eventName, payload, now.epochSeconds - uniqueFor],
-        );
+        const id =
+            this.insert(
+                `INSERT INTO sharp_jobs (event, payload, run_at, attempts, state) SELECT ?, ?, ?, 0, 'queued'${from} WHERE NOT EXISTS (SELECT 1 FROM sharp_jobs WHERE ${pending})`,
+                [eventName, payload, at.epochSeconds, eventName, payload, now.epochSeconds - uniqueFor],
+            );
 
-        return id != 0
-            ? id
-            : global.intval(this.database.scalar(
-                `SELECT MIN(id) FROM sharp_jobs WHERE ${pending}`,
-                [eventName, payload, now.epochSeconds - uniqueFor],
-            ));
+        return id != 0 ? id : global.intval(this.database.scalar(`SELECT MIN(id) FROM sharp_jobs WHERE ${pending}`, [
+                eventName,
+                payload,
+                now.epochSeconds - uniqueFor,
+            ]));
     }
 
     // The attempts, the delays and the seconds of uniqueness the class `type` of an event writes with `[AutomaticRetry]`
@@ -346,7 +359,9 @@ public final class Jobs
     private void finish(int id)
     {
         this.database.execute("DELETE FROM sharp_jobs WHERE id = ?", [id]);
-        this.database.execute("UPDATE sharp_jobs SET state = 'queued' WHERE parent_id = ? AND state = 'awaiting'", [id]);
+        this.database.execute("UPDATE sharp_jobs SET state = 'queued' WHERE parent_id = ? AND state = 'awaiting'", [
+            id,
+        ]);
     }
 
     // Runs the listeners of the stored event, each on a new object whose services the container builds in a scope of
@@ -426,8 +441,8 @@ public final class Jobs
             this.database is SystemSqliteDatabase
                 ? "SELECT COUNT(*) FROM pragma_table_info('sharp_jobs') WHERE name = 'parent_id'"
                 : `SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = ${this.database is SystemMySqlDatabase
-                    ? "DATABASE()"
-                    : "current_schema()"} AND table_name = 'sharp_jobs' AND column_name = 'parent_id'`;
+                        ? "DATABASE()"
+                        : "current_schema()"} AND table_name = 'sharp_jobs' AND column_name = 'parent_id'`;
         if (global.intval(this.database.scalar(named)) > 0) {
             return;
         }
