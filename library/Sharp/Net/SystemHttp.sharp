@@ -22,7 +22,7 @@ public effect class SystemHttp : Http
         if (request.timeout is Duration timeout) {
             milliseconds = timeout.nanoseconds / 1_000_000;
         }
-        string payload = `${request.method.value}\n${request.url}\n${milliseconds}\n`;
+        string payload = `http\n${request.method.value}\n${request.url}\n${milliseconds}\n`;
         for (const [name, value] of request.headers) {
             payload = payload + `${name}: ${value}\n`;
         }

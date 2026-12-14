@@ -1,10 +1,17 @@
 namespace Sharp.Testing;
 
+import Sharp.Async;
+import Sharp.Internal;
 import Sharp.Time.Clock;
 import Sharp.Time.Duration;
 import Sharp.Time.Instant;
+import Sharp.Time.TimedOut;
 
-// A clock for tests that reads `at` until the test or a `sleep` moves it. `sleep` returns at once.
+extern Internal.suspend uses Clock;
+extern Internal.timeout uses Clock;
+
+// A clock for tests that reads `at` until the test or a `sleep` moves it. `sleep` returns at once, and a `sleep` that
+// passes the limit of a `timeout` moves the clock to the limit and stops the call there.
 public class FakeClock : Clock
 {
     public Instant at {
@@ -17,6 +24,9 @@ public class FakeClock : Clock
         get;
         private set;
     } = [];
+
+    // The limits of the `timeout`s that run, in `timestamp()`s, the outermost first.
+    private List<int> limits = [];
 
     public FakeClock(Instant at)
     {
@@ -44,12 +54,37 @@ public class FakeClock : Clock
         return new Duration(elapsed);
     }
 
-    public override void sleep(Duration duration)
+    public override async void sleep(Duration duration)
     {
         if (duration.nanoseconds < 0) {
             throw new ValueError("FakeClock.sleep: the duration is negative");
         }
         this.slept.add(duration);
+        const target = this.timestamp() + duration.nanoseconds;
+        if (this.limits.isNotEmpty() && this.limits.min() < target) {
+            const limit = this.limits.min();
+            const outermost = this.limits.indexOf(limit) ?? 0;
+            this.advance(new Duration(limit - this.timestamp()));
+            Internal.suspend(`expire\n${this.limits.count() - 1 - outermost}`);
+        }
         this.advance(duration);
+    }
+
+    public override async Result<T, TimedOut> timeout<T>(Duration limit, Async<T> call)
+    {
+        if (limit.nanoseconds < 0) {
+            throw new ValueError("FakeClock.timeout: the limit is negative");
+        }
+        this.limits.add(this.timestamp() + limit.nanoseconds);
+        try {
+            const outcome = Internal.timeout(call, -1);
+            if (outcome[0]) {
+                return Result.Ok(outcome[1]);
+            }
+
+            return Result.Err(new TimedOut());
+        } finally {
+            this.limits.removeLast();
+        }
     }
 }

@@ -1,5 +1,7 @@
 namespace Sharp.Time;
 
+import Sharp.Async;
+
 // The clock. A module binds `SystemClock`, the machine's, and a test passes a `Sharp.Testing.FakeClock`.
 public effect abstract class Clock
 {
@@ -11,5 +13,9 @@ public effect abstract class Clock
     // The time since a `timestamp()`.
     public abstract Duration elapsedSince(int start);
 
-    public abstract void sleep(Duration duration);
+    public abstract async void sleep(Duration duration);
+
+    // Runs `call` and gives its result, or `Err(TimedOut)` when `limit` passes first. The call stops at its next
+    // `await` and its `finally` blocks and `dispose` run, with each `await` in them, before `timeout` returns.
+    public abstract async Result<T, TimedOut> timeout<T>(Duration limit, Async<T> call);
 }

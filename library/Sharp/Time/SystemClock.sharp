@@ -1,7 +1,12 @@
 namespace Sharp.Time;
 
 import DateTimeImmutable;
+import Sharp.Async;
 import Sharp.Interop.PhpDates;
+import Sharp.Internal;
+
+extern Internal.suspend uses Clock;
+extern Internal.timeout uses Clock;
 
 // The machine's clock.
 public effect class SystemClock : Clock
@@ -23,14 +28,27 @@ public effect class SystemClock : Clock
         return new Duration(elapsed);
     }
 
-    public override void sleep(Duration duration)
+    public override async void sleep(Duration duration)
     {
         if (duration.nanoseconds < 0) {
             throw new ValueError("Clock.sleep: the duration is negative");
         }
-        const microseconds = duration.nanoseconds / 1_000;
-        if (microseconds > 0) {
-            global.usleep(microseconds);
+        const milliseconds = (duration.nanoseconds + 999_999) / 1_000_000;
+        if (milliseconds > 0) {
+            Internal.suspend(`sleep\n${milliseconds}`);
         }
+    }
+
+    public override async Result<T, TimedOut> timeout<T>(Duration limit, Async<T> call)
+    {
+        if (limit.nanoseconds < 0) {
+            throw new ValueError("Clock.timeout: the limit is negative");
+        }
+        const outcome = Internal.timeout(call, limit.nanoseconds);
+        if (outcome[0]) {
+            return Result.Ok(outcome[1]);
+        }
+
+        return Result.Err(new TimedOut());
     }
 }
