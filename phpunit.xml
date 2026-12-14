@@ -6,7 +6,7 @@
          colors="true"
 >
     <testsuites>
-        <testsuite name="mago's binary install">
+        <testsuite name="sharp's binary install">
             <directory suffix="Test.php">tests</directory>
         </testsuite>
     </testsuites>
