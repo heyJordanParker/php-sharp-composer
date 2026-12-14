@@ -91,7 +91,8 @@ public effect class SystemFiles : Files
         }
     }
 
-    public override async int? size(string path) => global.is_file(path) && global.filesize(path) is int size ? size : null;
+    public override async int? size(string path) =>
+        global.is_file(path) && global.filesize(path) is int size ? size : null;
 
     public override async Instant? lastModified(string path) =>
         global.file_exists(path) && global.filemtime(path) is int time ? new Instant(time) : null;
