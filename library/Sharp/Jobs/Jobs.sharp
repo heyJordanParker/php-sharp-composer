@@ -3,9 +3,11 @@ namespace Sharp.Jobs;
 import PDOException;
 import RuntimeException;
 import Sharp.Data.Database;
+import Sharp.Data.MigrationBuilder;
 import Sharp.Data.PostgresDatabase;
 import Sharp.Data.SystemMySqlDatabase;
 import Sharp.Data.SystemSqliteDatabase;
+import Sharp.Data.TableBuilder;
 import Sharp.Encoding.Json;
 import Sharp.Encoding.JsonValue;
 import Sharp.IO.Console;
@@ -419,56 +421,30 @@ public final class Jobs
             : throw new RuntimeException(`Jobs: the payload of ${eventName} gave no event`);
     }
 
-    // Creates the tables `sharp_jobs` and `sharp_scheduled` in the types of `database`, and leaves ones that exist as
-    // they are. An app calls it from one of its migrations under `app/Migrations/`, which run with the migration role's
+    // Records the tables `sharp_jobs` and `sharp_scheduled` in `schema`, which `Migrations` writes in the types of the app's
+    // database. An app calls it from one of its migrations under `app/Migrations/`, which run with the migration role's
     // rights, so `enqueue` and `work` run no DDL.
-    public static void install(Database database)
+    public static void install(MigrationBuilder schema)
     {
-        if (database is SystemMySqlDatabase) {
-            database.execute(
-                "CREATE TABLE IF NOT EXISTS sharp_jobs (id BIGINT AUTO_INCREMENT PRIMARY KEY, event VARCHAR(255) NOT NULL, payload LONGTEXT NOT NULL, run_at BIGINT NOT NULL, attempts INT NOT NULL DEFAULT 0, state VARCHAR(16) NOT NULL, taken_at BIGINT NULL, error TEXT NULL, parent_id BIGINT NULL, INDEX sharp_jobs_due (state, run_at), INDEX sharp_jobs_parent (parent_id))",
-            );
-            database.execute(
-                "CREATE TABLE IF NOT EXISTS sharp_scheduled (name VARCHAR(255) NOT NULL, due_at BIGINT NOT NULL, PRIMARY KEY (name, due_at))",
-            );
-        } else {
-            const key = database is PostgresDatabase ? "BIGSERIAL PRIMARY KEY" : "INTEGER PRIMARY KEY AUTOINCREMENT";
-            database.execute(
-                `CREATE TABLE IF NOT EXISTS sharp_jobs (id ${key}, event TEXT NOT NULL, payload TEXT NOT NULL, run_at BIGINT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL, taken_at BIGINT, error TEXT, parent_id BIGINT)`,
-            );
-            database.execute("CREATE INDEX IF NOT EXISTS sharp_jobs_due ON sharp_jobs (state, run_at)");
-            Jobs.addParent(database);
-            database.execute("CREATE INDEX IF NOT EXISTS sharp_jobs_parent ON sharp_jobs (parent_id)");
-            database.execute(
-                "CREATE TABLE IF NOT EXISTS sharp_scheduled (name TEXT NOT NULL, due_at BIGINT NOT NULL, PRIMARY KEY (name, due_at))",
-            );
-        }
-        if (database is SystemMySqlDatabase) {
-            Jobs.addParent(database);
-        }
-    }
-
-    // Adds `parent_id` to a `sharp_jobs` that an earlier version made, with its index on MySQL, which has no `IF NOT EXISTS`
-    // for a column. A migration that adds it at the same moment wins, and this one finds the column there.
-    private static void addParent(Database database)
-    {
-        const named =
-            database is SystemSqliteDatabase
-                ? "SELECT COUNT(*) FROM pragma_table_info('sharp_jobs') WHERE name = 'parent_id'"
-                : `SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = ${database is SystemMySqlDatabase
-                        ? "DATABASE()"
-                        : "current_schema()"} AND table_name = 'sharp_jobs' AND column_name = 'parent_id'`;
-        if (global.intval(database.scalar(named)) > 0) {
-            return;
-        }
-        const index = database is SystemMySqlDatabase ? ", ADD INDEX sharp_jobs_parent (parent_id)" : "";
-        try {
-            database.execute(`ALTER TABLE sharp_jobs ADD COLUMN parent_id BIGINT NULL${index}`);
-        } catch (Throwable thrown) {
-            if (global.intval(database.scalar(named)) == 0) {
-                throw thrown;
-            }
-        }
+        schema.createTable("sharp_jobs", (TableBuilder table) => {
+            table.column<int>("id", generated: true);
+            table.column<string>("event", maxLength: 255);
+            table.column<string>("payload");
+            table.column<int>("run_at");
+            table.column<int>("attempts");
+            table.column<string>("state", maxLength: 16);
+            table.column<int?>("taken_at");
+            table.column<string?>("error");
+            table.column<int?>("parent_id");
+            table.primaryKey(["id"]);
+        });
+        schema.createIndex("sharp_jobs", ["state", "run_at"], name: "sharp_jobs_due");
+        schema.createIndex("sharp_jobs", ["parent_id"], name: "sharp_jobs_parent");
+        schema.createTable("sharp_scheduled", (TableBuilder table) => {
+            table.column<string>("name", maxLength: 255);
+            table.column<int>("due_at");
+            table.primaryKey(["name", "due_at"]);
+        });
     }
 
     // The error for a statement that failed because `sharp_jobs` or `sharp_scheduled` does not exist: PostgreSQL's
@@ -493,7 +469,7 @@ public final class Jobs
 
     private static RuntimeException notInstalled(string table, PDOException failure) =>
         new RuntimeException(
-            `Jobs: the table ${table} does not exist. Call Jobs.install(database) from a migration in app/Migrations/.`,
+            `Jobs: the table ${table} does not exist. Call Jobs.install(schema) from a migration in app/Migrations/.`,
             0,
             failure,
         );
