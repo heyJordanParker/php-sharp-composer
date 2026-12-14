@@ -6,9 +6,9 @@ import Sharp.Encoding.Json;
 import Sharp.Interop.PhpDates;
 
 // Writes each record at or above the minimum level as one JSON line to standard error, with its `timestamp`, `level`,
-// `message`, `fields` and `exception`. The minimum level is the environment variable `LOG_LEVEL`, read once when the
-// logger is built: one of `Trace`, `Debug`, `Information`, `Warning`, `Error` and `Critical`, `Information` when it is
-// not set.
+// `message`, `fields` and `exception`. The minimum level is the constructor's. The library's module builds it from the
+// environment variable `LOG_LEVEL`, one of `Trace`, `Debug`, `Information`, `Warning`, `Error` and `Critical`,
+// `Information` when it is not set, so an unknown name stops the app's start with `level`'s ValueError.
 public effect class SystemLogger : Logger
 {
     private static List<LogLevel> order = [
@@ -20,9 +20,9 @@ public effect class SystemLogger : Logger
         LogLevel.Critical,
     ];
 
-    private LogLevel? minimum = null;
-
     private SplFileObject? stream = null;
+
+    public SystemLogger(private LogLevel minimum) { }
 
     public override void trace(string message, Map<string, Any> fields = [:])
     {
@@ -56,8 +56,7 @@ public effect class SystemLogger : Logger
 
     private void write(LogLevel level, string message, Map<string, Any> fields, Throwable? exception)
     {
-        const minimum = this.minimum ??= SystemLogger.minimumLevel();
-        if (SystemLogger.rank(level) < SystemLogger.rank(minimum)) {
+        if (SystemLogger.rank(level) < SystemLogger.rank(this.minimum)) {
             return;
         }
         Map<string, Any?> line = ["timestamp": new DateTimeImmutable("now").toInstant().toString()];
@@ -70,14 +69,8 @@ public effect class SystemLogger : Logger
 
     private static int rank(LogLevel level) => SystemLogger.order.indexOf(level) ?? 0;
 
-    private static LogLevel minimumLevel()
-    {
-        const name = global.getenv("LOG_LEVEL");
-
-        return name is string text ? SystemLogger.level(text) : LogLevel.Information;
-    }
-
-    private static LogLevel level(string name)
+    // The level `name` names, or throws a ValueError when it is not one of the six levels.
+    public static LogLevel level(string name)
     {
         for (const level of SystemLogger.order) {
             if (level.name == name) {
