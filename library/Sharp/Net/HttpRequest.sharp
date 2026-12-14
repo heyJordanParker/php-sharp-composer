@@ -10,8 +10,10 @@ import Sharp.Time.Duration;
 // keeps its first pair, RFC 6265 section 5.4. The header is parsed the first time `cookies` is read, and the result
 // is kept for the rest of the request, so a request whose handler never reads `cookies` parses nothing. `form` is the fields of a form php-http served, as `Query.values` gives
 // query text, and `files` its uploaded files. `remoteAddress` is the address of the TCP peer that sent a request
-// php-http served, as `$_SERVER['REMOTE_ADDR']` holds it, and no header is read for it, so behind a proxy it is the
-// proxy's. A request `Http.send` sends leaves it empty.
+// php-http served, as `$_SERVER['REMOTE_ADDR']` holds it, and the client's address once a known proxy forwards the
+// request: php-http reads `X-Forwarded-For` from the right, as ASP.NET Core's forwarded headers do, when the peer is
+// one of mago.toml's `[server]` `known-proxies` or in one of its `known-networks`, applying at most `forward-limit`
+// entries. A request `Http.send` sends leaves it empty.
 public struct HttpRequest
 {
     public HttpHeaders headers { get; }
