@@ -10,6 +10,7 @@ import PDOStatement;
 internal class DatabaseConnection<TConnection : PDO>
 {
     private TConnection? opened = null;
+    private Map<string, PDOStatement> prepared = [:];
 
     public DatabaseConnection(
         private Function<TConnection() uses Database> open,
@@ -36,11 +37,13 @@ internal class DatabaseConnection<TConnection : PDO>
 
     public void commit()
     {
+        this.prepared = [:];
         this.connected().commit();
     }
 
     public void rollback()
     {
+        this.prepared = [:];
         this.connected().rollBack();
     }
 
@@ -62,8 +65,18 @@ internal class DatabaseConnection<TConnection : PDO>
 
     private PDOStatement run(string member, string sql, List<Any?> parameters)
     {
-        if (this.connected().prepare(sql) is not PDOStatement statement) {
+        const connection = this.connected();
+        const kept = this.prepared.get(sql);
+        if (kept != null) {
+            kept.execute(parameters);
+
+            return kept;
+        }
+        if (connection.prepare(sql) is not PDOStatement statement) {
             throw new RuntimeException(`${member}: the database cannot run "${sql}"`);
+        }
+        if (connection.inTransaction()) {
+            this.prepared.set(sql, statement);
         }
         statement.execute(parameters);
 

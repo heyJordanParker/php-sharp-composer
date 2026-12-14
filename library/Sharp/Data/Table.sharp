@@ -1,0 +1,12 @@
+namespace Sharp.Data;
+
+import Attribute;
+
+// Spec section 25, as Entity Framework Core's `[Table]` reads: on an entity class, the name of its table.
+[Attribute(Attribute.TARGET_CLASS)]
+public class Table
+{
+    public Table(
+        public string name { get; },
+    ) {}
+}
