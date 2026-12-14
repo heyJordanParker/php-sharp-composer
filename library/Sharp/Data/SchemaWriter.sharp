@@ -118,6 +118,8 @@ internal final class SchemaWriter
     }
 
     // The type the database stores the column's kind in, as measured on SQLite 3.54.1, MySQL 8.4 and PostgreSQL 17.
+    // A `string` with no `maxLength` is `LONGTEXT` on MySQL, as Pomelo, EF Core's MySQL provider, maps one with no
+    // `[MaxLength]`: `TEXT` there holds 65,535 bytes.
     private string typeSql(ColumnDefinition column)
     {
         const kind = column.kind;
@@ -138,7 +140,7 @@ internal final class SchemaWriter
             return this.mysql() ? "TINYINT(1)" : "BOOLEAN";
         }
         if (kind == ColumnKind.Text) {
-            return length is int limit ? `VARCHAR(${limit})` : "TEXT";
+            return length is int limit ? `VARCHAR(${limit})` : this.mysql() ? "LONGTEXT" : "TEXT";
         }
         if (kind == ColumnKind.Instant) {
             return this.mysql() ? "DATETIME(6)" : "TIMESTAMPTZ";
