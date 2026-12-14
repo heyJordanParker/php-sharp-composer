@@ -47,6 +47,28 @@ public effect class SystemCache : Cache
         this.run("Cache.remove", key, "DELETE FROM cache_tags WHERE key = ?");
     }
 
+    // One `INSERT … ON CONFLICT DO UPDATE … RETURNING` statement, which SQLite runs under its one write lock: a key that
+    // is missing or expired takes `by` and the new expiry, a live number takes `by` and keeps its expiry, and a live
+    // value that is no number is left as it is and gives no row.
+    public override async int increment(string key, int by = 1, Duration? expiresAfter = null)
+    {
+        const now = global.time();
+        const expires = expiresAfter is Duration after ? now + after.seconds : null;
+        const expired = "cache.expires IS NOT NULL AND cache.expires <= ?";
+        const found =
+            this.run(
+                "Cache.increment",
+                key,
+                `INSERT INTO cache (key, value, expires) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value = CASE WHEN ${expired} THEN excluded.value ELSE CAST(CAST(cache.value AS INTEGER) + CAST(excluded.value AS INTEGER) AS TEXT) END, expires = CASE WHEN ${expired} THEN excluded.expires ELSE cache.expires END WHERE (${expired}) OR CAST(CAST(cache.value AS INTEGER) AS TEXT) = CAST(cache.value AS TEXT) RETURNING CAST(value AS INTEGER)`,
+                [global.strval(by), expires, now, now, now],
+            );
+        if (found.fetchColumn() is int total) {
+            return total;
+        }
+
+        throw new UnexpectedValueException(`Cache.increment: the value of "${key}" is no number`);
+    }
+
     public override async void removeByTag(string tag)
     {
         if (tag == "") {
