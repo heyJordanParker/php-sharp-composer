@@ -12,7 +12,9 @@ import Sharp.Internal;
 // pattern's `{name}` segments first, then the URL's query, then the body's
 // fields, a form's or an `application/json` object's, and the first source that holds a name wins. It returns the
 // `HttpResponse` that `Routes` writes: its status, each header and its body. A call that answers nothing writes the
-// status 404, or 405 once a pattern matched the path under another method. A POST, PUT, PATCH or DELETE whose body is
+// status 404, or 405 once a pattern matched the path under another method, unless `fallback` answers it. A route's
+// pattern takes the templates `RoutePath` names: `{page?}`, `{**path}` and `{slug:regex(...)}`, and a `{name}` segment
+// that its field's type can't read matches no route, so the next route is tried. A POST, PUT, PATCH or DELETE whose body is
 // no `application/json` is a form post, and it must carry the request token `Antiforgery.tokens` gave its page, in the
 // form field or the header the tokens name, or the call writes 400 as problem details, RFC 9457, with the title "The
 // antiforgery token is missing or invalid." A call whose struct can't read the values writes 400 as problem details
@@ -33,21 +35,39 @@ public final class Routes
     }
 
     public Routes get<TRoute : Object>(RoutePath<TRoute> path, Function<HttpResponse(HttpContext, TRoute)> handler) =>
-        this.route(HttpMethod.Get, path, handler);
+        this.route([HttpMethod.Get], path, handler);
 
     public Routes post<TRoute : Object>(RoutePath<TRoute> path, Function<HttpResponse(HttpContext, TRoute)> handler) =>
-        this.route(HttpMethod.Post, path, handler);
+        this.route([HttpMethod.Post], path, handler);
 
     public Routes put<TRoute : Object>(RoutePath<TRoute> path, Function<HttpResponse(HttpContext, TRoute)> handler) =>
-        this.route(HttpMethod.Put, path, handler);
+        this.route([HttpMethod.Put], path, handler);
 
     public Routes patch<TRoute : Object>(RoutePath<TRoute> path, Function<HttpResponse(HttpContext, TRoute)> handler) =>
-        this.route(HttpMethod.Patch, path, handler);
+        this.route([HttpMethod.Patch], path, handler);
 
     public Routes delete<TRoute : Object>(
         RoutePath<TRoute> path,
         Function<HttpResponse(HttpContext, TRoute)> handler,
-    ) => this.route(HttpMethod.Delete, path, handler);
+    ) => this.route([HttpMethod.Delete], path, handler);
+
+    // One route for each of `methods`, as `get` registers one for GET: the same path, handler and values, answered under
+    // any method the list holds.
+    public Routes map<TRoute : Object>(
+        List<HttpMethod> methods,
+        RoutePath<TRoute> path,
+        Function<HttpResponse(HttpContext, TRoute)> handler,
+    ) => this.route(methods, path, handler);
+
+    // Answers the request with `handler`'s response when no route answered it, whatever its path and method, so it comes
+    // last: it returns `void`, and no route can follow it.
+    public void fallback(Function<HttpResponse(HttpContext)> handler)
+    {
+        if (!this.answered) {
+            this.answered = true;
+            this.deliver(handler(this.context));
+        }
+    }
 
     // Runs `filter` when no route answered yet and the path starts with `prefix`, and writes the response it returns.
     // Its `next` maps the group's routes, each a whole path under `prefix`, and returns the response of the one that
@@ -88,7 +108,7 @@ public final class Routes
     }
 
     private Routes route<TRoute : Object>(
-        HttpMethod method,
+        List<HttpMethod> methods,
         RoutePath<TRoute> path,
         Function<HttpResponse(HttpContext, TRoute)> handler,
     ) {
@@ -100,11 +120,12 @@ public final class Routes
         if (this.answered) {
             return this;
         }
-        const values = this.values(path.pattern);
-        if (values is not null && this.context.request.method != method) {
+        const values = path.values(this.path());
+        const allowed = methods.contains(this.context.request.method);
+        if (values is not null && !allowed) {
             this.elsewhere = true;
         }
-        if (values is null || this.context.request.method != method) {
+        if (values is null || !allowed) {
             this.refuse();
 
             return this;
@@ -149,27 +170,6 @@ public final class Routes
         if (response.body.length() > 0) {
             this.context.response.write(response.body.data);
         }
-    }
-
-    // The text each `{name}` segment of `pattern` takes from the path, or null when the path doesn't match it.
-    private Map<int|string, Any?>? values(string pattern)
-    {
-        const wanted = pattern.split("/");
-        const given = this.path().split("/");
-        if (wanted.count() != given.count()) {
-            return null;
-        }
-        Map<int|string, Any?> values = [:];
-        for (let index = 0; index < wanted.count(); index++) {
-            const segment = wanted[index];
-            if (segment.startsWith("{") && segment.endsWith("}")) {
-                values[segment.substring(1, segment.length() - 1)] = Url.decode(given[index]);
-            } else if (segment != given[index]) {
-                return null;
-            }
-        }
-
-        return values;
     }
 
     private string path() => Url.parse(this.context.request.url).ok()?.path ?? "";
