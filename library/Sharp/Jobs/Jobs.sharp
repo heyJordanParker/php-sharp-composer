@@ -58,7 +58,11 @@ public final class Jobs
     {
         const now = this.clock.now();
 
-        return await this.store(job as Object ?? throw new ValueError("Jobs.enqueue: the job is no event"), at ?? now, now);
+        return await this.store(
+            job as Object ?? throw new ValueError("Jobs.enqueue: the job is no event"),
+            at ?? now,
+            now,
+        );
     }
 
     // Stores `job`, an event, to run its listeners once the job `after` has succeeded, and gives its id. The row is
@@ -169,7 +173,9 @@ public final class Jobs
                 [eventName, payload, at.epochSeconds, eventName, payload, now.epochSeconds - uniqueFor],
             );
 
-        return id != 0 ? id : global.intval(await this.database.scalar(`SELECT MIN(id) FROM sharp_jobs WHERE ${pending}`, [
+        return id != 0
+            ? id
+            : global.intval(await this.database.scalar(`SELECT MIN(id) FROM sharp_jobs WHERE ${pending}`, [
                 eventName,
                 payload,
                 now.epochSeconds - uniqueFor,
@@ -224,7 +230,7 @@ public final class Jobs
             if (await this.take() is Map<string, Any?> row) {
                 await this.run(row);
             } else {
-                this.clock.sleep(Duration.ofSeconds(1));
+                await this.clock.sleep(Duration.ofSeconds(1));
             }
         }
 
