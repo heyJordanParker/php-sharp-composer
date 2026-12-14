@@ -22,7 +22,9 @@ public effect class SystemLogger : Logger
 
     private SplFileObject? stream = null;
 
-    public SystemLogger(private LogLevel minimum) {}
+    public SystemLogger(
+        private LogLevel minimum,
+    ) {}
 
     public override void trace(string message, Map<string, Any> fields = [:])
     {

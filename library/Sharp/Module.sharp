@@ -33,6 +33,8 @@ module
     singleton Mail = SystemMail;
     singleton Dns = SystemDns;
     singleton PhpGlobals = SystemPhpGlobals;
-    singleton Logger(Environment e) = new SystemLogger(SystemLogger.level(e.variable("LOG_LEVEL") ?? "Information"));
+    singleton Logger(Environment environment) = new SystemLogger(SystemLogger.level(
+        environment.variable("LOG_LEVEL") ?? "Information",
+    ));
     singleton Dispatcher = ImmediateDispatcher;
 }
