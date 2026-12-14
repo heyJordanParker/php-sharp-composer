@@ -11,10 +11,16 @@ internal final class EntityModel
         internal Class<Object> type { get; },
         internal string table { get; },
         internal List<EntityColumn> columns { get; },
-        internal EntityColumn key { get; },
+        internal List<EntityColumn> keys { get; },
         internal List<EntityRelation> relations { get; },
         internal List<Index> indexes { get; },
     ) {}
+
+    // The first key column, which names the generated key of an entity with one.
+    internal EntityColumn key => this.keys[0];
+
+    // Whether the database numbers the key, which it does for the one key of an entity that has one, as `[Key]` marks it.
+    internal bool generated => this.keys.count() == 1;
 
     // The model of the class `type`, which names its table with `[Table]` and its key with `[Key]`.
     internal static EntityModel of(Class<Object> type)
@@ -23,10 +29,10 @@ internal final class EntityModel
         if (tables.isEmpty()) {
             throw new ValueError(`${type.name()} has no [Table]. Name its table: [Table("...")].`);
         }
-        const primary = type.attributes<PrimaryKey>().firstOrNull(any => true)?.property;
+        const primary = type.attributes<PrimaryKey>().firstOrNull(any => true)?.properties ?? [];
         List<EntityColumn> columns = [];
         List<Property> references = [];
-        EntityColumn? key = null;
+        List<EntityColumn> keys = [];
         for (const property of type.properties()) {
             if (property.isStatic || (property.getter() != null && property.setter() == null)) {
                 continue;
@@ -41,12 +47,12 @@ internal final class EntityModel
             if (bare.genericDefinition() == typeof(List)) {
                 continue;
             }
-            const isKey = !property.attributes<Key>().isEmpty() || primary == property.name;
+            const isKey = !property.attributes<Key>().isEmpty() || primary.contains(property.name);
             const name = property.attributes<Column>().firstOrNull(any => true)?.name ?? property.name;
             const column = new EntityColumn(property, name, declared, isKey, EntityModel.fieldsOf(bare));
             columns.add(column);
             if (isKey) {
-                key = column;
+                keys.add(column);
             }
         }
         List<EntityRelation> relations = [];
@@ -66,7 +72,7 @@ internal final class EntityModel
             type,
             tables[0].name,
             columns,
-            key ?? throw new ValueError(`${type.name()} has no key. Mark it: [Key].`),
+            keys.isEmpty() ? throw new ValueError(`${type.name()} has no key. Mark it: [Key].`) : keys,
             relations,
             type.attributes<Index>(),
         );

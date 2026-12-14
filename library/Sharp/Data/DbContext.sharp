@@ -75,7 +75,7 @@ public class DbContext
         const dialect = this.dialect();
         List<T> loaded = [];
         for (const row of this.database.query(`SELECT ${model.columnNames().join(", ")} FROM ${model.table}`)) {
-            const key = this.readColumn(model.key, row, dialect);
+            const key = model.keys.map(column => this.readColumn(column, row, dialect));
             const known = this.identity.get(DbContext.identityKey(model, key));
             if (known is T tracked) {
                 loaded.add(tracked);
@@ -133,7 +133,7 @@ public class DbContext
                 pending.firstOrNull(entry => this.isReady(entry, waiting)) ?? throw new SaveChangesError(
                     "Saving the changes found entities that each wait for another to be saved first.",
                 );
-            const columns = next.model.columns.filter(column => !column.isKey);
+            const columns = next.model.columns.filter(column => !(next.model.generated && column.isKey));
             const names = columns.flatMap(column => column.columnNames());
             const sql =
                 `INSERT INTO ${next.model.table} (${names.join(", ")}) VALUES (${names.map(name => "?").join(", ")})`;
@@ -141,7 +141,7 @@ public class DbContext
                 this.step(
                     next,
                     StepKind.Insert,
-                    dialect == Dialect.Postgres ? `${sql} RETURNING ${next.model.key.name}` : sql,
+                    next.model.generated && dialect != Dialect.MySql ? `${sql} RETURNING ${next.model.key.name}` : sql,
                     columns,
                     inserts,
                     dialect,
@@ -157,12 +157,12 @@ public class DbContext
                 this.step(
                     entry,
                     StepKind.Update,
-                    `UPDATE ${entry.model.table} SET ${sets} WHERE ${entry.model.key.name} = ?`,
+                    `UPDATE ${entry.model.table} SET ${sets} WHERE ${DbContext.keyTest(entry.model)}`,
                     columns,
                     inserts,
                     dialect,
                 );
-            step.values = [...step.values, this.readKey(entry, dialect)];
+            step.values = [...step.values, ...this.readKey(entry, dialect)];
             steps.add(step);
         }
         for (const entry of this.entries.filter(entry => entry.state == EntryState.Deleted)) {
@@ -170,8 +170,8 @@ public class DbContext
                 new Step(
                     entry,
                     StepKind.Delete,
-                    `DELETE FROM ${entry.model.table} WHERE ${entry.model.key.name} = ?`,
-                    [this.readKey(entry, dialect)],
+                    `DELETE FROM ${entry.model.table} WHERE ${DbContext.keyTest(entry.model)}`,
+                    this.readKey(entry, dialect),
                     [],
                 ),
             );
@@ -224,13 +224,13 @@ public class DbContext
             }
             try {
                 if (step.kind == StepKind.Insert) {
-                    if (dialect == Dialect.Postgres) {
-                        step.key = database.scalar(step.sql, step.values);
-                    } else {
+                    if (!step.entry.model.generated) {
                         database.execute(step.sql, step.values);
-                        step.key = database.scalar(
-                            dialect == Dialect.MySql ? "SELECT LAST_INSERT_ID()" : "SELECT last_insert_rowid()",
-                        );
+                    } else if (dialect == Dialect.MySql) {
+                        database.execute(step.sql, step.values);
+                        step.key = database.scalar("SELECT LAST_INSERT_ID()");
+                    } else {
+                        step.key = database.scalar(step.sql, step.values);
                     }
                 } else if (database.execute(step.sql, step.values) == 0) {
                     throw new SaveChangesError(
@@ -252,7 +252,7 @@ public class DbContext
     private void fill(List<Step> steps)
     {
         for (const step of steps) {
-            if (step.kind == StepKind.Insert) {
+            if (step.kind == StepKind.Insert && step.entry.model.generated) {
                 Internal.fill(
                     step.entry.entity,
                     step.entry.model.key.property.declaringClass,
@@ -307,7 +307,10 @@ public class DbContext
                 entry.state = EntryState.Unchanged;
                 entry.snapshot = this.snapshotOf(entry.model, entry.entity);
                 this.identity.set(
-                    DbContext.identityKey(entry.model, entry.model.key.property.get(entry.entity)),
+                    DbContext.identityKey(
+                        entry.model,
+                        entry.model.keys.map(column => column.property.get(entry.entity)),
+                    ),
                     entry.entity,
                 );
             }
@@ -315,7 +318,7 @@ public class DbContext
         this.entries = this.entries.filter(entry => entry.state != EntryState.Deleted);
     }
 
-    private static string identityKey(EntityModel model, Any? key) =>
+    private static string identityKey(EntityModel model, List<Any?> key) =>
         model.table + "#" + (global.json_encode(key) as string ?? "");
 
     // The key of the entity `relation` of `entry` points at, or null when it points at none.
@@ -333,24 +336,17 @@ public class DbContext
             : null;
     }
 
-    private Any? readKey(Entry entry, Dialect dialect) =>
-        this.cellsOfColumn(entry.model.key, entry.model.key.property.get(entry.entity), dialect)[0];
+    // The cells of the entity's key columns, in the order of the key's column names.
+    private List<Any?> readKey(Entry entry, Dialect dialect) =>
+        entry.model.keys.flatMap(column => this.cellsOfColumn(column, column.property.get(entry.entity), dialect));
 
-    // The cells of `columns` of `entry`'s entity, in the order of their column names.
-    private List<Any?> cellsOf(Entry entry, List<EntityColumn> columns, Dialect dialect)
-    {
-        List<Any?> cells = [];
-        for (const column of columns) {
-            const relation = entry.model.relationOf(column);
-            const value =
-                relation != null
-                    ? this.keyOf(entry, relation)
-                    : column.property.isInitialized(entry.entity) ? column.property.get(entry.entity) : null;
-            cells = [...cells, ...this.cellsOfColumn(column, value, dialect)];
-        }
-
-        return cells;
-    }
+    // The condition that picks the row of a key, as `a = ? AND b = ?`.
+    private static string keyTest(EntityModel model) =>
+        model
+            .keys
+            .flatMap(column => column.columnNames())
+            .map(name => `${name} = ?`)
+            .join(" AND ");
 
     // The cells a column holds `value` as: one, or one for each field of a struct.
     private List<Any?> cellsOfColumn(EntityColumn column, Any? value, Dialect dialect)
@@ -510,16 +506,19 @@ public class DbContext
         if (global.str_contains(message, "unique") || global.str_contains(message, "duplicate")) {
             const indexed = model.indexes.filter(index => index.isUnique);
             const index =
-                indexed.firstOrNull(candidate => global.str_contains(
-                    message,
-                    candidate.property,
+                indexed.firstOrNull(candidate => candidate.properties().any(
+                    property => global.str_contains(message, property),
                 )) ?? indexed.firstOrNull(any => true);
             if (index != null) {
+                const properties = index.properties();
+                const columns = properties.map(property => DbContext.columnOf(model, property)).join("_");
+                const written = properties.map(property => `\`${property}\``).join(" and ");
+
                 return new SaveChangesError(
-                    `Saving \`${name}\` broke the table's unique constraint \`${model.table}_${DbContext.columnOf(
-                        model,
-                        index.property,
-                    )}_unique\`: another row has this \`${index.property}\`.`,
+                    `Saving \`${name}\` broke the table's unique constraint \`${model.table}_${columns}_unique\`: another row has ${properties.count()
+                        == 1
+                            ? "this"
+                            : "these"} ${written}.`,
                     failure,
                 );
             }
