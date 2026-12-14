@@ -1,47 +1,47 @@
 namespace Sharp.Net;
 
+import Sharp.Internal;
 import Sharp.Time.Duration;
 
-// HTTP requests, through curl.
+extern Internal.suspend uses Http;
+
+// HTTP requests, through the HTTP client of the engine, which runs on its own I/O thread while the request waits.
 public effect class SystemHttp : Http
 {
-    public override HttpResponse get(string url) => this.send(new HttpRequest(HttpMethod.Get, url));
+    public override async HttpResponse get(string url)
+    {
+        return await this.send(new HttpRequest(HttpMethod.Get, url));
+    }
 
-    public override HttpResponse send(HttpRequest request)
+    public override async HttpResponse send(HttpRequest request)
     {
         if (!Url.isValid(request.url)) {
             throw new ValueError(`Http.send: "${request.url}" is not a valid URL`);
         }
-        List<string> headers = [];
-        for (const [name, value] of request.headers) {
-            headers.add(`${name}: ${value}`);
-        }
-        const handle = global.curl_init(request.url);
-        global.curl_setopt(handle, global.CURLOPT_CUSTOMREQUEST, request.method.value);
-        global.curl_setopt(handle, global.CURLOPT_NOBODY, request.method == HttpMethod.Head);
-        global.curl_setopt(handle, global.CURLOPT_HTTPHEADER, headers);
-        global.curl_setopt(handle, global.CURLOPT_RETURNTRANSFER, true);
-        global.curl_setopt(handle, global.CURLOPT_HEADER, true);
-        if (request.body is Bytes body) {
-            global.curl_setopt(handle, global.CURLOPT_POSTFIELDS, body.data);
-        }
+        int milliseconds = 0;
         if (request.timeout is Duration timeout) {
-            global.curl_setopt(handle, global.CURLOPT_TIMEOUT_MS, timeout.nanoseconds / 1_000_000);
+            milliseconds = timeout.nanoseconds / 1_000_000;
+        }
+        string payload = `${request.method.value}\n${request.url}\n${milliseconds}\n`;
+        for (const [name, value] of request.headers) {
+            payload = payload + `${name}: ${value}\n`;
+        }
+        payload = payload + "\n";
+        if (request.method != HttpMethod.Head && request.body is Bytes body) {
+            payload = payload + body.data;
         }
 
-        if (global.curl_exec(handle) is not string response) {
-            throw new RuntimeException(`Http.send: ${request.url} failed: ${global.curl_error(handle)}`);
-        }
-        const status = global.curl_getinfo(handle, global.CURLINFO_RESPONSE_CODE);
-        const headerSize = global.curl_getinfo(handle, global.CURLINFO_HEADER_SIZE);
-        if (status is not int code || headerSize is not int size) {
+        const answer = Internal.suspend(payload);
+        const boundary = global.strpos(answer, "\n\n");
+        if (boundary is not int end) {
             throw new RuntimeException(`Http.send: ${request.url} gave no status`);
         }
+        const head = global.explode("\n", global.substr(answer, 0, end));
 
         return new HttpResponse(
-            code,
-            SystemHttp.headers(global.substr(response, 0, size)),
-            Bytes.held(global.substr(response, size)),
+            global.intval(head[0]),
+            SystemHttp.headers(global.implode("\r\n", global.array_slice(head, 1))),
+            Bytes.held(global.substr(answer, end + 2)),
         );
     }
 
