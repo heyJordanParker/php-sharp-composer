@@ -24,8 +24,7 @@ public final class Session
         Map<string, string> values,
         bool announced,
         Duration idle,
-    )
-    {
+    ) {
         this.cache = cache;
         this.context = context;
         this.id = id;
