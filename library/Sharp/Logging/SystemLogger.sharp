@@ -24,11 +24,6 @@ public effect class SystemLogger : Logger
 
     private SplFileObject? stream = null;
 
-    public SystemLogger()
-    {
-        this.minimum = SystemLogger.minimumLevel();
-    }
-
     public override void trace(string message, Map<string, Any> fields = [:])
     {
         this.write(LogLevel.Trace, message, fields, null);
