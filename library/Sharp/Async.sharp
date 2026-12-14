@@ -4,4 +4,5 @@ namespace Sharp;
 // its `T`. A program never builds one, and the compiler lowers every `Async<T>` to PHP's generator.
 public final class Async<T>
 {
+    private Async(T result) {}
 }
