@@ -15,7 +15,7 @@ import Throwable;
 public class DbContext
 {
     private Map<string, EntityModel> models = [:];
-    private List<Entry> entries = [];
+    private List<EntityEntry> entries = [];
     private Map<string, Object> identity = [:];
 
     public DbContext(
@@ -47,7 +47,7 @@ public class DbContext
             return;
         }
         const model = this.modelOf(type);
-        this.entries.add(new Entry(entity, model, EntryState.Added));
+        this.entries.add(new EntityEntry(entity, model, EntityState.Added));
         for (const relation of model.relations) {
             if (relation.property.isInitialized(entity) && relation.property.get(entity) is Object related) {
                 this.track(related, relation.target);
@@ -59,12 +59,12 @@ public class DbContext
     {
         const entry = this.entryOf(entity);
         if (entry == null) {
-            this.entries.add(new Entry(entity, this.modelOf(type), EntryState.Deleted));
+            this.entries.add(new EntityEntry(entity, this.modelOf(type), EntityState.Deleted));
 
             return;
         }
-        entry.state = entry.state == EntryState.Added ? EntryState.Unchanged : EntryState.Deleted;
-        if (entry.state == EntryState.Unchanged) {
+        entry.state = entry.state == EntityState.Added ? EntityState.Unchanged : EntityState.Deleted;
+        if (entry.state == EntityState.Unchanged) {
             this.entries = this.entries.filter(other => other.id != entry.id);
         }
     }
@@ -83,7 +83,7 @@ public class DbContext
                 continue;
             }
             const entity = this.materialize(model, type, row, dialect);
-            this.entries.add(new Entry(entity, model, EntryState.Unchanged, this.snapshotOf(model, entity)));
+            this.entries.add(new EntityEntry(entity, model, EntityState.Unchanged, this.snapshotOf(model, entity)));
             this.identity.set(DbContext.identityKey(model, key), entity);
             loaded.add(entity);
         }
@@ -103,7 +103,7 @@ public class DbContext
         return model;
     }
 
-    private Entry? entryOf(Object entity) =>
+    private EntityEntry? entryOf(Object entity) =>
         this.entries.firstOrNull(entry => entry.id == global.spl_object_id(entity));
 
     private Dialect dialect() =>
@@ -115,8 +115,8 @@ public class DbContext
     private void detectChanges()
     {
         for (const entry of this.entries) {
-            if (entry.state == EntryState.Unchanged && this.snapshotOf(entry.model, entry.entity) != entry.snapshot) {
-                entry.state = EntryState.Modified;
+            if (entry.state == EntityState.Unchanged && this.snapshotOf(entry.model, entry.entity) != entry.snapshot) {
+                entry.state = EntityState.Modified;
             }
         }
     }
@@ -126,7 +126,7 @@ public class DbContext
     {
         List<Step> steps = [];
         Map<int, Step> inserts = [:];
-        List<Entry> pending = this.entries.filter(entry => entry.state == EntryState.Added);
+        List<EntityEntry> pending = this.entries.filter(entry => entry.state == EntityState.Added);
         while (!pending.isEmpty()) {
             const waiting = pending;
             const next =
@@ -150,7 +150,7 @@ public class DbContext
             steps.add(step);
             pending = pending.filter(entry => entry.id != next.id);
         }
-        for (const entry of this.entries.filter(entry => entry.state == EntryState.Modified)) {
+        for (const entry of this.entries.filter(entry => entry.state == EntityState.Modified)) {
             const columns = entry.model.columns.filter(column => !column.isKey);
             const sets = columns.flatMap(column => column.columnNames()).map(name => `${name} = ?`).join(", ");
             const step =
@@ -165,7 +165,7 @@ public class DbContext
             step.values = [...step.values, ...this.readKey(entry, dialect)];
             steps.add(step);
         }
-        for (const entry of this.entries.filter(entry => entry.state == EntryState.Deleted)) {
+        for (const entry of this.entries.filter(entry => entry.state == EntityState.Deleted)) {
             steps.add(
                 new Step(
                     entry,
@@ -183,7 +183,7 @@ public class DbContext
     // The step of `entry`, whose values are those of `columns`, where the key of an entity that an earlier insert saves
     // is read when the step runs.
     private Step step(
-        Entry entry,
+        EntityEntry entry,
         StepKind kind,
         string sql,
         List<EntityColumn> columns,
@@ -278,7 +278,7 @@ public class DbContext
     private static int asInt(Any? value) => value is int number ? number : global.intval(value);
 
     // Whether every entity `entry` points at is saved, which is not one of the `waiting` ones.
-    private bool isReady(Entry entry, List<Entry> waiting)
+    private bool isReady(EntityEntry entry, List<EntityEntry> waiting)
     {
         for (const relation of entry.model.relations) {
             const related = this.relatedOf(entry, relation);
@@ -294,7 +294,7 @@ public class DbContext
     }
 
     // The entity `relation` of `entry` points at, or null when it points at none.
-    private Object? relatedOf(Entry entry, EntityRelation relation) =>
+    private Object? relatedOf(EntityEntry entry, EntityRelation relation) =>
         relation.property.isInitialized(entry.entity) && relation.property.get(entry.entity) is Object related
             ? related
             : null;
@@ -303,8 +303,8 @@ public class DbContext
     private void settle()
     {
         for (const entry of this.entries) {
-            if (entry.state != EntryState.Deleted) {
-                entry.state = EntryState.Unchanged;
+            if (entry.state != EntityState.Deleted) {
+                entry.state = EntityState.Unchanged;
                 entry.snapshot = this.snapshotOf(entry.model, entry.entity);
                 this.identity.set(
                     DbContext.identityKey(
@@ -315,14 +315,14 @@ public class DbContext
                 );
             }
         }
-        this.entries = this.entries.filter(entry => entry.state != EntryState.Deleted);
+        this.entries = this.entries.filter(entry => entry.state != EntityState.Deleted);
     }
 
     private static string identityKey(EntityModel model, List<Any?> key) =>
         model.table + "#" + (global.json_encode(key) as string ?? "");
 
     // The key of the entity `relation` of `entry` points at, or null when it points at none.
-    private Any? keyOf(Entry entry, EntityRelation relation)
+    private Any? keyOf(EntityEntry entry, EntityRelation relation)
     {
         const related = this.relatedOf(entry, relation);
         if (related != null) {
@@ -337,7 +337,7 @@ public class DbContext
     }
 
     // The cells of the entity's key columns, in the order of the key's column names.
-    private List<Any?> readKey(Entry entry, Dialect dialect) =>
+    private List<Any?> readKey(EntityEntry entry, Dialect dialect) =>
         entry.model.keys.flatMap(column => this.cellsOfColumn(column, column.property.get(entry.entity), dialect));
 
     // The condition that picks the row of a key, as `a = ? AND b = ?`.

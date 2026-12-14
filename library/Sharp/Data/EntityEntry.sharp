@@ -2,12 +2,12 @@ namespace Sharp.Data;
 
 // An entity a `DbContext` tracks, with what `saveChanges` will do to it and the values its columns held when it was last
 // read or saved, which tell a changed entity from an unchanged one.
-internal final class Entry
+internal final class EntityEntry
 {
-    internal Entry(
+    internal EntityEntry(
         internal Object entity { get; },
         internal EntityModel model { get; },
-        internal EntryState state { get; set; },
+        internal EntityState state { get; set; },
         internal string snapshot { get; set; } = "",
     ) {}
 
