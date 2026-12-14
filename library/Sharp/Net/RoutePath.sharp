@@ -1,39 +1,85 @@
 namespace Sharp.Net;
 
+import Sharp.Text.Regex;
+
 // A web app's route, declared once: the pattern of the route that reads the struct `TRoute`, a whole path from `/`
 // whose `{name}` segments each name a field of `TRoute`. `Routes.get` and the methods beside it register the route from
 // it, and `path` builds a link to the route from a `TRoute`, so no code writes the route's path a second time. A
 // segment that names no field of `TRoute` throws `ValueError`.
+//
+// A segment is one of these templates, and each does what it does in endpoint routing:
+// - `{name}` takes one segment of the path. The field's type is its constraint: a segment that doesn't read as the
+//   field's `int`, `float`, `bool` or backed enum matches no route, so the next route is tried.
+// - `{name?}` is optional, so its field must be nullable, and the path matches with or without the segment.
+// - `{**name}` takes the rest of the path, slashes included, so it is the last segment, and its field must be a
+//   `string`.
+// - `{name:regex(pattern)}` takes a segment that the regular expression `pattern` matches, or the route doesn't match.
 public final class RoutePath<TRoute : Object>
 {
     public RoutePath(
         public string pattern { get; },
     ) {
         const fields = typeof(TRoute).fields();
-        for (const segment of pattern.split("/")) {
+        const segments = pattern.split("/");
+        for (let index = 0; index < segments.count(); index++) {
+            const segment = segments[index];
             const name = this.named(segment);
-            if (name is string && !fields.any((Field field) => !field.isStatic && field.name == name)) {
+            if (name is not string) {
+                continue;
+            }
+            const field = fields.firstOrNull((Field each) => !each.isStatic && each.name == name);
+            if (field is null) {
                 throw new ValueError(`RoutePath: \`{${name}}\` names no field of \`${typeof(TRoute).name()}\``);
+            }
+            if (this.optional(segment) && !field.type.isNullable()) {
+                throw new ValueError(
+                    `\`{${name}?}\` is optional, so \`${typeof(TRoute).name()}.${name}\` must be nullable: write \`${field.type.name()}? ${name}\`.`,
+                );
+            }
+            if (this.rest(segment)) {
+                if (index != segments.count() - 1) {
+                    throw new ValueError(`\`{**${name}}\` takes the rest of the path, so it is the last segment.`);
+                }
+                if (field.type.nonNullable() != typeof(string)) {
+                    throw new ValueError(
+                        `\`{**${name}}\` is text: \`${typeof(TRoute).name()}.${name}\` must be a \`string\`.`,
+                    );
+                }
+            }
+            if (this.constraint(segment) is string constraint) {
+                if (
+                    this.expression(constraint) is not string text
+                    || Regex.parse(RoutePath<TRoute>.delimited(text)).ok() is null
+                ) {
+                    throw new ValueError(
+                        `RoutePath: \`${segment}\` takes only \`regex(pattern)\` as a constraint, with a pattern that compiles, since the field's type is its other constraint`,
+                    );
+                }
             }
         }
     }
 
-    // The path of the route for `route`: each `{name}` segment takes that field's value, percent-encoded, and each other
-    // field of `route` that isn't null goes in the query string, in field order. With no `route`, a pattern with no
-    // `{name}` segment is the path, and one with a segment throws `ValueError`.
+    // The path of the route for `route`: each `{name}` segment takes that field's value, percent-encoded, a `{**name}`
+    // segment's slashes kept, and a `{name?}` segment with a null value is left out. Each other field of `route` that
+    // isn't null goes in the query string, in field order. With no `route`, a pattern with no required `{name}` segment
+    // is the path, and one with a segment throws `ValueError`.
     public string path(TRoute? route = null)
     {
         if (route is null) {
+            List<string> kept = [];
             for (const segment of this.pattern.split("/")) {
                 const name = this.named(segment);
-                if (name is string) {
+                if (name is string && !this.optional(segment)) {
                     throw new ValueError(
                         `RoutePath \`${this.pattern}\` fills \`{${name}}\` from a \`${typeof(TRoute).name()}\`: pass one to path`,
                     );
                 }
+                if (name is null) {
+                    kept.add(segment);
+                }
             }
 
-            return this.pattern;
+            return RoutePath<TRoute>.joined(kept);
         }
         const fields = typeof(TRoute).fields().filter((Field field) => !field.isStatic);
         Map<string, Any?> query = [:];
@@ -42,8 +88,20 @@ public final class RoutePath<TRoute : Object>
         for (const segment of this.pattern.split("/")) {
             const name = this.named(segment);
             if (name is string) {
-                segments.add(Url.encode(global.strval(fields.first((Field field) => field.name == name).get(route))));
+                const value = fields.first((Field field) => field.name == name).get(route);
                 named.add(name);
+                if (value is null) {
+                    continue;
+                }
+                segments.add(
+                    this.rest(segment)
+                        ? global
+                            .strval(value)
+                            .split("/")
+                            .map((string part) => Url.encode(part))
+                            .join("/")
+                        : Url.encode(global.strval(value)),
+                );
             } else {
                 segments.add(segment);
             }
@@ -55,10 +113,136 @@ public final class RoutePath<TRoute : Object>
             }
         }
 
-        return global.implode("/", segments) + (query.isEmpty() ? "" : "?" + Url.buildQuery(query));
+        return RoutePath<TRoute>.joined(segments) + (query.isEmpty() ? "" : "?" + Url.buildQuery(query));
     }
 
-    // The name a `{name}` segment holds, or null for any other segment.
-    private string? named(string segment) =>
+    // The text each `{name}` segment of the pattern takes from `path`, a request's path, or null when the path doesn't
+    // match the pattern: a literal segment differs, a segment is missing that isn't optional, the path has more
+    // segments than the pattern and no `{**name}` takes them, or a segment doesn't fit its field's type or its regular
+    // expression. A `{name?}` segment the path lacks takes no entry.
+    internal Map<int|string, Any?>? values(string path)
+    {
+        const wanted = this.pattern.split("/");
+        const given = path.split("/");
+        const fields = typeof(TRoute).fields();
+        Map<int|string, Any?> values = [:];
+        for (let index = 0; index < wanted.count(); index++) {
+            const segment = wanted[index];
+            const name = this.named(segment);
+            if (name is not string) {
+                if (index >= given.count() || segment != given[index]) {
+                    return null;
+                }
+
+                continue;
+            }
+            if (this.rest(segment)) {
+                values[name] = index < given.count() ? Url.decode(given.slice(index).join("/")) : "";
+
+                return values;
+            }
+            if (
+                index >= given.count()
+                || (this.optional(segment) && index == given.count() - 1 && given[index] == "")
+            ) {
+                if (!this.optional(segment)) {
+                    return null;
+                }
+
+                continue;
+            }
+            const text = Url.decode(given[index]);
+            const field = fields.first((Field each) => !each.isStatic && each.name == name);
+            if (!RoutePath<TRoute>.reads(field, text)) {
+                return null;
+            }
+            if (this.constraint(segment) is string constraint && this.expression(constraint) is string pattern) {
+                if (!(Regex.parse(RoutePath<TRoute>.delimited(pattern)).ok()?.matches(text) ?? false)) {
+                    return null;
+                }
+            }
+            values[name] = text;
+        }
+
+        return given.count() > wanted.count() ? null : values;
+    }
+
+    // Whether `text` reads as the type of `field`: an `int`, a `float`, a `bool` as `true` or `false`, or the backing
+    // value of a case of a backed enum. A field of any other type reads any text, and the route's struct judges it.
+    private static bool reads(Field field, string text)
+    {
+        const type = field.type.nonNullable();
+        if (type == typeof(int)) {
+            return Int.parse(text).ok() is not null;
+        }
+        if (type == typeof(float)) {
+            return Float.parse(text).ok() is not null;
+        }
+        if (type == typeof(bool)) {
+            return text == "true" || text == "false";
+        }
+        if (type.isEnum() && type.enumBackingType() is not null) {
+            return type.enumCases().any((EnumCase each) => global.strval(each.backingValue) == text);
+        }
+
+        return true;
+    }
+
+    // The path of `segments`, the segments of the pattern that stay, from `/`.
+    private static string joined(List<string> segments)
+    {
+        const path = global.implode("/", segments);
+
+        return path == "" ? "/" : path;
+    }
+
+    // The PHP pattern of the expression a segment's `regex(...)` holds.
+    private static string delimited(string expression) => "~" + expression.replace("~", "\\~") + "~";
+
+    // The expression inside `regex(...)`, or null when the constraint is any other.
+    private string? expression(string constraint) =>
+        constraint.startsWith("regex(") && constraint.endsWith(")")
+            ? constraint.substring(6, constraint.length() - 1)
+            : null;
+
+    // What a `{...}` segment holds between its braces, or null for a literal segment.
+    private string? inner(string segment) =>
         segment.startsWith("{") && segment.endsWith("}") ? segment.substring(1, segment.length() - 1) : null;
+
+    // The part of a `{...}` segment before its constraint: the field's name with a `?` or a leading `**`.
+    private string? head(string segment)
+    {
+        const inner = this.inner(segment);
+        if (inner is not string) {
+            return null;
+        }
+
+        return inner.indexOf(":") is int at ? inner.substring(0, at) : inner;
+    }
+
+    // The constraint after the `:` of a `{...}` segment, or null.
+    private string? constraint(string segment)
+    {
+        const inner = this.inner(segment);
+
+        return inner is string text && text.indexOf(":") is int at ? text.substring(at + 1) : null;
+    }
+
+    // The name of the field a `{...}` segment reads, or null for any other segment.
+    private string? named(string segment)
+    {
+        const head = this.head(segment);
+        if (head is not string) {
+            return null;
+        }
+        const name = head.startsWith("**") ? head.substring(2) : head;
+
+        return name.endsWith("?") ? name.substring(0, name.length() - 1) : name;
+    }
+
+    // Whether a `{...}` segment is `{name?}`.
+    private bool optional(string segment) => this.head(segment)?.endsWith("?") ?? false;
+
+    // Whether a `{...}` segment is `{**name}`.
+    private bool rest(string segment) => this.head(segment)?.startsWith("**") ?? false;
 }

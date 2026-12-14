@@ -3,9 +3,8 @@ namespace Sharp.Data;
 import Sharp.IO.Console;
 import Sharp.System.ExitCode;
 
-// An app's schema history, as Entity Framework Core keeps it: `migrate`, which an app maps as a command with
-// `Commands.add("migrate", "Applies the pending migrations.", this.migrations.migrate)`, runs each `Migration` of the
-// list `all` whose id the table `sharp_migrations` does not hold yet, in the list's order, each in one
+// An app's schema history, as Entity Framework Core keeps it: `migrate`, which `sharp database update` runs, runs each
+// `Migration` of the list `all` whose id the table `sharp_migrations` does not hold yet, in the list's order, each in one
 // `Database.transaction` with the insert of its row there. The table is made when `migrate` runs. A migration that
 // throws stops the command, which writes its message to standard error and returns 1, after the migrations before it.
 public final class Migrations
