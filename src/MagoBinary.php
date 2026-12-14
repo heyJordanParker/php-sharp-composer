@@ -20,11 +20,11 @@ use const FILE_IGNORE_NEW_LINES;
 use const STDERR;
 
 /**
- * Installs the mago binary of a heyjordanparker/mago-sharp release at the package's `composer/bin/<triple>/mago`, for the
+ * Installs the sharp binary of a heyjordanparker/mago-sharp release at the package's `composer/bin/<triple>/sharp`, for the
  * target triple of the platform Composer runs on, and writes the release's version to `composer/bin/version`. The
- * package's `composer/bin/mago`, the file its `bin` names, is a shell launcher that runs the binary of the platform it
+ * package's `composer/bin/sharp`, the file its `bin` names, is a shell launcher that runs the binary of the platform it
  * starts on, and downloads it with that version when it is missing, so one `vendor/` serves every platform it is mounted
- * on and a start of mago runs no PHP. The archive's SHA-256 is the one the package version pins in
+ * on and a start of sharp runs no PHP. The archive's SHA-256 is the one the package version pins in
  * `composer/sha256sums.txt`.
  *
  * @internal
@@ -42,19 +42,19 @@ final class MagoBinary
         $bin = "{$package}/composer/bin";
         file_put_contents("{$bin}/version", "{$version}\n");
         $triple = self::triple();
-        $binary = "{$bin}/{$triple}/mago";
+        $binary = "{$bin}/{$triple}/sharp";
         if (is_file($binary)) {
             return;
         }
 
-        $name = "mago-{$version}-{$triple}";
+        $name = "sharp-{$version}-{$triple}";
         $checksum = self::archiveChecksum("{$package}/composer/sha256sums.txt", "{$name}.tar.gz");
         $work = "{$bin}/.install";
         $filesystem = new Filesystem();
         $filesystem->ensureDirectoryExists($work);
         $filesystem->ensureDirectoryExists("{$bin}/{$triple}");
         try {
-            $io->writeError("Downloading mago {$version} for {$triple}...");
+            $io->writeError("Downloading sharp {$version} for {$triple}...");
             $archive = "{$work}/{$name}.tar.gz";
             self::download(
                 "https://github.com/heyJordanParker/php-sharp/releases/download/v{$version}/{$name}.tar.gz",
@@ -62,8 +62,8 @@ final class MagoBinary
                 $version,
             );
             self::extractArchive($archive, $checksum, $work);
-            if (!rename("{$work}/{$name}/mago", $binary)) {
-                throw new RuntimeException("The release archive {$name}.tar.gz holds no {$name}/mago.");
+            if (!rename("{$work}/{$name}/sharp", $binary)) {
+                throw new RuntimeException("The release archive {$name}.tar.gz holds no {$name}/sharp.");
             }
             chmod($binary, 0o755);
         } finally {
@@ -72,7 +72,7 @@ final class MagoBinary
     }
 
     /**
-     * The Rust target triple of this platform's release binary, libc suffix included, as `composer/bin/mago` maps
+     * The Rust target triple of this platform's release binary, libc suffix included, as `composer/bin/sharp` maps
      * `uname` to it.
      *
      * @throws RuntimeException If the platform has no release binary.
@@ -98,8 +98,8 @@ final class MagoBinary
             'x86_64', 'amd64' => 'x86_64',
             'arm64', 'aarch64' => 'aarch64',
             default => throw new RuntimeException(
-                "No mago release has a binary for {$raw}: it builds for arm64 and x86_64. "
-                . 'Compile mago from source: https://github.com/heyJordanParker/php-sharp/tree/master/sharp/mago',
+                "No sharp release has a binary for {$raw}: it builds for arm64 and x86_64. "
+                . 'Compile sharp from source: https://github.com/heyJordanParker/php-sharp/tree/master/sharp/mago',
             ),
         };
     }
@@ -118,7 +118,7 @@ final class MagoBinary
     }
 
     /**
-     * The target's OS, vendor and ABI suffix. A release builds mago for macOS on Apple silicon and for glibc Linux on
+     * The target's OS, vendor and ABI suffix. A release builds sharp for macOS on Apple silicon and for glibc Linux on
      * x86_64 and aarch64, and every other platform is refused with the reason.
      *
      * @throws RuntimeException If the OS and architecture have no release binary.
@@ -133,26 +133,26 @@ final class MagoBinary
             'darwin' => match ($architecture) {
                 'aarch64' => ['os' => 'darwin', 'vendor' => 'apple', 'suffix' => ''],
                 default => throw new RuntimeException(
-                    "No mago release has a binary for macOS on {$architecture}: it builds for macOS on Apple silicon. "
-                    . 'Compile mago from source: https://github.com/heyJordanParker/php-sharp/tree/master/sharp/mago',
+                    "No sharp release has a binary for macOS on {$architecture}: it builds for macOS on Apple silicon. "
+                    . 'Compile sharp from source: https://github.com/heyJordanParker/php-sharp/tree/master/sharp/mago',
                 ),
             },
             'linux' => match (self::linuxLibc()) {
                 'gnu' => ['os' => 'linux', 'vendor' => 'unknown', 'suffix' => 'gnu'],
                 default => throw new RuntimeException(
-                    'No mago release has a binary for musl Linux, such as Alpine: it builds for glibc Linux. '
-                    . 'Compile mago from source: https://github.com/heyJordanParker/php-sharp/tree/master/sharp/mago',
+                    'No sharp release has a binary for musl Linux, such as Alpine: it builds for glibc Linux. '
+                    . 'Compile sharp from source: https://github.com/heyJordanParker/php-sharp/tree/master/sharp/mago',
                 ),
             },
             default => throw new RuntimeException(
-                "No mago release has a binary for {$os}: it builds for macOS and Linux. "
-                . 'Compile mago from source: https://github.com/heyJordanParker/php-sharp/tree/master/sharp/mago',
+                "No sharp release has a binary for {$os}: it builds for macOS and Linux. "
+                . 'Compile sharp from source: https://github.com/heyJordanParker/php-sharp/tree/master/sharp/mago',
             ),
         };
     }
 
     /**
-     * The GitHub token in `GITHUB_TOKEN`, then `GH_TOKEN`, as `mago self-update` reads them, so an authenticated
+     * The GitHub token in `GITHUB_TOKEN`, then `GH_TOKEN`, as `sharp self-update` reads them, so an authenticated
      * environment downloads past GitHub's anonymous rate limit.
      *
      * @return null|non-empty-string
@@ -189,7 +189,7 @@ final class MagoBinary
         }
 
         throw new RuntimeException(
-            'Unable to download mago binary. Either install the PHP curl extension or set allow_url_fopen=1 in php.ini.',
+            'Unable to download sharp binary. Either install the PHP curl extension or set allow_url_fopen=1 in php.ini.',
         );
     }
 
@@ -207,7 +207,7 @@ final class MagoBinary
         curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
         curl_setopt($ch, CURLOPT_FILE, $fh);
         curl_setopt($ch, CURLOPT_NOPROGRESS, !$showsProgress);
-        curl_setopt($ch, CURLOPT_USERAGENT, "mago-composer/{$version}");
+        curl_setopt($ch, CURLOPT_USERAGENT, "sharp-composer/{$version}");
 
         // The release download redirects to objects.githubusercontent.com. curl 7.58.0 and later send a custom
         // Authorization header only to the host the request starts at, unless CURLOPT_UNRESTRICTED_AUTH is set, so
@@ -238,7 +238,7 @@ final class MagoBinary
         if (!$success || $statusCode >= 400) {
             unlink($destination);
 
-            throw new RuntimeException("Failed to download mago binary (HTTP {$statusCode}): {$error}\nURL: {$url}");
+            throw new RuntimeException("Failed to download sharp binary (HTTP {$statusCode}): {$error}\nURL: {$url}");
         }
 
         if ($showsProgress) {
@@ -270,7 +270,7 @@ final class MagoBinary
             $url = $location;
         }
 
-        throw new RuntimeException("Failed to download mago binary: it redirected more than 20 times.\nURL: {$url}");
+        throw new RuntimeException("Failed to download sharp binary: it redirected more than 20 times.\nURL: {$url}");
     }
 
     /**
@@ -284,7 +284,7 @@ final class MagoBinary
      */
     private static function openUrl(string $url, ?string $token, string $version): mixed
     {
-        $headers = ["User-Agent: mago-composer/{$version}"];
+        $headers = ["User-Agent: sharp-composer/{$version}"];
         if ($token !== null) {
             $headers[] = 'Authorization: Bearer ' . $token;
         }
@@ -299,7 +299,7 @@ final class MagoBinary
 
         $stream = fopen($url, 'rb', false, $context);
         if ($stream === false) {
-            throw new RuntimeException("Failed to download mago binary.\nURL: {$url}");
+            throw new RuntimeException("Failed to download sharp binary.\nURL: {$url}");
         }
 
         return $stream;
@@ -343,7 +343,7 @@ final class MagoBinary
         $lines = file_exists($checksumFile) ? file($checksumFile, FILE_IGNORE_NEW_LINES) : false;
         if ($lines === false) {
             throw new RuntimeException(
-                "{$checksumFile} does not exist, so no mago download can be verified. Only a heyjordanparker/mago-sharp "
+                "{$checksumFile} does not exist, so no sharp download can be verified. Only a heyjordanparker/mago-sharp "
                 . 'release ships it: require a release version.',
             );
         }

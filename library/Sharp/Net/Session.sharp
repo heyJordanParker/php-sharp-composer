@@ -3,6 +3,7 @@ namespace Sharp.Net;
 import Sharp.Data.Cache;
 import Sharp.Encoding.Base64;
 import Sharp.Encoding.Json;
+import Sharp.Time.Duration;
 
 // The values one visitor keeps across requests, which `Sessions.of` gives. `set`, `remove` and `clear` write the values
 // through to the app's `Cache` at once. The first write of a session that came with no cookie sends the cookie
@@ -14,14 +15,22 @@ public final class Session
     private string id;
     private Map<string, string> values;
     private bool announced;
+    private Duration idle;
 
-    internal Session(Cache cache, HttpContext context, string id, Map<string, string> values, bool announced)
-    {
+    internal Session(
+        Cache cache,
+        HttpContext context,
+        string id,
+        Map<string, string> values,
+        bool announced,
+        Duration idle,
+    ) {
         this.cache = cache;
         this.context = context;
         this.id = id;
         this.values = values;
         this.announced = announced;
+        this.idle = idle;
     }
 
     // The value kept under `key`, or null.
@@ -50,7 +59,7 @@ public final class Session
 
     private void write()
     {
-        this.cache.set(Sessions.entry(this.id), Json.encode(this.values).toBytes(), Sessions.idle);
+        this.cache.set(Sessions.entry(this.id), Json.encode(this.values).toBytes(), this.idle);
         if (!this.announced) {
             this.announced = true;
             this.context.response.cookie(Sessions.cookieName, Sessions.cookieOf(this.id));
