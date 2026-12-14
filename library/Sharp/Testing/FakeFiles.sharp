@@ -120,7 +120,8 @@ public synchronized class FakeFiles : Files
         this.directories.remove(global.rtrim(path, "/"));
     }
 
-    public override async int? size(string path) => this.files.get(path) is string contents ? global.strlen(contents) : null;
+    public override async int? size(string path) =>
+        this.files.get(path) is string contents ? global.strlen(contents) : null;
 
     public override async Instant? lastModified(string path) =>
         this.files.has(path) || await this.isDirectory(path) ? new Instant(0) : null;

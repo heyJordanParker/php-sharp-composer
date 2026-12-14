@@ -25,7 +25,8 @@ public final class Localizer
         Map<string, Map<string, string>> messages = [:];
         for (const culture of cultures) {
             const path = `${folder}/${culture}.json`;
-            const contents = await files.read(path) ?? throw new RuntimeException(`Localizer.read: "${path}" does not exist`);
+            const contents =
+                await files.read(path) ?? throw new RuntimeException(`Localizer.read: "${path}" does not exist`);
             messages[culture] = Json.parse<Map<string, string>>(contents).unwrap();
         }
 
