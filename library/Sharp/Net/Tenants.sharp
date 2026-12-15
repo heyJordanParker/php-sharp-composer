@@ -1,0 +1,16 @@
+namespace Sharp.Net;
+
+// Each request's tenant, found by its host, spec section 32. An app binds its tenant type as a scoped service,
+// `scoped Tenant(HttpContext context, TenantStore<Tenant> tenants) = Tenants.require(tenants, context);`, and each
+// scoped service that takes the tenant, as `scoped Database(Tenant tenant) = …`, serves that tenant alone.
+public static class Tenants
+{
+    // The tenant `store` finds for the request's `Host` header. A host no tenant serves throws
+    // `BadHttpRequestException`, which php-http answers with 404.
+    public static TTenant require<TTenant : Object>(TenantStore<TTenant> store, HttpContext context)
+    {
+        const host = context.request.headers["host"] ?? "";
+
+        return store.find(host) ?? throw new BadHttpRequestException(`No tenant serves the host ${host}.`, 404);
+    }
+}
