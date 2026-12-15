@@ -3,6 +3,7 @@ namespace Sharp.Net;
 import Sharp.Encoding.Json;
 import Sharp.Encoding.JsonValue;
 import Sharp.Internal;
+import Sharp.JsonSchema;
 
 extern Internal.mcpTools uses none;
 extern Internal.callTool uses none;
@@ -32,10 +33,10 @@ internal static class Mcp
             ]),
             "ping" => Mcp.result(id, new JsonValue([:])),
             "tools/list" => Mcp.result(id, [
-                "tools": Internal.mcpTools(tools).map((List<string> row) => [
-                    "name": row[0],
-                    "description": row[1],
-                    "inputSchema": Mcp.schema(row[2] as Class<Any?> ?? typeof(Object)),
+                "tools": Internal.mcpTools(tools).map((McpToolRow row) => [
+                    "name": row.name,
+                    "description": row.description,
+                    "inputSchema": JsonSchema.of(row.argument),
                 ]),
             ]),
             "tools/call" => Mcp.call(id, tools, parameters),
@@ -43,24 +44,15 @@ internal static class Mcp
         };
     }
 
-    // The JSON Schema `Json.schema<T>()` gives for the struct `type` a tool takes.
-    private static Any? schema(Class<Any?> type)
-    {
-        const method = typeof(Json).method("schema");
-
-        return method is null ? null : method.makeGenericMethod([type]).createInvoker<Function<Any?(List<Any?>)>>()([]);
-    }
-
     // Runs the tool `parameters` names with its arguments, read as the struct the tool takes.
     private static HttpResponse call(Any? id, Object tools, Map<string, Any?> parameters)
     {
         const name = parameters.get("name") as string ?? "";
-        const row = Internal.mcpTools(tools).firstOrNull((List<string> each) => each[0] == name);
+        const row = Internal.mcpTools(tools).firstOrNull((McpToolRow each) => each.name == name);
         if (row is null) {
             return Mcp.error(id, -32602, `Unknown tool: ${name}`, null);
         }
-        const type = row[2] as Class<Any?> ?? typeof(Object);
-        const read = Internal.parseAs(type, parameters.get("arguments") ?? [:], false);
+        const read = Internal.parseAs(row.argument, parameters.get("arguments") ?? [:], false);
         if (read is Result.Err(ParseError problem)) {
             return Mcp.error(id, -32602, "Invalid params", ["errors": problem.fields]);
         }
