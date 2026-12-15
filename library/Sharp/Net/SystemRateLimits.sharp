@@ -9,9 +9,10 @@ extern Internal.rateLimitReset uses RateLimits;
 // The count php-http keeps in its process, which every worker thread takes from, so a limit holds across all of them.
 public effect class SystemRateLimits : RateLimits
 {
-    public override Duration? take(string key, int permits, Duration window)
+    public override Duration? take(string key, int permits, Duration window, int permitCount = 1)
     {
-        const milliseconds = Internal.rateLimit(key, permits, window.milliseconds);
+        RateLimits.checkPermitCount(permits, permitCount);
+        const milliseconds = Internal.rateLimit(key, permits, permitCount, window.milliseconds);
 
         return milliseconds == 0 ? null : Duration.ofMilliseconds(milliseconds);
     }
