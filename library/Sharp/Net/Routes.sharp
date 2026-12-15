@@ -123,7 +123,7 @@ public final class Routes
         RoutePath<TRoute> path,
         Function<HttpResponse(HttpContext, TRoute)> handler,
     ) {
-        if (!path.pattern.startsWith(this.prefix)) {
+        if (this.prefix != "" && !path.pattern.startsWith(this.prefix)) {
             throw new ValueError(
                 `RoutePath \`${path.pattern}\` is in the group \`${this.prefix}\`: write it under \`${this.prefix}\``,
             );
@@ -132,11 +132,15 @@ public final class Routes
             return this;
         }
         const values = path.values(this.requestSegments);
-        const allowed = methods.contains(this.context.request.method);
-        if (values is not null && !allowed) {
-            this.elsewhere = true;
+        if (values is null) {
+            if (this.refused != (this.elsewhere ? 405 : 404)) {
+                this.refuse();
+            }
+
+            return this;
         }
-        if (values is null || !allowed) {
+        if (!methods.contains(this.context.request.method)) {
+            this.elsewhere = true;
             this.refuse();
 
             return this;
