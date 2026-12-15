@@ -9,6 +9,7 @@ internal final class Query
         private List<bool> descending = [],
         private int? limit = null,
         private int offset = 0,
+        internal List<string> includes { get; } = [],
     ) {}
 
     internal Query withFilter(QueryText filter)
@@ -16,7 +17,7 @@ internal final class Query
         List<QueryText> filters = this.filters;
         filters.add(filter);
 
-        return new Query(filters, this.orders, this.descending, this.limit, this.offset);
+        return new Query(filters, this.orders, this.descending, this.limit, this.offset, this.includes);
     }
 
     internal Query withOrder(QueryText order, bool descending)
@@ -26,26 +27,61 @@ internal final class Query
         List<bool> directions = this.descending;
         directions.add(descending);
 
-        return new Query(this.filters, orders, directions, this.limit, this.offset);
+        return new Query(this.filters, orders, directions, this.limit, this.offset, this.includes);
     }
 
-    internal Query withLimit(int limit) => new Query(this.filters, this.orders, this.descending, limit, this.offset);
+    internal Query withInclude(string relation)
+    {
+        List<string> includes = this.includes;
+        includes.add(relation);
 
-    internal Query withOffset(int offset) => new Query(this.filters, this.orders, this.descending, this.limit, offset);
+        return new Query(this.filters, this.orders, this.descending, this.limit, this.offset, includes);
+    }
+
+    internal Query withLimit(int limit) =>
+        new Query(this.filters, this.orders, this.descending, limit, this.offset, this.includes);
+
+    internal Query withOffset(int offset) =>
+        new Query(this.filters, this.orders, this.descending, this.limit, offset, this.includes);
 
     // The statement reading `columns` of `table` that meets the query, and its values in `parameters`.
     internal string select(string columns, string table, Dialect dialect, QueryParameters parameters)
     {
         string sql = `SELECT ${columns} FROM ${table}${this.where(dialect, parameters)}`;
         if (!this.orders.isEmpty()) {
-            List<string> keys = [];
-            for (let index = 0; index < this.orders.count(); index++) {
-                keys.add(`${this.orders[index].write(dialect, parameters)}${this.descending[index] ? " DESC" : ""}`);
-            }
-            sql = `${sql} ORDER BY ${keys.join(", ")}`;
+            sql = `${sql} ORDER BY ${this.orderKeys(dialect, parameters).join(", ")}`;
         }
 
         return `${sql}${this.window(dialect)}`;
+    }
+
+    // The statement reading the rows of `table` that meet the query, each joined to the rows of the relations it
+    // includes: the query's filter, order and window run in a subquery `u` of the parent's `columns`, so `take`, `skip`
+    // and `page` count parents, and the outer statement reads `outer` from `u` and `joins`, in the parent's order, then
+    // by its `keys`, so the rows of one parent arrive together.
+    internal string selectJoined(
+        string columns,
+        string table,
+        string outer,
+        string joins,
+        List<string> keys,
+        Dialect dialect,
+        QueryParameters parameters,
+    ) {
+        const inner = this.select(columns, table, dialect, parameters);
+        const order = [...this.orderKeys(dialect, parameters), ...keys];
+
+        return `SELECT ${outer} FROM (${inner}) AS u${joins} ORDER BY ${order.join(", ")}`;
+    }
+
+    private List<string> orderKeys(Dialect dialect, QueryParameters parameters)
+    {
+        List<string> keys = [];
+        for (let index = 0; index < this.orders.count(); index++) {
+            keys.add(`${this.orders[index].write(dialect, parameters)}${this.descending[index] ? " DESC" : ""}`);
+        }
+
+        return keys;
     }
 
     // The statement counting the rows that meet the query, the window of `take` and `skip` included.

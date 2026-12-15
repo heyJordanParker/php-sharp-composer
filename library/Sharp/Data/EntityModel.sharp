@@ -13,6 +13,7 @@ internal final class EntityModel
         internal List<EntityColumn> columns { get; },
         internal List<EntityColumn> keys { get; },
         internal List<EntityRelation> relations { get; },
+        internal List<EntityList> lists { get; },
         internal List<Index> indexes { get; },
     ) {}
 
@@ -32,6 +33,7 @@ internal final class EntityModel
         const primary = type.attributes<PrimaryKey>().firstOrNull(any => true)?.properties ?? [];
         List<EntityColumn> columns = [];
         List<Property> references = [];
+        List<EntityList> lists = [];
         List<EntityColumn> keys = [];
         for (const property of type.properties()) {
             if (property.isStatic || (property.getter() != null && property.setter() == null)) {
@@ -45,6 +47,12 @@ internal final class EntityModel
                 continue;
             }
             if (bare.genericDefinition() == typeof(List)) {
+                const element = bare.typeArguments().firstOrNull(any => true);
+                const inverse = property.attributes<InverseProperty>().firstOrNull(any => true)?.property;
+                if (element is Class<Object> target && inverse != null && EntityModel.isEntity(target)) {
+                    lists.add(new EntityList(property, target, inverse));
+                }
+
                 continue;
             }
             const isKey = !property.attributes<Key>().isEmpty() || primary.contains(property.name);
@@ -74,6 +82,7 @@ internal final class EntityModel
             columns,
             keys.isEmpty() ? throw new ValueError(`${type.name()} has no key. Mark it: [Key].`) : keys,
             relations,
+            lists,
             type.attributes<Index>(),
         );
     }
