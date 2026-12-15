@@ -1,0 +1,285 @@
+namespace Sharp.Data;
+
+import Sharp.Text.Regex;
+
+// Writes the operations a migration recorded as the SQL of the app's database, SQLite, MySQL or PostgreSQL, and runs
+// them in order. SQLite has no statement for an altered column or a foreign key added or dropped, so each rebuilds the
+// table, as Entity Framework Core's SQLite provider does: it makes the new table, copies the rows into it, drops the old
+// one, renames the new one and makes the indexes again.
+internal final class SchemaWriter
+{
+    internal SchemaWriter(
+        private Database database,
+    ) {}
+
+    internal void run(List<SchemaOperation> operations)
+    {
+        for (const operation of operations) {
+            this.write(operation);
+        }
+    }
+
+    private void write(SchemaOperation operation)
+    {
+        const table = this.quote(operation.table);
+        const kind = operation.kind;
+        if (kind == OperationKind.CreateTable) {
+            this.createTable(operation);
+        } else if (kind == OperationKind.DropTable) {
+            this.database.execute(`DROP TABLE ${table}`);
+        } else if (kind == OperationKind.RenameTable) {
+            this.database.execute(`ALTER TABLE ${table} RENAME TO ${this.quote(operation.newName)}`);
+        } else if (kind == OperationKind.AddColumn) {
+            this.database.execute(`ALTER TABLE ${table} ADD COLUMN ${this.columnSql(operation.columns[0])}`);
+        } else if (kind == OperationKind.DropColumn) {
+            this.database.execute(`ALTER TABLE ${table} DROP COLUMN ${this.quote(operation.name)}`);
+        } else if (kind == OperationKind.RenameColumn) {
+            this.database.execute(
+                `ALTER TABLE ${table} RENAME COLUMN ${this.quote(operation.name)} TO ${this.quote(operation.newName)}`,
+            );
+        } else if (kind == OperationKind.AlterColumn) {
+            this.alterColumn(operation);
+        } else if (kind == OperationKind.CreateIndex) {
+            this.database.execute(
+                `CREATE ${operation.unique
+                    ? "UNIQUE "
+                    : ""}INDEX ${this.quote(operation.name)} ON ${table} (${this.quoteAll(operation.keyColumns)})`,
+            );
+        } else if (kind == OperationKind.DropIndex) {
+            this.database.execute(
+                this.mysql()
+                    ? `DROP INDEX ${this.quote(operation.name)} ON ${table}`
+                    : `DROP INDEX ${this.quote(operation.name)}`,
+            );
+        } else if (kind == OperationKind.AddForeignKey) {
+            if (this.sqlite()) {
+                this.rebuild(operation.table, (TableShape shape) => shape.foreignKeys.add(operation));
+            } else {
+                this.database.execute(`ALTER TABLE ${table} ADD ${this.foreignKeySql(operation)}`);
+            }
+        } else if (kind == OperationKind.DropForeignKey) {
+            if (this.sqlite()) {
+                this.rebuild(operation.table, (TableShape shape) => shape.dropForeignKey(operation.name));
+            } else {
+                this.database.execute(
+                    this.mysql()
+                        ? `ALTER TABLE ${table} DROP FOREIGN KEY ${this.quote(operation.name)}`
+                        : `ALTER TABLE ${table} DROP CONSTRAINT ${this.quote(operation.name)}`,
+                );
+            }
+        } else {
+            this.database.execute(operation.sql);
+        }
+    }
+
+    private void createTable(SchemaOperation operation)
+    {
+        List<string> parts = operation.columns.map((ColumnDefinition column) => this.columnSql(column));
+        const inlineKey = this.sqlite() && operation.columns.any((ColumnDefinition column) => column.generated);
+        if (!inlineKey && operation.keyColumns.count() > 0) {
+            parts.add(`PRIMARY KEY (${this.quoteAll(operation.keyColumns)})`);
+        }
+        for (const foreignKey of operation.foreignKeys) {
+            parts.add(this.foreignKeySql(foreignKey));
+        }
+        this.database.execute(`CREATE TABLE ${this.quote(operation.table)} (\n  ${parts.join(",\n  ")}\n)`);
+    }
+
+    private void alterColumn(SchemaOperation operation)
+    {
+        const column = operation.columns[0];
+        const table = this.quote(operation.table);
+        if (this.sqlite()) {
+            this.rebuild(operation.table, (TableShape shape) => shape.alter(column, this.typeSql(column)));
+        } else if (this.mysql()) {
+            this.database.execute(`ALTER TABLE ${table} MODIFY COLUMN ${this.columnSql(column)}`);
+        } else {
+            const name = this.quote(column.name);
+            this.database.execute(`ALTER TABLE ${table} ALTER COLUMN ${name} TYPE ${this.typeSql(column)}`);
+            this.database.execute(
+                `ALTER TABLE ${table} ALTER COLUMN ${name} ${column.nullable ? "DROP" : "SET"} NOT NULL`,
+            );
+        }
+    }
+
+    // The column as a table's definition writes it.
+    private string columnSql(ColumnDefinition column)
+    {
+        const name = this.quote(column.name);
+        if (column.generated) {
+            return this.sqlite()
+                ? `${name} INTEGER PRIMARY KEY AUTOINCREMENT`
+                : this.mysql()
+                    ? `${name} ${this.typeSql(column)} NOT NULL AUTO_INCREMENT`
+                    : `${name} ${this.typeSql(column)} NOT NULL GENERATED BY DEFAULT AS IDENTITY`;
+        }
+
+        return `${name} ${this.typeSql(column)}${column.nullable ? "" : " NOT NULL"}`;
+    }
+
+    // The type the database stores the column's kind in, as measured on SQLite 3.54.1, MySQL 8.4 and PostgreSQL 17.
+    // A `string` with no `maxLength` is `LONGTEXT` on MySQL, as Pomelo, EF Core's MySQL provider, maps one with no
+    // `[MaxLength]`: `TEXT` there holds 65,535 bytes.
+    private string typeSql(ColumnDefinition column)
+    {
+        const kind = column.kind;
+        const digits = `(${column.precision},${column.scale})`;
+        const length = column.maxLength;
+        if (this.sqlite()) {
+            return kind == ColumnKind.Integer || kind == ColumnKind.Boolean
+                ? "INTEGER"
+                : kind == ColumnKind.Float ? "REAL" : "TEXT";
+        }
+        if (kind == ColumnKind.Integer) {
+            return "BIGINT";
+        }
+        if (kind == ColumnKind.Float) {
+            return this.mysql() ? "DOUBLE" : "DOUBLE PRECISION";
+        }
+        if (kind == ColumnKind.Boolean) {
+            return this.mysql() ? "TINYINT(1)" : "BOOLEAN";
+        }
+        if (kind == ColumnKind.Text) {
+            return length is int limit ? `VARCHAR(${limit})` : this.mysql() ? "LONGTEXT" : "TEXT";
+        }
+        if (kind == ColumnKind.Instant) {
+            return this.mysql() ? "DATETIME(6)" : "TIMESTAMPTZ";
+        }
+        if (kind == ColumnKind.Date) {
+            return "DATE";
+        }
+
+        return this.mysql() ? `DECIMAL${digits}` : `NUMERIC${digits}`;
+    }
+
+    private string foreignKeySql(SchemaOperation foreignKey)
+    {
+        const action = foreignKey.onDelete;
+        const rule =
+            action == ReferentialAction.NoAction
+                ? ""
+                : action == ReferentialAction.Restrict
+                    ? " ON DELETE RESTRICT"
+                    : action == ReferentialAction.Cascade
+                        ? " ON DELETE CASCADE"
+                        : action == ReferentialAction.SetNull ? " ON DELETE SET NULL" : " ON DELETE SET DEFAULT";
+
+        return `CONSTRAINT ${this.quote(foreignKey.name)} FOREIGN KEY (${this.quoteAll(foreignKey.keyColumns)}) REFERENCES ${this.quote(foreignKey.principalTable)} (${this.quoteAll(foreignKey.principalColumns)})${rule}`;
+    }
+
+    // Rebuilds the SQLite table `name` as `change` edits what it holds, and gives the rows, the indexes and the other
+    // tables' references back.
+    private void rebuild(string name, Function<void(TableShape)> change)
+    {
+        const shape = this.read(name);
+        change(shape);
+        const copy = this.quote(`${name}__rebuild`);
+        this.database.execute(shape.createSql(
+            copy,
+            (string identifier) => this.quote(identifier),
+            (SchemaOperation foreignKey) => this.foreignKeySql(foreignKey),
+        ));
+        const columns = shape.columns.map((ShapeColumn column) => this.quote(column.name)).join(", ");
+        this.database.execute(`INSERT INTO ${copy} (${columns}) SELECT ${columns} FROM ${this.quote(name)}`);
+        this.database.execute(`DROP TABLE ${this.quote(name)}`);
+        this.database.execute(`ALTER TABLE ${copy} RENAME TO ${this.quote(name)}`);
+        for (const index of shape.indexes) {
+            this.database.execute(index);
+        }
+    }
+
+    // What SQLite reports of the table `name`: its columns, its key, its foreign keys with the names its `CREATE TABLE`
+    // gives them, and the statements that make its indexes.
+    private TableShape read(string name)
+    {
+        const shape = new TableShape();
+        const create =
+            this.database.scalar("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", [name]) as string
+                ?? "";
+        shape.autoIncrement = create.contains("AUTOINCREMENT");
+        for (const row of this.database.query(`PRAGMA table_info(${this.quote(name)})`)) {
+            shape.columns.add(
+                new ShapeColumn(
+                    row.get("name") as string ?? "",
+                    row.get("type") as string ?? "",
+                    (row.get("notnull") as int ?? 0) == 1,
+                    row.get("dflt_value") as string,
+                    row.get("pk") as int ?? 0,
+                ),
+            );
+        }
+        Map<int, List<string>> from = [:];
+        Map<int, List<string>> to = [:];
+        Map<int, SchemaOperation> keys = [:];
+        for (const row of this.database.query(`PRAGMA foreign_key_list(${this.quote(name)})`)) {
+            const id = row.get("id") as int ?? 0;
+            let columns = from.get(id) ?? [];
+            let principal = to.get(id) ?? [];
+            columns.add(row.get("from") as string ?? "");
+            principal.add(row.get("to") as string ?? "");
+            from.set(id, columns);
+            to.set(id, principal);
+            keys.set(
+                id,
+                new SchemaOperation(
+                    OperationKind.AddForeignKey,
+                    table: name,
+                    keyColumns: columns,
+                    principalTable: row.get("table") as string ?? "",
+                    principalColumns: principal,
+                    onDelete: SchemaWriter.action(row.get("on_delete") as string ?? ""),
+                ),
+            );
+        }
+        const named =
+            Regex
+                .parse("/CONSTRAINT\\s+[\"`]?(\\w+)[\"`]?\\s+FOREIGN KEY\\s*\\(([^)]*)\\)/i")
+                .unwrap()
+                .matchAll(create);
+        for (const key of keys.values()) {
+            const joined = key.keyColumns.join(",");
+            let foreignName = MigrationBuilder.foreignKeyName(name, key.principalTable, key.keyColumns);
+            for (const found of named) {
+                if ((found.get(2) ?? "").replace("\"", "").replace("`", "").replace(" ", "") == joined) {
+                    foreignName = found.get(1) ?? foreignName;
+                }
+            }
+            shape.foreignKeys.add(
+                new SchemaOperation(
+                    OperationKind.AddForeignKey,
+                    table: name,
+                    name: foreignName,
+                    keyColumns: key.keyColumns,
+                    principalTable: key.principalTable,
+                    principalColumns: key.principalColumns,
+                    onDelete: key.onDelete,
+                ),
+            );
+        }
+        for (const row of this.database.query("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND sql IS NOT NULL", [
+            name,
+        ])) {
+            shape.indexes.add(row.get("sql") as string ?? "");
+        }
+
+        return shape;
+    }
+
+    private static ReferentialAction action(string rule) =>
+        rule == "CASCADE"
+            ? ReferentialAction.Cascade
+            : rule == "RESTRICT"
+                ? ReferentialAction.Restrict
+                : rule == "SET NULL"
+                    ? ReferentialAction.SetNull
+                    : rule == "SET DEFAULT" ? ReferentialAction.SetDefault : ReferentialAction.NoAction;
+
+    private bool sqlite() => !this.mysql() && !(this.database is PostgresDatabase);
+
+    private bool mysql() => this.database is SystemMySqlDatabase;
+
+    private string quote(string identifier) => this.mysql() ? `\`${identifier}\`` : `"${identifier}"`;
+
+    private string quoteAll(List<string> identifiers) =>
+        identifiers.map((string identifier) => this.quote(identifier)).join(", ");
+}

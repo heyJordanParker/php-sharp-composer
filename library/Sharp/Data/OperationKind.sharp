@@ -1,0 +1,18 @@
+namespace Sharp.Data;
+
+// The operations of `MigrationBuilder`, which Entity Framework Core's migration operations name.
+internal enum OperationKind
+{
+    case CreateTable;
+    case DropTable;
+    case RenameTable;
+    case AddColumn;
+    case DropColumn;
+    case RenameColumn;
+    case AlterColumn;
+    case CreateIndex;
+    case DropIndex;
+    case AddForeignKey;
+    case DropForeignKey;
+    case Sql;
+}

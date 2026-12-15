@@ -1,0 +1,47 @@
+namespace Sharp.Data;
+
+import Sharp.Time.Date;
+import Sharp.Time.Instant;
+
+// One column a migration records: its name, its kind, whether it takes null, whether the database generates its value,
+// the length a `string` column is limited to, and the digits of a `Decimal`.
+internal struct ColumnDefinition
+{
+    internal ColumnDefinition(
+        internal string name { get; },
+        internal ColumnKind kind { get; },
+        internal bool nullable { get; },
+        internal bool generated { get; },
+        internal int? maxLength { get; },
+        internal int precision { get; },
+        internal int scale { get; },
+    ) {}
+
+    // The column the type argument `T` names: `int`, `float`, `bool`, `string`, `Instant`, `Date`, `Decimal`, a backed
+    // enum as its backing type, and each of them with `?` as a column that takes null. The analyzer refuses any other `T`,
+    // so one that reaches here throws.
+    internal static ColumnDefinition of<T>(string name, bool generated, int? maxLength, int precision, int scale)
+    {
+        const type = typeof(T);
+        const bare = type.isNullable() ? type.nonNullable() : type;
+        const named = bare.enumBackingType() ?? bare;
+        const kind =
+            named == typeof(int)
+                ? ColumnKind.Integer
+                : named == typeof(float)
+                    ? ColumnKind.Float
+                    : named == typeof(bool)
+                        ? ColumnKind.Boolean
+                        : named == typeof(string)
+                            ? ColumnKind.Text
+                            : named == typeof(Instant)
+                                ? ColumnKind.Instant
+                                : named == typeof(Date)
+                                    ? ColumnKind.Date
+                                    : named == typeof(Decimal)
+                                        ? ColumnKind.Decimal
+                                        : throw new ValueError(`ColumnDefinition: ${type.name()} is no column type.`);
+
+        return new ColumnDefinition(name, kind, type.isNullable(), generated, maxLength, precision, scale);
+    }
+}

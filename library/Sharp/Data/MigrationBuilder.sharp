@@ -1,0 +1,140 @@
+namespace Sharp.Data;
+
+import Sharp.Internal.ColumnType;
+
+// The schema changes of one migration, recorded as Entity Framework Core's `MigrationBuilder` records them: a
+// migration's `up` and `down` call these members, which do no I/O, and `Migrations` writes the recorded operations in
+// the SQL of the app's database, SQLite, MySQL or PostgreSQL, inside the migration's transaction.
+public final class MigrationBuilder
+{
+    internal List<SchemaOperation> operations { get; set; } = [];
+
+    // Makes the table `name` with the columns, the key and the foreign keys `build` adds to its `TableBuilder`.
+    public void createTable(string name, Function<void(TableBuilder)> build)
+    {
+        const table = new TableBuilder(name);
+        build(table);
+        this.operations.add(
+            new SchemaOperation(
+                OperationKind.CreateTable,
+                table: name,
+                columns: table.columns,
+                keyColumns: table.primaryKeyColumns,
+                foreignKeys: table.foreignKeys,
+            ),
+        );
+    }
+
+    public void dropTable(string name)
+    {
+        this.operations.add(new SchemaOperation(OperationKind.DropTable, table: name));
+    }
+
+    public void renameTable(string name, string newName)
+    {
+        this.operations.add(new SchemaOperation(OperationKind.RenameTable, table: name, newName: newName));
+    }
+
+    // Adds the column `name`, of the type `T`, to `table`, as `TableBuilder.column` takes it.
+    [ColumnType]
+    public void addColumn<T>(
+        string table,
+        string name,
+        bool generated = false,
+        int? maxLength = null,
+        int precision = 18,
+        int scale = 2,
+    ) {
+        this.operations.add(new SchemaOperation(OperationKind.AddColumn, table: table, columns: [ColumnDefinition.of<T>(
+            name,
+            generated,
+            maxLength,
+            precision,
+            scale,
+        )]));
+    }
+
+    public void dropColumn(string table, string name)
+    {
+        this.operations.add(new SchemaOperation(OperationKind.DropColumn, table: table, name: name));
+    }
+
+    public void renameColumn(string table, string name, string newName)
+    {
+        this.operations.add(
+            new SchemaOperation(OperationKind.RenameColumn, table: table, name: name, newName: newName),
+        );
+    }
+
+    // Gives the column `name` of `table` the type `T`, its length and its digits, and its nullability. SQLite rebuilds the
+    // table, which keeps its rows.
+    [ColumnType]
+    public void alterColumn<T>(
+        string table,
+        string name,
+        bool generated = false,
+        int? maxLength = null,
+        int precision = 18,
+        int scale = 2,
+    ) {
+        this.operations.add(new SchemaOperation(OperationKind.AlterColumn, table: table, columns: [ColumnDefinition.of<
+            T
+        >(name, generated, maxLength, precision, scale)]));
+    }
+
+    // An index on `columns` of `table`, named `name` or, when it is null, `ix_<table>_<columns>`.
+    public void createIndex(string table, List<string> columns, string? name = null, bool unique = false)
+    {
+        this.operations.add(
+            new SchemaOperation(
+                OperationKind.CreateIndex,
+                table: table,
+                name: name ?? `ix_${table}_${columns.join("_")}`,
+                keyColumns: columns,
+                unique: unique,
+            ),
+        );
+    }
+
+    public void dropIndex(string name, string table)
+    {
+        this.operations.add(new SchemaOperation(OperationKind.DropIndex, table: table, name: name));
+    }
+
+    // A foreign key on `table`, as `TableBuilder.foreignKey` takes it. SQLite rebuilds the table.
+    public void addForeignKey(
+        string table,
+        List<string> columns,
+        string principalTable,
+        List<string> principalColumns,
+        string? name = null,
+        ReferentialAction onDelete = ReferentialAction.NoAction,
+    ) {
+        this.operations.add(
+            new SchemaOperation(
+                OperationKind.AddForeignKey,
+                table: table,
+                name: name ?? MigrationBuilder.foreignKeyName(table, principalTable, columns),
+                keyColumns: columns,
+                principalTable: principalTable,
+                principalColumns: principalColumns,
+                onDelete: onDelete,
+            ),
+        );
+    }
+
+    // Drops the foreign key `name` of `table`. SQLite rebuilds the table.
+    public void dropForeignKey(string table, string name)
+    {
+        this.operations.add(new SchemaOperation(OperationKind.DropForeignKey, table: table, name: name));
+    }
+
+    // Runs `sql`, written for the app's database, as it is.
+    public void sql(string sql)
+    {
+        this.operations.add(new SchemaOperation(OperationKind.Sql, sql: sql));
+    }
+
+    internal static string foreignKeyName(string table, string principalTable, List<string> columns) =>
+        `fk_${table}_${principalTable}_${columns.join("_")}`;
+}
