@@ -1,6 +1,9 @@
 namespace Sharp.Net;
 
-// Sends mail through PHP's mail(), which hands the message to the local mail program.
+import Sharp.Internal;
+
+// Hands mail to the local mail program PHP's `sendmail_path` names, as PHP's mail() does, through the I/O thread's mail
+// driver, spec section 34, so the request thread never waits on it.
 public effect class SystemMail : Mail
 {
     public override async void send(MailMessage message)
@@ -28,7 +31,19 @@ public effect class SystemMail : Mail
         }
 
         const subject = global.mb_encode_mimeheader(message.subject, "UTF-8", "B");
-        if (!global.mail(SystemMail.addresses(message.to), subject, body, global.implode("\r\n", headers))) {
+        // PHP's optimizer folds `ini_get` of a system setting into the value it has when the file compiles, which is
+        // mago's, so the command is read from every setting as this process runs.
+        const command =
+            global.ini_get_all(null, false) is Map<string, Any?> settings
+                ? settings.get("sendmail_path") as string ?? ""
+                : "";
+        const sent =
+            `To: ${SystemMail.addresses(message.to)}\r\nSubject: ${subject}\r\n${global.implode(
+                "\r\n",
+                headers,
+            )}\r\n\r\n${body}`;
+        const answer = Internal.suspend(`mail\n${global.strlen(command)}:${command}${global.strlen(sent)}:${sent}`);
+        if (answer != "+") {
             throw new RuntimeException("Mail.send: the local mail program refused the message");
         }
     }
