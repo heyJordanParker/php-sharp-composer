@@ -22,6 +22,9 @@ public final class RoutePath<TRoute : Object> : Endpoint
         const segments = pattern.split("/");
         for (let index = 0; index < segments.count(); index++) {
             const segment = segments[index];
+            if (!segment.startsWith("{")) {
+                continue;
+            }
             const head = this.head(segment);
             if (head is not string) {
                 continue;
