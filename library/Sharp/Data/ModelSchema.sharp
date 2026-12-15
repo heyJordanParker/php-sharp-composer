@@ -1,0 +1,130 @@
+namespace Sharp.Data;
+
+// The tables of an app's model: those its entities declare, and those `app/Migrations/ModelSnapshot.sharp` records.
+internal static class ModelSchema
+{
+    // The entity classes the `DbSet` properties of the contexts declare, each once.
+    internal static List<Class<Object>> entities(List<Class<Object>> contexts)
+    {
+        List<Class<Object>> found = [];
+        for (const context of contexts) {
+            for (const property of context.properties()) {
+                const declared = property.type;
+                const bare = declared.isNullable() ? declared.nonNullable() : declared;
+                if (bare.genericDefinition() != typeof(DbSet)) {
+                    continue;
+                }
+                const element = bare.typeArguments().firstOrNull(any => true);
+                if (element is Class<Object> entity && !found.any(known => known.name() == entity.name())) {
+                    found.add(entity);
+                }
+            }
+        }
+
+        return found;
+    }
+
+    // The tables the entities declare, in the order of the entities.
+    internal static List<ModelTable> of(List<Class<Object>> entities)
+    {
+        List<ModelTable> tables = [];
+        for (const entity of entities) {
+            tables.add(ModelSchema.tableOf(EntityModel.of(entity)));
+        }
+
+        return tables;
+    }
+
+    // The tables the operations `build` records make: its `createTable` and `createIndex` calls.
+    internal static List<ModelTable> read(Function<void(MigrationBuilder)> build)
+    {
+        const schema = new MigrationBuilder();
+        build(schema);
+        const operations = schema.operations;
+        const indexes = operations.filter(operation => operation.kind == OperationKind.CreateIndex);
+        const keys = operations.filter(operation => operation.kind == OperationKind.AddForeignKey);
+
+        return operations.filter(operation => operation.kind == OperationKind.CreateTable).map(
+            operation => new ModelTable(
+                operation.table,
+                operation.columns,
+                operation.keyColumns,
+                [...operation.foreignKeys, ...keys.filter(key => key.table == operation.table)],
+                indexes.filter(index => index.table == operation.table),
+            ),
+        );
+    }
+
+    private static ModelTable tableOf(EntityModel model)
+    {
+        List<ColumnDefinition> columns = [];
+        for (const column of model.columns) {
+            const length = column.property.attributes<MaxLength>().firstOrNull(any => true)?.length;
+            const generated = column.isKey && model.generated;
+            if (column.fields.isEmpty()) {
+                columns.add(ColumnDefinition.ofType(
+                    column.name,
+                    column.type,
+                    column.type.isNullable(),
+                    generated,
+                    length,
+                    18,
+                    2,
+                ));
+
+                continue;
+            }
+            for (const field of column.fields) {
+                columns.add(ColumnDefinition.ofType(
+                    `${column.name}_${field.name}`,
+                    field.type,
+                    column.type.isNullable() || field.type.isNullable(),
+                    false,
+                    null,
+                    18,
+                    2,
+                ));
+            }
+        }
+        List<SchemaOperation> foreignKeys = [];
+        for (const relation of model.relations) {
+            const target = EntityModel.of(relation.target);
+            const behavior = relation.property.attributes<OnDelete>().firstOrNull(any => true)?.behavior;
+            foreignKeys.add(
+                new SchemaOperation(
+                    OperationKind.AddForeignKey,
+                    table: model.table,
+                    name: MigrationBuilder.foreignKeyName(model.table, target.table, [relation.foreignKey.name]),
+                    keyColumns: [relation.foreignKey.name],
+                    principalTable: target.table,
+                    principalColumns: [target.key.name],
+                    onDelete: behavior == DeleteBehavior.Cascade
+                        ? ReferentialAction.Cascade
+                        : behavior == DeleteBehavior.Restrict
+                            ? ReferentialAction.Restrict
+                            : behavior == DeleteBehavior.SetNull
+                                ? ReferentialAction.SetNull
+                                : ReferentialAction.NoAction,
+                ),
+            );
+        }
+        List<SchemaOperation> indexes = [];
+        for (const index of model.indexes) {
+            const names = index.properties().map(property => ModelSchema.columnName(model, property));
+            indexes.add(
+                new SchemaOperation(
+                    OperationKind.CreateIndex,
+                    table: model.table,
+                    name: `ix_${model.table}_${names.join("_")}`,
+                    keyColumns: names,
+                    unique: index.isUnique,
+                ),
+            );
+        }
+
+        return new ModelTable(model.table, columns, model.keys.map(column => column.name), foreignKeys, indexes);
+    }
+
+    private static string columnName(EntityModel model, string property) =>
+        model.columns.firstOrNull(column => column.property.name == property)?.name ?? property;
+}
