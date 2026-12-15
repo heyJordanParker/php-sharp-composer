@@ -1,52 +1,61 @@
 namespace Sharp.Net;
 
+import Sharp.Async;
 import Sharp.Security.Secret;
 import Sharp.Time.Clock;
 import Sharp.Time.Instant;
 
 // The signed-in user of a web app's visitors, spec section 27. A module binds it `singleton`, as it binds `Sessions`.
-// `signIn` sends the cookie `.Sharp.Auth`, which holds the user, when the sign-in was issued and when it ends, and
-// whether it persists, stored encrypted under `SHARP_KEYS` as a `Secret` field is, so a cookie the key ring did not
-// encrypt, or cannot decrypt, counts as no user. A sign-in ends at the `expiresUtc` of its `AuthenticationProperties`,
-// else the `expireTimeSpan` of the `AuthenticationOptions` after it, and only a persistent one outlives the browser
-// session. With `slidingExpiration`, `user` signs the visitor in again for the same span, with the same persistence,
-// once more than half of the span is gone.
+// `signIn` sends the cookie the `cookieName` of its `AuthenticationOptions` names, `.Sharp.Auth` by default, which
+// holds the user, when the sign-in was issued and when it ends, whether it persists and the user's security stamp,
+// stored encrypted under `SHARP_KEYS` as a `Secret` field is, so a cookie the key ring did not encrypt, or cannot
+// decrypt, counts as no user. A sign-in ends at the `expiresUtc` of its `AuthenticationProperties`, else the
+// `expireTimeSpan` of the `AuthenticationOptions` after it, and only a persistent one outlives the browser session.
+// With `slidingExpiration`, `user` signs the visitor in again for the same span, with the same persistence, once more
+// than half of the span is gone. With `SecurityStamps`, `user` compares the cookie's stamp with the user's own once
+// `validationInterval` passed since its last check: a different stamp, or none, signs the visitor out, and an equal one
+// rewrites the cookie with the new check's time.
 public final class Authentication
 {
-    internal static string cookieName => ".Sharp.Auth";
-
     public Authentication(
         private Clock clock,
         private AuthenticationOptions options = new AuthenticationOptions(),
+        private SecurityStamps? stamps = null,
     ) {}
 
+    // Signs `user` in. `stamp` is the user's security stamp, which only an `Authentication` with `SecurityStamps`
+    // checks, so passing one to any other throws `ValueError`.
     public void signIn(
         HttpContext context,
         string user,
         AuthenticationProperties properties = new AuthenticationProperties(),
+        string? stamp = null,
     ) {
+        if (stamp != null && this.stamps == null) {
+            throw new ValueError("Authentication.signIn: `stamp` needs an Authentication with SecurityStamps");
+        }
         const issued = this.clock.now();
         const ends = properties.expiresUtc ?? issued.plus(this.options.expireTimeSpan);
-        context.response.cookie(
-            Authentication.cookieName,
-            ProtectedCookie.protect(
-                new AuthenticationCookie(
-                    new Secret<string>(user),
-                    new Secret<Instant>(issued),
-                    new Secret<Instant>(ends),
-                    new Secret<bool>(properties.isPersistent),
-                ),
+        this.send(
+            context,
+            new AuthenticationCookie(
+                new Secret<string>(user),
+                new Secret<Instant>(issued),
+                new Secret<Instant>(ends),
+                new Secret<bool>(properties.isPersistent),
+                new Secret<string>(stamp ?? ""),
+                new Secret<Instant>(issued),
             ),
-            new CookieOptions(maxAge: properties.isPersistent ? issued.until(ends) : null),
         );
     }
 
-    // The user the request's `.Sharp.Auth` holds, or null when it holds none, or when its sign-in has ended.
+    // The user the request's cookie holds, or null when it holds none, when its sign-in has ended, or when its stamp no
+    // longer matches the user's.
     public string? user(HttpContext context)
     {
         if (
             ProtectedCookie.unprotect<AuthenticationCookie>(
-                context.request.cookies[Authentication.cookieName],
+                context.request.cookies[this.options.cookieName],
             ) is not AuthenticationCookie held
         ) {
             return null;
@@ -55,22 +64,46 @@ public final class Authentication
         if (now.until(held.expires.value).nanoseconds <= 0) {
             return null;
         }
+        const user = held.user.value;
         const span = held.issued.value.until(held.expires.value);
-        if (this.options.slidingExpiration && held.issued.value.until(now).nanoseconds * 2 > span.nanoseconds) {
-            this.signIn(
+        const slides =
+            this.options.slidingExpiration && held.issued.value.until(now).nanoseconds * 2 > span.nanoseconds;
+        const validates =
+            this.stamps != null
+                && held.validated.value.until(now).nanoseconds >= this.options.validationInterval.nanoseconds;
+        if (validates && (held.stamp.value == "" || this.stamps?.stamp(user) != held.stamp.value)) {
+            this.signOut(context);
+
+            return null;
+        }
+        if (slides || validates) {
+            this.send(
                 context,
-                held.user.value,
-                new AuthenticationProperties(isPersistent: held.persistent.value, expiresUtc: now.plus(span)),
+                new AuthenticationCookie(
+                    held.user,
+                    slides ? new Secret<Instant>(now) : held.issued,
+                    slides ? new Secret<Instant>(now.plus(span)) : held.expires,
+                    held.persistent,
+                    held.stamp,
+                    validates ? new Secret<Instant>(now) : held.validated,
+                ),
             );
         }
 
-        return held.user.value;
+        return user;
     }
 
-    public void signOut(HttpContext context) => context.response.deleteCookie(Authentication.cookieName);
+    public void signOut(HttpContext context) => context.response.deleteCookie(this.options.cookieName);
 
     // A route group's filter: `routes.group("/account", this.authentication.required, …)` answers 401 to a request with
     // no user.
-    public HttpResponse required(HttpContext context, Function<HttpResponse(HttpContext)> next) =>
-        this.user(context) == null ? HttpResponse.statusCode(401) : next(context);
+    public async HttpResponse required(HttpContext context, Function<Async<HttpResponse>(HttpContext)> next) =>
+        this.user(context) == null ? HttpResponse.statusCode(401) : await next(context);
+
+    private void send(HttpContext context, AuthenticationCookie cookie) =>
+        context.response.cookie(
+            this.options.cookieName,
+            ProtectedCookie.protect(cookie),
+            new CookieOptions(maxAge: cookie.persistent.value ? cookie.issued.value.until(cookie.expires.value) : null),
+        );
 }

@@ -15,8 +15,5 @@ public final class Expression<TFunction>
         internal List<string> decimals { get; },
     ) {}
 
-    // The lambda itself is never kept: the compiler wrote its text, so no call has a function to return.
-    internal TFunction? lambda() => null;
-
     internal QueryText text() => new QueryText(this.sqlite, this.mysql, this.postgres, this.values, this.decimals);
 }

@@ -51,7 +51,7 @@ public effect abstract class Database
                 await this.commit();
                 committed = true;
                 settled = true;
-                Internal.releaseEmits();
+                await Internal.releaseEmits();
 
                 return result;
             } catch (Throwable failure) {

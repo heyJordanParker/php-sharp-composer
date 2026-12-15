@@ -20,9 +20,19 @@ internal struct ColumnDefinition
     // The column the type argument `T` names: `int`, `float`, `bool`, `string`, `Instant`, `Date`, `Decimal`, a backed
     // enum as its backing type, and each of them with `?` as a column that takes null. The analyzer refuses any other `T`,
     // so one that reaches here throws.
-    internal static ColumnDefinition of<T>(string name, bool generated, int? maxLength, int precision, int scale)
-    {
-        const type = typeof(T);
+    internal static ColumnDefinition of<T>(string name, bool generated, int? maxLength, int precision, int scale) =>
+        ColumnDefinition.ofType(name, typeof(T), typeof(T).isNullable(), generated, maxLength, precision, scale);
+
+    // The column that holds `type`, as `of` reads a type argument, which takes null when `nullable`.
+    internal static ColumnDefinition ofType(
+        string name,
+        Class<Any?> type,
+        bool nullable,
+        bool generated,
+        int? maxLength,
+        int precision,
+        int scale,
+    ) {
         const bare = type.isNullable() ? type.nonNullable() : type;
         const named = bare.enumBackingType() ?? bare;
         const kind =
@@ -42,6 +52,15 @@ internal struct ColumnDefinition
                                         ? ColumnKind.Decimal
                                         : throw new ValueError(`ColumnDefinition: ${type.name()} is no column type.`);
 
-        return new ColumnDefinition(name, kind, type.isNullable(), generated, maxLength, precision, scale);
+        return new ColumnDefinition(name, kind, nullable, generated, maxLength, precision, scale);
     }
+
+    // Whether `other` is the same column: the same kind, nullability, generation, length and digits.
+    internal bool matches(ColumnDefinition other) =>
+        this.kind == other.kind
+            && this.nullable == other.nullable
+            && this.generated == other.generated
+            && this.maxLength == other.maxLength
+            && this.precision == other.precision
+            && this.scale == other.scale;
 }

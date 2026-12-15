@@ -5,12 +5,13 @@ import Sharp.Time.Instant;
 
 extern Internal.directoryEntries uses Files;
 
-// The disk's files and folders.
+// The disk's files and folders, reached through the I/O thread's files driver, spec section 34, so a read or a write
+// never blocks the request thread.
 public effect class SystemFiles : Files
 {
-    public override async string? read(string path) => SystemFiles.contents(path, "Files.read")?.toText();
+    public override async string? read(string path) => (await SystemFiles.contents(path, "Files.read"))?.toText();
 
-    public override async Bytes? readBytes(string path) => SystemFiles.contents(path, "Files.readBytes");
+    public override async Bytes? readBytes(string path) => await SystemFiles.contents(path, "Files.readBytes");
 
     public override async List<string>? readLines(string path)
     {
@@ -32,75 +33,85 @@ public effect class SystemFiles : Files
         return global.is_file(path) ? SystemFiles.lines(path) : null;
     }
 
-    public override async void write(string path, string contents) => SystemFiles.put(path, contents, 0, "Files.write");
+    public override async void write(string path, string contents)
+    {
+        SystemFiles.local(path, "Files.write");
+        await SystemFiles.call("write", [path, contents], `Files.write: "${path}" cannot be written`);
+    }
 
-    public override async void writeBytes(string path, Bytes contents) =>
-        SystemFiles.put(path, contents.data, 0, "Files.writeBytes");
+    public override async void writeBytes(string path, Bytes contents)
+    {
+        SystemFiles.local(path, "Files.writeBytes");
+        await SystemFiles.call("write", [path, contents.data], `Files.writeBytes: "${path}" cannot be written`);
+    }
 
-    public override async void append(string path, string contents) =>
-        SystemFiles.put(path, contents, global.FILE_APPEND, "Files.append");
+    public override async void append(string path, string contents)
+    {
+        SystemFiles.local(path, "Files.append");
+        await SystemFiles.call("append", [path, contents], `Files.append: "${path}" cannot be written`);
+    }
 
-    public override async bool exists(string path) => global.is_file(path);
+    public override async bool exists(string path) => await SystemFiles.call("exists", [path], "") == "1";
 
-    public override async bool isDirectory(string path) => global.is_dir(path);
+    public override async bool isDirectory(string path) => await SystemFiles.call("isDirectory", [path], "") == "1";
 
     public override async void delete(string path)
     {
-        if (global.is_file(path) && !global.unlink(path)) {
-            throw new RuntimeException(`Files.delete: "${path}" cannot be deleted`);
-        }
+        await SystemFiles.call("delete", [path], `Files.delete: "${path}" cannot be deleted`);
     }
 
     public override async void copy(string from, string to)
     {
-        if (!global.copy(from, to)) {
-            throw new RuntimeException(`Files.copy: "${from}" cannot be copied to "${to}"`);
-        }
+        await SystemFiles.call("copy", [from, to], `Files.copy: "${from}" cannot be copied to "${to}"`);
     }
 
     public override async void move(string from, string to)
     {
-        if (!global.rename(from, to)) {
-            throw new RuntimeException(`Files.move: "${from}" cannot be moved to "${to}"`);
-        }
+        await SystemFiles.call("move", [from, to], `Files.move: "${from}" cannot be moved to "${to}"`);
     }
 
     public override async List<string>? list(string directory)
     {
-        if (!global.is_dir(directory)) {
+        if (
+            await SystemFiles.call("list", [directory], `Files.list: "${directory}" cannot be read`) is not string names
+        ) {
             return null;
         }
-        if (global.scandir(directory) is not List<string> entries) {
-            throw new RuntimeException(`Files.list: "${directory}" cannot be read`);
+        List<string> entries = [];
+        for (int at = 0; at < global.strlen(names);) {
+            if (global.strpos(names, ":", at) is not int colon) {
+                break;
+            }
+            const length = global.intval(global.substr(names, at, colon - at));
+            entries.add(global.substr(names, colon + 1, length));
+            at = colon + 1 + length;
         }
 
-        return entries.filter(entry => entry != "." && entry != "..");
+        return entries;
     }
 
     public override async void createDirectory(string path)
     {
-        if (!global.is_dir(path) && !global.mkdir(path, 0o777, true)) {
-            throw new RuntimeException(`Files.createDirectory: "${path}" cannot be created`);
-        }
+        await SystemFiles.call("createDirectory", [path], `Files.createDirectory: "${path}" cannot be created`);
     }
 
     public override async void deleteDirectory(string path)
     {
-        if (!global.rmdir(path)) {
-            throw new RuntimeException(`Files.deleteDirectory: "${path}" cannot be deleted`);
-        }
+        await SystemFiles.call("deleteDirectory", [path], `Files.deleteDirectory: "${path}" cannot be deleted`);
     }
 
     public override async int? size(string path) =>
-        global.is_file(path) && global.filesize(path) is int size ? size : null;
+        await SystemFiles.call("size", [path], "") is string size ? global.intval(size) : null;
 
     public override async Instant? lastModified(string path) =>
-        global.file_exists(path) && global.filemtime(path) is int time ? new Instant(time) : null;
+        await SystemFiles.call("lastModified", [path], "") is string time ? new Instant(global.intval(time)) : null;
 
     public override async string temporaryFile() =>
-        global.tempnam(global.sys_get_temp_dir(), "sharp") is string path
-            ? path
-            : throw new RuntimeException("Files.temporaryFile: no temporary file can be created");
+        await SystemFiles.call(
+            "temporaryFile",
+            [global.sys_get_temp_dir()],
+            "Files.temporaryFile: no temporary file can be created",
+        ) ?? "";
 
     public override async string temporaryDirectory() => global.sys_get_temp_dir();
 
@@ -142,24 +153,31 @@ public effect class SystemFiles : Files
     }
 
     // The bytes of the file at `path` for `member`, or null when the file doesn't exist.
-    private static Bytes? contents(string path, string member)
+    private static async Bytes? contents(string path, string member)
     {
         SystemFiles.local(path, member);
-        if (!global.is_file(path)) {
+
+        return await SystemFiles.call("read", [path], `${member}: "${path}" cannot be read`) is string contents
+            ? Bytes.held(contents)
+            : null;
+    }
+
+    // The files driver's result of `operation` on `fields`, or null for a file or folder that doesn't exist. A failure
+    // throws `failure`.
+    private static async string? call(string operation, List<string> fields, string failure)
+    {
+        const answer =
+            Internal.suspend(
+                `files\n${operation}\n` + fields.map(field => `${global.strlen(field)}:${field}`).join(""),
+            );
+        if (global.str_starts_with(answer, "+")) {
+            return global.substr(answer, 1);
+        }
+        if (answer == "-") {
             return null;
         }
 
-        return global.file_get_contents(path) is string contents
-            ? Bytes.held(contents)
-            : throw new RuntimeException(`${member}: "${path}" cannot be read`);
-    }
-
-    private static void put(string path, string contents, int flags, string member)
-    {
-        SystemFiles.local(path, member);
-        if (global.file_put_contents(path, contents, flags) == false) {
-            throw new RuntimeException(`${member}: "${path}" cannot be written`);
-        }
+        throw new RuntimeException(failure);
     }
 
     // A path names a file on this disk, never a URL that PHP's stream wrappers would fetch.

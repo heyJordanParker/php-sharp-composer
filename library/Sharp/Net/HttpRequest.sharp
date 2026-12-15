@@ -13,7 +13,8 @@ import Sharp.Time.Duration;
 // php-http served, as `$_SERVER['REMOTE_ADDR']` holds it, and the client's address once a known proxy forwards the
 // request: php-http reads `X-Forwarded-For` from the right, as ASP.NET Core's forwarded headers do, when the peer is
 // one of mago.toml's `[server]` `known-proxies` or in one of its `known-networks`, applying at most `forward-limit`
-// entries. A request `Http.send` sends leaves it empty.
+// entries. A request `Http.send` sends leaves it empty. `host` is the host the client named, the `Host` header or
+// HTTP/2's `:authority`, without its port, which php-http fills and `Http.send` leaves empty.
 public struct HttpRequest
 {
     public HttpHeaders headers { get; }
@@ -29,6 +30,7 @@ public struct HttpRequest
         public Map<int|string, Any?> form { get; } = [:],
         public List<FormFile> files { get; } = [],
         public string remoteAddress { get; } = "",
+        public string host { get; } = "",
     ) {
         this.headers = new HttpHeaders(headers);
     }

@@ -1,0 +1,26 @@
+namespace Sharp.Net;
+
+import Sharp.Internal;
+
+extern Internal.runScopedWith uses none;
+
+// Each request's tenant, found by its host, spec section 32. An app binds its tenant type as a scoped service,
+// `scoped Tenant(HttpContext context, TenantStore<Tenant> tenants) = Tenants.require(tenants, context);`, and each
+// scoped service that takes the tenant, as `scoped Database(Tenant tenant) = …`, serves that tenant alone.
+public static class Tenants
+{
+    // The tenant `store` finds for the request's host. A host no tenant serves throws
+    // `BadHttpRequestException`, which php-http answers with 404.
+    public static TTenant require<TTenant : Object>(TenantStore<TTenant> store, HttpContext context)
+    {
+        const host = context.request.host;
+
+        return store.find(host) ?? throw new BadHttpRequestException(`No tenant serves the host ${host}.`, 404);
+    }
+
+    // Runs `body` for `tenant` outside a request, as a console command or a job does, in a new scope that holds
+    // `tenant` as the service of its type's scoped binding, so each scoped service `body` builds serves that tenant. The
+    // scope lasts until the call `body` gives has ended.
+    public static async T run<TTenant : Object, T>(TTenant tenant, Function<Async<T>()> body) =>
+        Internal.runScopedWith(tenant, () => Internal.drive(body()));
+}

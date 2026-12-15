@@ -1,0 +1,80 @@
+namespace Sharp.Net;
+
+import Sharp.Encoding.Json;
+import Sharp.Encoding.JsonValue;
+import Sharp.Internal;
+import Sharp.JsonSchema;
+
+extern Internal.mcpTools uses none;
+extern Internal.callTool uses none;
+
+// An MCP server's answer to one request, spec section 29: JSON-RPC 2.0 over Streamable HTTP, stateless. `initialize`,
+// `tools/list` and `tools/call` read the table `mago compile` writes of each `[McpTool]` method of the tools' class, and
+// `tools/call` calls the method directly. Its effects are those of the `routes.mcp` call that serves the tools.
+internal static class Mcp
+{
+    internal static HttpResponse answer(HttpContext context, Object tools)
+    {
+        const parsed = Json.parse<JsonValue>(context.request.body?.toText() ?? "").ok()?.value;
+        if (parsed is not Map<string, Any?> message) {
+            return Mcp.error(null, -32700, "Parse error", null);
+        }
+        const id = message.get("id");
+        if (id == null) {
+            return HttpResponse.statusCode(202);
+        }
+        const parameters = message.get("params") as Map<string, Any?> ?? [:];
+
+        return match (message.get("method")) {
+            "initialize" => Mcp.result(id, [
+                "protocolVersion": parameters.get("protocolVersion") as string ?? "2025-06-18",
+                "capabilities": ["tools" : new JsonValue([:])],
+                "serverInfo": ["name": Class.of(tools).name(), "version": "1.0.0"],
+            ]),
+            "ping" => Mcp.result(id, new JsonValue([:])),
+            "tools/list" => Mcp.result(id, [
+                "tools": Internal.mcpTools(tools).map((McpToolRow row) => [
+                    "name": row.name,
+                    "description": row.description,
+                    "inputSchema": JsonSchema.of(row.argument),
+                ]),
+            ]),
+            "tools/call" => Mcp.call(id, tools, parameters),
+            default => Mcp.error(id, -32601, "Method not found", null),
+        };
+    }
+
+    // Runs the tool `parameters` names with its arguments, read as the struct the tool takes.
+    private static HttpResponse call(Any? id, Object tools, Map<string, Any?> parameters)
+    {
+        const name = parameters.get("name") as string ?? "";
+        const row = Internal.mcpTools(tools).firstOrNull((McpToolRow each) => each.name == name);
+        if (row is null) {
+            return Mcp.error(id, -32602, `Unknown tool: ${name}`, null);
+        }
+        const read = Internal.parseAs(row.argument, parameters.get("arguments") ?? [:], false);
+        if (read is Result.Err(ParseError problem)) {
+            return Mcp.error(id, -32602, "Invalid params", ["errors": problem.fields]);
+        }
+        const returned = Internal.callTool(tools, name, read.ok());
+        const text = returned is string written ? written : Json.encode(returned, escapeHtml: false);
+
+        return Mcp.result(id, ["content": [["type": "text", "text": text]], "isError": false]);
+    }
+
+    private static HttpResponse result(Any? id, Any? result) =>
+        Mcp.json(["jsonrpc": "2.0", "id": id, "result": result]);
+
+    private static HttpResponse error(Any? id, int code, string message, Any? data)
+    {
+        Map<string, Any?> error = ["code": code, "message": message];
+        if (data != null) {
+            error["data"] = data;
+        }
+
+        return Mcp.json(["jsonrpc": "2.0", "id": id, "error": error]);
+    }
+
+    private static HttpResponse json(Map<string, Any?> body) =>
+        new HttpResponse(200, ["content-type" : ["application/json"]], Json.encode(body, escapeHtml: false).toBytes());
+}

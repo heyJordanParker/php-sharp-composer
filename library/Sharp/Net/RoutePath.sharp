@@ -14,29 +14,42 @@ import Sharp.Text.Regex;
 // - `{**name}` takes the rest of the path, slashes included, so it is the last segment, and its field must be a
 //   `string`.
 // - `{name:regex(pattern)}` takes a segment that the regular expression `pattern` matches, or the route doesn't match.
-public final class RoutePath<TRoute : Object>
+public final class RoutePath<TRoute : Object> : Endpoint
 {
+    private List<string> segments;
+
+    private List<int> literals = [];
+
     public RoutePath(
         public string pattern { get; },
     ) {
-        const fields = typeof(TRoute).fields();
         const segments = pattern.split("/");
+        this.segments = segments;
         for (let index = 0; index < segments.count(); index++) {
             const segment = segments[index];
-            const name = this.named(segment);
-            if (name is not string) {
+            if (!segment.startsWith("{")) {
+                this.literals.add(index);
+
                 continue;
             }
-            const field = fields.firstOrNull((Field each) => !each.isStatic && each.name == name);
-            if (field is null) {
+            const head = this.head(segment);
+            if (head is not string) {
+                continue;
+            }
+            const rest = head.startsWith("**");
+            const optional = head.endsWith("?");
+            const unstarred = rest ? head.substring(2) : head;
+            const name = optional ? unstarred.substring(0, unstarred.length() - 1) : unstarred;
+            const field = typeof(TRoute).field(name);
+            if (field is null || field.isStatic) {
                 throw new ValueError(`RoutePath: \`{${name}}\` names no field of \`${typeof(TRoute).name()}\``);
             }
-            if (this.optional(segment) && !field.type.isNullable()) {
+            if (optional && !field.type.isNullable()) {
                 throw new ValueError(
                     `\`{${name}?}\` is optional, so \`${typeof(TRoute).name()}.${name}\` must be nullable: write \`${field.type.name()}? ${name}\`.`,
                 );
             }
-            if (this.rest(segment)) {
+            if (rest) {
                 if (index != segments.count() - 1) {
                     throw new ValueError(`\`{**${name}}\` takes the rest of the path, so it is the last segment.`);
                 }
@@ -46,7 +59,7 @@ public final class RoutePath<TRoute : Object>
                     );
                 }
             }
-            if (this.constraint(segment) is string constraint) {
+            if (segment.length() != head.length() + 2 && this.constraint(segment) is string constraint) {
                 if (
                     this.expression(constraint) is not string text
                     || Regex.parse(RoutePath<TRoute>.delimited(text)).ok() is null
@@ -116,15 +129,19 @@ public final class RoutePath<TRoute : Object>
         return RoutePath<TRoute>.joined(segments) + (query.isEmpty() ? "" : "?" + Url.buildQuery(query));
     }
 
-    // The text each `{name}` segment of the pattern takes from `path`, a request's path, or null when the path doesn't
-    // match the pattern: a literal segment differs, a segment is missing that isn't optional, the path has more
-    // segments than the pattern and no `{**name}` takes them, or a segment doesn't fit its field's type or its regular
-    // expression. A `{name?}` segment the path lacks takes no entry.
-    internal Map<int|string, Any?>? values(string path)
+    // The text each `{name}` segment of the pattern takes from `given`, a request's path split at each `/`, or null when
+    // the path doesn't match the pattern: a literal segment differs, a segment is missing that isn't optional, the path
+    // has more segments than the pattern and no `{**name}` takes them, or a segment doesn't fit its field's type or its
+    // regular expression. A `{name?}` segment the path lacks takes no entry.
+    internal Map<int|string, Any?>? values(List<string> given)
     {
-        const wanted = this.pattern.split("/");
-        const given = path.split("/");
-        const fields = typeof(TRoute).fields();
+        const wanted = this.segments;
+        const count = given.count();
+        for (const index of this.literals) {
+            if (index >= count || wanted[index] != given[index]) {
+                return null;
+            }
+        }
         Map<int|string, Any?> values = [:];
         for (let index = 0; index < wanted.count(); index++) {
             const segment = wanted[index];
@@ -152,7 +169,7 @@ public final class RoutePath<TRoute : Object>
                 continue;
             }
             const text = Url.decode(given[index]);
-            const field = fields.first((Field each) => !each.isStatic && each.name == name);
+            const field = typeof(TRoute).field(name) ?? throw new LogicException(`RoutePath: ${name} is no field`);
             if (!RoutePath<TRoute>.reads(field, text)) {
                 return null;
             }

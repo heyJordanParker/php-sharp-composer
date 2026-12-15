@@ -395,7 +395,8 @@ public synchronized final class Jobs
     {
         try {
             const built = this.build(eventName, payload);
-            Scope.run(() => Internal.emit(built, "Sharp\\Dispatcher"));
+            // The scope holds the listeners' scoped services, so they run to their end inside it.
+            Scope.run(() => Internal.drive(Internal.emit(built, "Sharp\\Dispatcher")));
 
             return null;
         } catch (Throwable thrown) {

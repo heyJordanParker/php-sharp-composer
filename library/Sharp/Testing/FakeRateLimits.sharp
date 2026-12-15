@@ -28,8 +28,9 @@ public class FakeRateLimits : RateLimits
         this.at = this.at.plus(by);
     }
 
-    public override Duration? take(string key, int permits, Duration window)
+    public override Duration? take(string key, int permits, Duration window, int permitCount = 1)
     {
+        RateLimits.checkPermitCount(permits, permitCount);
         const start = this.starts.get(key);
         const ends = start?.plus(window);
         if (start == null || ends == null || this.at >= ends) {
@@ -37,12 +38,18 @@ public class FakeRateLimits : RateLimits
             this.counts[key] = 0;
         }
         const taken = this.counts.get(key) ?? 0;
-        if (taken < permits) {
-            this.counts[key] = taken + 1;
+        if (taken + (permitCount == 0 ? 1 : permitCount) <= permits) {
+            this.counts[key] = taken + permitCount;
 
             return null;
         }
 
         return this.at.until((this.starts.get(key) ?? this.at).plus(window));
+    }
+
+    public override void reset(string key)
+    {
+        this.starts.remove(key);
+        this.counts.remove(key);
     }
 }
