@@ -57,9 +57,10 @@ internal class DriverConnection
         if (this.opened is int id) {
             return id;
         }
-        const input = DriverConnection.field(this.settings)
-            + DriverConnection.field(this.user ?? "")
-            + DriverConnection.field(this.password ?? "");
+        const input =
+            DriverConnection.field(this.settings)
+                + DriverConnection.field(this.user ?? "")
+                + DriverConnection.field(this.password ?? "");
         try {
             const id = global.intval(DriverConnection.answered(Internal.suspend(`${this.driver}\nopen\n0\n${input}`)));
             this.opened = id;
@@ -91,7 +92,8 @@ internal class DriverConnection
     {
         string encoded = "";
         for (const parameter of parameters) {
-            encoded = encoded
+            encoded =
+                encoded
                 + (parameter == null
                     ? "n0:"
                     : parameter is bool flag
@@ -99,7 +101,7 @@ internal class DriverConnection
                         : parameter is int number
                             ? "i" + DriverConnection.field(`${number}`)
                             : parameter is float real
-                                ? "d" + DriverConnection.field(global.var_export(real, true) as string)
+                                ? "d" + DriverConnection.field(global.var_export(real, true))
                                 : "s" + DriverConnection.field(global.strval(parameter)));
         }
 

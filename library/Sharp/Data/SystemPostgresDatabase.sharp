@@ -35,12 +35,17 @@ public effect class SystemPostgresDatabase : PostgresDatabase
 
     public override async Notification? wait(Duration? timeout = null)
     {
-        const sent = await this.database.wait(timeout is Duration limit ? (limit.nanoseconds + 999_999) / 1_000_000 : null);
+        const sent =
+            await this.database.wait(timeout is Duration limit ? (limit.nanoseconds + 999_999) / 1_000_000 : null);
         if (sent is not List<Any?> notification) {
             return null;
         }
 
-        return new Notification(notification[0] as string ?? "", notification[1] as string ?? "", notification[2] as int ?? 0);
+        return new Notification(
+            notification[0] as string ?? "",
+            notification[1] as string ?? "",
+            notification[2] as int ?? 0,
+        );
     }
 
     // Postgres sets the level as its transaction's first statement.
