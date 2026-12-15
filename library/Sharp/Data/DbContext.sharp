@@ -69,12 +69,14 @@ public class DbContext
         }
     }
 
-    internal List<T> loadAll<T : Object>(Class<T> type)
+    internal List<T> load<T : Object>(Class<T> type, Query query)
     {
         const model = this.modelOf(type);
         const dialect = this.dialect();
+        const parameters = new QueryParameters();
+        const sql = query.select(model.columnNames().join(", "), model.table, dialect, parameters);
         List<T> loaded = [];
-        for (const row of this.database.query(`SELECT ${model.columnNames().join(", ")} FROM ${model.table}`)) {
+        for (const row of this.database.query(sql, parameters.values())) {
             const key = model.keys.map(column => this.readColumn(column, row, dialect));
             const known = this.identity.get(DbContext.identityKey(model, key));
             if (known is T tracked) {
@@ -89,6 +91,15 @@ public class DbContext
         }
 
         return loaded;
+    }
+
+    internal int count(Class<Object> type, Query query)
+    {
+        const model = this.modelOf(type);
+        const parameters = new QueryParameters();
+        const total = this.database.scalar(query.count(model.table, this.dialect(), parameters), parameters.values());
+
+        return total is int rows ? rows : global.intval(total);
     }
 
     private EntityModel modelOf(Class<Object> type)
@@ -465,7 +476,7 @@ public class DbContext
 
     // An `Instant` as a column holds it: fixed-width ISO 8601 text in UTC, and for MySQL's DATETIME(6) the same without
     // the `T` and `Z`.
-    private static string instantText(Instant instant, Dialect dialect)
+    internal static string instantText(Instant instant, Dialect dialect)
     {
         const iso = global.substr(instant.toString(), 0, 19);
         const micros = global.sprintf("%06d", instant.nanosecond / 1000);
