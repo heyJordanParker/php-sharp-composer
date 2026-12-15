@@ -1,5 +1,6 @@
 namespace Sharp.System;
 
+import Sharp.Internal;
 import Sharp.Time.Duration;
 
 // This process, and real programs. A program runs from an argument list, so no shell reads it. Its output goes to
@@ -14,32 +15,31 @@ public effect class SystemProcess : Process
     public override int id() =>
         global.getmypid() is int id ? id : throw new RuntimeException("Process.id: the process id cannot be read");
 
+    // The program runs on the I/O thread's process driver, spec section 34, so the request thread never waits on it.
     public override async ProcessResult run(string program, List<string> arguments = [], Duration? timeout = null)
     {
-        const output = global.tmpfile();
-        const errorOutput = global.tmpfile();
-        if (output is bool || errorOutput is bool) {
-            throw new RuntimeException("Process.run: no temporary file can be created");
-        }
-        Map<int, Any> pipes = [:];
-        const process =
-            global.proc_open(
-                [program, ...arguments],
-                [0: ["file", "/dev/null", "r"], 1: output, 2: errorOutput],
-                pipes,
-                null,
-                null,
-                ["create_process_group": true],
+        const limit = timeout is Duration after ? `${global.intdiv(after.nanoseconds + 999_999, 1_000_000)}` : "";
+        const answer =
+            Internal.suspend(
+                `process\n${limit}\n`
+                + [program, ...arguments].map(field => `${global.strlen(field)}:${field}`).join(""),
             );
-        if (process is bool) {
+        if (answer == "-") {
+            throw new RuntimeException(`Process.run: ${program} ran past its timeout`);
+        }
+        if (!global.str_starts_with(answer, "+")) {
             throw new RuntimeException(`Process.run: ${program} cannot start`);
         }
-        const exitCode =
-            this.waitFor(process, timeout) ?? throw new RuntimeException(
-                `Process.run: ${program} ran past its timeout`,
-            );
+        const end = global.strpos(answer, "\n") as int;
+        List<string> outputs = [];
+        for (int at = end + 1; at < global.strlen(answer);) {
+            const colon = global.strpos(answer, ":", at) as int;
+            const length = global.intval(global.substr(answer, at, colon - at));
+            outputs.add(global.substr(answer, colon + 1, length));
+            at = colon + 1 + length;
+        }
 
-        return new ProcessResult(exitCode, this.written(output), this.written(errorOutput));
+        return new ProcessResult(global.intval(global.substr(answer, 1, end - 1)), outputs[0], outputs[1]);
     }
 
     public override ChildProcess start(string program, List<string> arguments = [])
