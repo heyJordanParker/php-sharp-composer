@@ -45,4 +45,10 @@ public class FakeRateLimits : RateLimits
 
         return this.at.until((this.starts.get(key) ?? this.at).plus(window));
     }
+
+    public override void reset(string key)
+    {
+        this.starts.remove(key);
+        this.counts.remove(key);
+    }
 }
