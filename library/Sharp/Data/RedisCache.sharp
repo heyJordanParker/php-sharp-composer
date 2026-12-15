@@ -1,0 +1,133 @@
+namespace Sharp.Data;
+
+import RuntimeException;
+import Sharp.Time.Duration;
+import UnexpectedValueException;
+
+// A cache in Redis, which every machine that reaches the server shares, as ASP.NET Core's Redis distributed cache keeps
+// one. A value is the string `sharp:cache:value:<key>`, a tag is the set `sharp:cache:tag:<tag>` of its keys, and the set
+// `sharp:cache:tags:<key>` holds a key's tags, so `set` and `remove` take the key out of every tag it had. Each change
+// of a value and its tags runs as one script, so no other client sees half of it.
+public effect class RedisCache : Cache
+{
+    private const string PREFIX = "sharp:cache:";
+
+    // Takes `key`, `ARGV[2]`, out of each tag it has, and deletes its value and its tag set.
+    private const string FORGET =
+        "local p, k = ARGV[1], ARGV[2] "
+            + "for _, t in ipairs(redis.call('SMEMBERS', p .. 'tags:' .. k)) do redis.call('SREM', p .. 'tag:' .. t, k) end "
+            + "redis.call('DEL', p .. 'value:' .. k, p .. 'tags:' .. k) ";
+
+    public RedisCache(
+        private RedisConnection redis,
+    ) {}
+
+    public override Bytes? get(string key)
+    {
+        const found = this.redis.command(["GET", RedisCache.value(RedisCache.checked("Cache.get", key))]);
+
+        return found is string value ? Bytes.held(value) : null;
+    }
+
+    public override void set(string key, Bytes value, Duration? expiresAfter = null, List<string> tags = [])
+    {
+        RedisCache.checked("Cache.set", key);
+        for (const tag of tags) {
+            if (tag == "") {
+                throw new ValueError("Cache.set: a tag is empty");
+            }
+        }
+        const milliseconds = expiresAfter is Duration after ? `${after.milliseconds}` : "";
+        this.redis.command([
+            "EVAL",
+            RedisCache.FORGET
+                + "if ARGV[4] == '' then redis.call('SET', p .. 'value:' .. k, ARGV[3]) "
+                + "else redis.call('SET', p .. 'value:' .. k, ARGV[3], 'PX', ARGV[4]) end "
+                + "for i = 5, #ARGV do redis.call('SADD', p .. 'tag:' .. ARGV[i], k) "
+                + "redis.call('SADD', p .. 'tags:' .. k, ARGV[i]) end "
+                + "if ARGV[4] ~= '' and #ARGV > 4 then redis.call('PEXPIRE', p .. 'tags:' .. k, ARGV[4]) end",
+            "0",
+            RedisCache.PREFIX,
+            key,
+            value.data,
+            milliseconds,
+            ...tags,
+        ]);
+    }
+
+    public override void remove(string key)
+    {
+        this.redis.command([
+            "EVAL",
+            RedisCache.FORGET,
+            "0",
+            RedisCache.PREFIX,
+            RedisCache.checked("Cache.remove", key),
+        ]);
+    }
+
+    // `INCRBY`, then `PEXPIRE … NX`, which sets an expiry only on a key that has none, in one `MULTI`.
+    public override int increment(string key, int by = 1, Duration? expiresAfter = null)
+    {
+        const stored = RedisCache.value(RedisCache.checked("Cache.increment", key));
+        List<List<string>> commands = [["INCRBY", stored, `${by}`]];
+        if (expiresAfter is Duration after) {
+            commands.add(["PEXPIRE", stored, `${after.milliseconds}`, "NX"]);
+        }
+        try {
+            const replies = this.redis.transaction(commands);
+
+            return replies[0] as int ?? 0;
+        } catch (RuntimeException failure) {
+            if (!global.str_contains(failure.getMessage(), "not an integer")) {
+                throw failure;
+            }
+
+            throw new UnexpectedValueException(`Cache.increment: the value of "${key}" is no number`);
+        }
+    }
+
+    public override void removeByTag(string tag)
+    {
+        if (tag == "") {
+            throw new ValueError("Cache.removeByTag: the tag is empty");
+        }
+        this.redis.command([
+            "EVAL",
+            "local p = ARGV[1] "
+                + "for _, k in ipairs(redis.call('SMEMBERS', p .. 'tag:' .. ARGV[2])) do "
+                + "for _, t in ipairs(redis.call('SMEMBERS', p .. 'tags:' .. k)) do redis.call('SREM', p .. 'tag:' .. t, k) end "
+                + "redis.call('DEL', p .. 'value:' .. k, p .. 'tags:' .. k) end "
+                + "redis.call('DEL', p .. 'tag:' .. ARGV[2])",
+            "0",
+            RedisCache.PREFIX,
+            tag,
+        ]);
+    }
+
+    public override Bytes getOrCreate(
+        string key,
+        Function<Bytes()> create,
+        Duration? expiresAfter = null,
+        List<string> tags = [],
+    ) {
+        if (this.get(key) is Bytes value) {
+            return value;
+        }
+        const created = create();
+        this.set(key, created, expiresAfter, tags);
+
+        return created;
+    }
+
+    private static string value(string key) => RedisCache.PREFIX + "value:" + key;
+
+    private static string checked(string member, string key)
+    {
+        if (key == "") {
+            throw new ValueError(`${member}: the key is empty`);
+        }
+
+        return key;
+    }
+}

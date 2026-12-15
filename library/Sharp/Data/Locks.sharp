@@ -1,37 +1,32 @@
 namespace Sharp.Data;
 
-import PDOException;
-import RuntimeException;
 import Sharp.Random;
 import Sharp.Time.Clock;
 import Sharp.Time.Duration;
 
-// Named locks over the app's own database, as Laravel's database lock store keeps them, spec section 18: the row of the
-// table `sharp_locks` that holds a name is the lock, so every worker and machine that reaches the database shares it. The
-// table is made by `Locks.install`, which an app calls from one of its migrations, so `Locks` runs no DDL and an app
-// whose runtime database role holds no `CREATE` right can use it. It reaches PostgreSQL, MySQL and SQLite, each through
-// its own statements.
-public final class Locks
+// Named locks, spec section 18, which every worker and machine that reaches the store shares. An app binds its store,
+// as `singleton Locks = SystemLocks;` keeps them in its database, and `RedisLocks` keeps them in Redis. Each store takes
+// and releases a lock by its name and its owner, and `run` holds the wait for a lock held elsewhere.
+public effect abstract class Locks
 {
     // How long `run` sleeps between two tries to take a lock held elsewhere.
     private const int RETRY_MILLISECONDS = 100;
 
-    public Locks(
-        private Database database,
-        private Clock clock,
-        private Random random,
-    ) {}
+    // The clock `run` waits on and the random owners come from, which each store's constructor sets.
+    protected Clock clock;
+
+    protected Random random;
 
     // Takes the lock `name`, runs `body`, and releases the lock whether `body` returns or throws, giving what `body`
     // gives. A lock held elsewhere is tried again every 100 milliseconds until `wait` has passed, and then `run` throws
-    // `LockTakenError`. The lock holds for `holdFor`, so one whose holder died is taken again after it. Each row keeps
+    // `LockTakenError`. The lock holds for `holdFor`, so one whose holder died is taken again after it. Each take keeps
     // a random owner, so only the run that took the lock releases it.
     public T run<T>(string name, Duration holdFor, Function<T()> body, Duration wait = Duration.zero)
     {
         if (name == "") {
             throw new ValueError("Locks.run: the name is empty");
         }
-        const owner = Locks.token(this.random);
+        const owner = global.bin2hex(this.random.nextBytes(16).data);
         const giveUp = this.clock.now().epochMilliseconds + wait.milliseconds;
         while (!this.take(name, owner, holdFor)) {
             if (this.clock.now().epochMilliseconds >= giveUp) {
@@ -42,61 +37,14 @@ public final class Locks
         try {
             return body();
         } finally {
-            this.database.execute("DELETE FROM sharp_locks WHERE name = ? AND owner = ?", [name, owner]);
+            this.release(name, owner);
         }
     }
 
-    // Takes the lock when no row holds it, or when the row that does has expired: the delete drops an expired row, and the
-    // insert, which skips a name that exists, gives the rows it added, 1 for the one run that inserts the name.
-    private bool take(string name, string owner, Duration holdFor)
-    {
-        const now = this.clock.now().epochSeconds;
-        try {
-            this.database.execute("DELETE FROM sharp_locks WHERE name = ? AND expires_at <= ?", [name, now]);
-        } catch (PDOException failure) {
-            throw Locks.explained(failure);
-        }
-        const insert =
-            this.database is PostgresDatabase
-                ? "INSERT INTO sharp_locks (name, owner, expires_at) VALUES (?, ?, ?) ON CONFLICT (name) DO NOTHING"
-                : `INSERT ${this.database is SystemMySqlDatabase
-                    ? "IGNORE"
-                    : "OR IGNORE"} INTO sharp_locks (name, owner, expires_at) VALUES (?, ?, ?)`;
+    // Takes the lock `name` for `owner` when nothing holds it, or when its holder's `holdFor` has passed, and gives
+    // whether it did.
+    protected abstract bool take(string name, string owner, Duration holdFor);
 
-        return this.database.execute(insert, [name, owner, now + holdFor.seconds]) == 1;
-    }
-
-    // 32 hexadecimal characters, from 16 random bytes.
-    private static string token(Random random) => global.bin2hex(random.nextBytes(16).data);
-
-    // Records the table `sharp_locks` in `schema`, which `Migrations` writes in the types of the app's database. An app
-    // calls it from one of its migrations under `app/Migrations/`, which run with the migration role's rights, so `run`
-    // runs no DDL.
-    public static void install(MigrationBuilder schema)
-    {
-        schema.createTable("sharp_locks", (TableBuilder table) => {
-            table.column<string>("name", maxLength: 255);
-            table.column<string>("owner", maxLength: 64);
-            table.column<int>("expires_at");
-            table.primaryKey(["name"]);
-        });
-    }
-
-    // The error for a statement that failed because `sharp_locks` does not exist: PostgreSQL's `42P01`, MySQL's `42S02`
-    // and SQLite's "no such table". Any other failure stays as it is.
-    private static Throwable explained(PDOException failure)
-    {
-        const message = failure.getMessage();
-        const code = failure.getCode();
-        const missing = code == "42P01" || code == "42S02" || global.str_contains(message, "no such table");
-        if (!missing || !global.str_contains(message, "sharp_locks")) {
-            return failure;
-        }
-
-        return new RuntimeException(
-            "Locks: the table sharp_locks does not exist. Call Locks.install(schema) from a migration in app/Migrations/.",
-            0,
-            failure,
-        );
-    }
+    // Releases the lock `name` while `owner` holds it, and leaves a lock another owner took as it is.
+    protected abstract void release(string name, string owner);
 }
