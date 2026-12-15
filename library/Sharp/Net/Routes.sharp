@@ -9,8 +9,9 @@ import Sharp.Internal;
 // route, and the first route that matches the request answers: every later call does nothing. A route's path is its
 // whole pattern from `/`, which `RoutePath` declares once for the route and for each link to it. A route's handler
 // takes the context and one struct that holds the request's values, read as `Query.parse` reads a query's values: the
-// pattern's `{name}` segments first, then the URL's query, then the body's
-// fields, a form's or an `application/json` object's, and the first source that holds a name wins. It returns the
+// pattern's `{name}` segments and the route's `defaults` first, then the URL's query, then the body's fields, a form's
+// or an `application/json` object's, and the first source that holds a name wins. A route's `defaults` are values its
+// mapping fixes, as a loop's item that `defaults: ["slug": page.slug]` passes, so no request replaces them. It returns the
 // `HttpResponse` that `Routes` writes: its status, each header and its body. A call that answers nothing writes the
 // status 404, or 405 once a pattern matched the path under another method, unless `fallback` answers it. A route's
 // pattern takes the templates `RoutePath` names: `{page?}`, `{**path}` and `{slug:regex(...)}`, and a `{name}` segment
@@ -39,22 +40,35 @@ public final class Routes
         this.requestSegments = this.requestPath.split("/");
     }
 
-    public Routes get<TRoute : Object>(RoutePath<TRoute> path, Function<HttpResponse(HttpContext, TRoute)> handler) =>
-        this.route([HttpMethod.Get], path, handler);
+    public Routes get<TRoute : Object>(
+        RoutePath<TRoute> path,
+        Function<HttpResponse(HttpContext, TRoute)> handler,
+        Map<string, Any?> defaults = [:],
+    ) => this.route([HttpMethod.Get], path, handler, defaults);
 
-    public Routes post<TRoute : Object>(RoutePath<TRoute> path, Function<HttpResponse(HttpContext, TRoute)> handler) =>
-        this.route([HttpMethod.Post], path, handler);
+    public Routes post<TRoute : Object>(
+        RoutePath<TRoute> path,
+        Function<HttpResponse(HttpContext, TRoute)> handler,
+        Map<string, Any?> defaults = [:],
+    ) => this.route([HttpMethod.Post], path, handler, defaults);
 
-    public Routes put<TRoute : Object>(RoutePath<TRoute> path, Function<HttpResponse(HttpContext, TRoute)> handler) =>
-        this.route([HttpMethod.Put], path, handler);
+    public Routes put<TRoute : Object>(
+        RoutePath<TRoute> path,
+        Function<HttpResponse(HttpContext, TRoute)> handler,
+        Map<string, Any?> defaults = [:],
+    ) => this.route([HttpMethod.Put], path, handler, defaults);
 
-    public Routes patch<TRoute : Object>(RoutePath<TRoute> path, Function<HttpResponse(HttpContext, TRoute)> handler) =>
-        this.route([HttpMethod.Patch], path, handler);
+    public Routes patch<TRoute : Object>(
+        RoutePath<TRoute> path,
+        Function<HttpResponse(HttpContext, TRoute)> handler,
+        Map<string, Any?> defaults = [:],
+    ) => this.route([HttpMethod.Patch], path, handler, defaults);
 
     public Routes delete<TRoute : Object>(
         RoutePath<TRoute> path,
         Function<HttpResponse(HttpContext, TRoute)> handler,
-    ) => this.route([HttpMethod.Delete], path, handler);
+        Map<string, Any?> defaults = [:],
+    ) => this.route([HttpMethod.Delete], path, handler, defaults);
 
     // One route for each of `methods`, as `get` registers one for GET: the same path, handler and values, answered under
     // any method the list holds.
@@ -62,13 +76,14 @@ public final class Routes
         List<HttpMethod> methods,
         RoutePath<TRoute> path,
         Function<HttpResponse(HttpContext, TRoute)> handler,
-    ) => this.route(methods, path, handler);
+        Map<string, Any?> defaults = [:],
+    ) => this.route(methods, path, handler, defaults);
 
     // Serves the MCP tools of `tools`, each of its methods marked `[McpTool]`, at `path`, spec section 29: a POST of one
     // JSON-RPC 2.0 message answers `initialize`, `tools/list` and `tools/call`, as the MCP's Streamable HTTP transport
     // does with no session. A tool's arguments that its struct can't read answer the error -32602 with their problems.
     public Routes mcp<TRoute : Object, TTools : Object>(RoutePath<TRoute> path, TTools tools) =>
-        this.route([HttpMethod.Post], path, (HttpContext context, TRoute route) => Mcp.answer(context, tools));
+        this.route([HttpMethod.Post], path, (HttpContext context, TRoute route) => Mcp.answer(context, tools), [:]);
 
     // Answers the request with `handler`'s response when no route answered it, whatever its path and method, so it comes
     // last: it returns `void`, and no route can follow it.
@@ -122,6 +137,7 @@ public final class Routes
         List<HttpMethod> methods,
         RoutePath<TRoute> path,
         Function<HttpResponse(HttpContext, TRoute)> handler,
+        Map<string, Any?> defaults,
     ) {
         if (!path.pattern.startsWith(this.prefix)) {
             throw new ValueError(
@@ -148,7 +164,16 @@ public final class Routes
 
             return this;
         }
-        const route = Routes.read<TRoute>(this.withRequestValues(values));
+        Map<int|string, Any?> fixed = values;
+        for (const [name, value] of defaults) {
+            if (fixed.has(name)) {
+                throw new ValueError(
+                    `\`defaults\` names \`${name}\`, which the pattern \`${path.pattern}\` also gives: give it from one of them`,
+                );
+            }
+            fixed[name] = value;
+        }
+        const route = Routes.read<TRoute>(this.withRequestValues(fixed));
         if (route is Result.Ok(TRoute value)) {
             this.deliver(handler(this.context, value));
         } else if (route is Result.Err(ParseError error)) {
