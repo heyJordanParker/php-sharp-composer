@@ -1,10 +1,12 @@
 namespace Sharp.Data;
 
+import PDOException;
 import Sharp.Internal;
 
 // A connection a driver of the I/O thread holds, spec section 34, opened on its first use and kept, since building an
 // object has no effect, spec section 29. Each statement awaits the driver, so it never blocks the request thread. A
-// failing statement throws `DriverFailure`, a `PDOException`.
+// failing statement throws the `PDOException` PDO's driver throws: `getCode` is the SQLSTATE, and `errorInfo` holds it,
+// the driver's own error code and the message.
 internal class DriverConnection
 {
     private int? opened = null;
@@ -66,23 +68,32 @@ internal class DriverConnection
             this.opened = id;
 
             return id;
-        } catch (DriverFailure failure) {
+        } catch (PDOException failure) {
             throw new RuntimeException(`Database: cannot connect: ${failure.getMessage()}`);
         }
     }
 
-    // The result of an answer that starts with `+`, or the throw of one that starts with `!`.
+    // The result of an answer that starts with `+`, or the throw of one that starts with `!`: the SQLSTATE, the driver's
+    // own error code and the message, each after a line break.
     private static string answered(string answer)
     {
         if (global.str_starts_with(answer, "+")) {
             return global.substr(answer, 1);
         }
-        const end = global.strpos(answer, "\n");
-        if (end is not int at) {
-            throw new DriverFailure("HY000", global.substr(answer, 1));
-        }
+        const parts = global.explode("\n", global.substr(answer, 1), 3);
 
-        throw new DriverFailure(global.substr(answer, 1, at - 1), global.substr(answer, at + 1));
+        throw global.count(parts) < 3
+            ? DriverConnection.failure("HY000", 0, global.substr(answer, 1))
+            : DriverConnection.failure(parts[0], global.intval(parts[1]), parts[2]);
+    }
+
+    private static PDOException failure(string state, int code, string message)
+    {
+        const failure = new PDOException(message);
+        Internal.fill(failure, "Exception", "code", state);
+        Internal.fill(failure, "PDOException", "errorInfo", [state, code, message]);
+
+        return failure;
     }
 
     private static string field(string value) => `${global.strlen(value)}:${value}`;

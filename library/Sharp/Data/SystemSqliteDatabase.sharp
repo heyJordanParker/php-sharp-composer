@@ -1,50 +1,46 @@
 namespace Sharp.Data;
 
-import PDO;
 import PDOException;
-import Pdo.Sqlite;
 
-// A SQLite database. It opens its file on its first use, since building an object has no effect, spec section 29.
+// A SQLite database, reached through the I/O thread's SQLite driver, spec section 34. It opens its file on its first
+// use, since building an object has no effect, spec section 29.
 public effect class SystemSqliteDatabase : Database
 {
-    private DatabaseConnection<Sqlite> database;
+    private DriverConnection database;
 
     // The database's file, or ":memory:" for one that lives as long as the object. A module sets it. The connection
     // enforces the database's foreign keys from the moment it opens, as every other database does.
     public SystemSqliteDatabase(string path)
     {
-        this.database = new DatabaseConnection<Sqlite>(() => {
-            const connection = new Sqlite("sqlite:" + path, null, null, [PDO.ATTR_ERRMODE: PDO.ERRMODE_EXCEPTION]);
-            connection.exec("PRAGMA foreign_keys = 1");
-
-            return connection;
-        });
+        this.database = new DriverConnection("sqlite", path, null, null);
     }
 
     public override async List<Map<string, Any?>> query(string sql, List<Any?> parameters = []) =>
-        this.database.query(sql, parameters);
+        await this.database.query(sql, parameters);
 
     public override async Map<string, Any?>? queryFirst(string sql, List<Any?> parameters = []) =>
-        this.database.queryFirst(sql, parameters);
+        await this.database.queryFirst(sql, parameters);
 
-    public override async Any? scalar(string sql, List<Any?> parameters = []) => this.database.scalar(sql, parameters);
+    public override async Any? scalar(string sql, List<Any?> parameters = []) =>
+        await this.database.scalar(sql, parameters);
 
-    public override async int execute(string sql, List<Any?> parameters = []) => this.database.execute(sql, parameters);
+    public override async int execute(string sql, List<Any?> parameters = []) =>
+        await this.database.execute(sql, parameters);
 
     // SQLite runs every transaction serializable.
     protected override async void begin()
     {
-        this.database.connected().beginTransaction();
+        await this.database.batch("BEGIN");
     }
 
     protected override async void commit()
     {
-        this.database.commit();
+        await this.database.batch("COMMIT");
     }
 
     protected override async void rollback()
     {
-        this.database.rollback();
+        await this.database.batch("ROLLBACK");
     }
 
     // SQLITE_BUSY, which SQLite gives a writer another transaction's write blocks.
