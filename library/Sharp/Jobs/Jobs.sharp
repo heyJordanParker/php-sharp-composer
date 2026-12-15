@@ -22,6 +22,7 @@ import Sharp.Time.Duration;
 import Sharp.Time.Instant;
 import Sharp.Time.TimeZone;
 
+extern Internal.drive uses any;
 extern Internal.emit uses Events;
 
 // Work outside a request, spec section 15, as Hangfire does it: `enqueue` stores an event as a row of the table
@@ -395,7 +396,8 @@ public final class Jobs
     {
         try {
             const built = this.build(eventName, payload);
-            Scope.run(() => Internal.emit(built, "Sharp\\Dispatcher"));
+            // The scope holds the listeners' scoped services, so they run to their end inside it.
+            Scope.run(() => Internal.drive(Internal.emit(built, "Sharp\\Dispatcher")));
 
             return null;
         } catch (Throwable thrown) {

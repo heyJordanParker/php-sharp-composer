@@ -1,0 +1,15 @@
+namespace Sharp.Internal;
+
+// The `Async` the engine's `emit` gives where no dispatch runs, and the one a committed `Database.transaction` awaits
+// for the emits it held, spec section 15. The engine calls both.
+internal class Emitted
+{
+    public static async void none() {}
+
+    public static async void each(List<Async<void>> dispatches)
+    {
+        for (const dispatching of dispatches) {
+            await dispatching;
+        }
+    }
+}

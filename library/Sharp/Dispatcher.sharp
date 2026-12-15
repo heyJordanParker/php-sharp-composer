@@ -6,7 +6,8 @@ import Sharp.Internal.DispatchesEmits;
 [DispatchesEmits]
 public interface Dispatcher
 {
-    // The engine calls it with the listeners of every event, and each `emit` carries the listeners' effects.
+    // The engine calls it with the listeners of every event, and each `emit` carries the listeners' effects. Each
+    // listener's call gives an `Async`, which an `async` listener's work runs in and a sync listener's ends at once.
     [AcceptsAnyEffect]
-    void dispatch(Any emitted, List<Function<void(Any)>> listeners) uses Events;
+    async void dispatch(Any emitted, List<Function<Async<void>(Any)>> listeners) uses Events;
 }
