@@ -39,18 +39,17 @@ public final class BearerTokens
             return null;
         }
 
-        return this.holder("access", header.substring(7));
+        return this.held("access", header.substring(7))?.user.value;
     }
 
     // A new pair for a refresh token that is still valid, or null.
     public AccessTokenResponse? refresh(string refreshToken)
     {
-        const user = this.holder("refresh", refreshToken);
-        if (user == null) {
+        if (this.held("refresh", refreshToken) is not BearerTicket ticket) {
             return null;
         }
 
-        return this.issue(user, ProtectedCookie.unprotect<BearerTicket>(refreshToken)?.stamp.value ?? "");
+        return this.issue(ticket.user.value, ticket.stamp.value);
     }
 
     // A route group's filter that answers 401 with `WWW-Authenticate: Bearer` to a request with no user.
@@ -59,8 +58,8 @@ public final class BearerTokens
             ? new HttpResponse(401, ["www-authenticate" : ["Bearer"]], "".toBytes())
             : next(context);
 
-    // The user of `token`, a ticket of `kind` that has not expired and whose stamp is still the user's.
-    private string? holder(string kind, string token)
+    // The ticket `token` holds, when it is a ticket of `kind` that has not expired and whose stamp is still the user's.
+    private BearerTicket? held(string kind, string token)
     {
         if (ProtectedCookie.unprotect<BearerTicket>(token) is not BearerTicket held || held.kind.value != kind) {
             return null;
@@ -68,12 +67,11 @@ public final class BearerTokens
         if (this.clock.now().until(held.expires.value).nanoseconds <= 0) {
             return null;
         }
-        const user = held.user.value;
-        if (this.stamps is SecurityStamps stamps && stamps.stamp(user) != held.stamp.value) {
+        if (this.stamps is SecurityStamps stamps && stamps.stamp(held.user.value) != held.stamp.value) {
             return null;
         }
 
-        return user;
+        return held;
     }
 
     private static string ticket(string kind, string user, string stamp, Instant expires) =>
