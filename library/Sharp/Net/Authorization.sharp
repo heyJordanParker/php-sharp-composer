@@ -1,6 +1,7 @@
 namespace Sharp.Net;
 
 import Sharp.Async;
+
 // What a signed-in user may do, spec section 27, as ASP.NET Core's authorization policies. A module binds it
 // `singleton Authorization(Authentication authentication) = new Authorization(authentication)`, beside `Authentication`.
 // A policy is a function the app writes, which takes the signed-in user.

@@ -211,7 +211,8 @@ public final class Routes
     // A layer whose filter or handler isn't `async`, as `callEndpoint` gives each one: its response, awaited at once.
     internal static async HttpResponse ready(HttpResponse response) => response;
 
-    private HttpResponse answerMcp(HttpContext context, Object route) => Mcp.answer(context, this.tools ?? throw new LogicException("No MCP tools are mapped"));
+    private HttpResponse answerMcp(HttpContext context, Object route) =>
+        Mcp.answer(context, this.tools ?? throw new LogicException("No MCP tools are mapped"));
 
     private void write(HttpResponse response)
     {
