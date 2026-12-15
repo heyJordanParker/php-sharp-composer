@@ -1,5 +1,6 @@
 namespace Sharp.Net;
 
+import Sharp.Async;
 import Sharp.Security.Secret;
 import Sharp.Time.Clock;
 import Sharp.Time.Instant;
@@ -96,8 +97,8 @@ public final class Authentication
 
     // A route group's filter: `routes.group("/account", this.authentication.required, …)` answers 401 to a request with
     // no user.
-    public HttpResponse required(HttpContext context, Function<HttpResponse(HttpContext)> next) =>
-        this.user(context) == null ? HttpResponse.statusCode(401) : next(context);
+    public async HttpResponse required(HttpContext context, Function<Async<HttpResponse>(HttpContext)> next) =>
+        this.user(context) == null ? HttpResponse.statusCode(401) : await next(context);
 
     private void send(HttpContext context, AuthenticationCookie cookie) =>
         context.response.cookie(

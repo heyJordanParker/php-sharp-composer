@@ -1,5 +1,6 @@
 namespace Sharp.Net;
 
+import Sharp.Async;
 import Sharp.Encoding.Json;
 import Sharp.Time.Duration;
 
@@ -31,16 +32,16 @@ public effect abstract class RateLimits
     // A route group's filter, called from a filter method of the app's own: runs `next` while `key` has permits left in
     // its window, and else answers 429 as problem details, RFC 9457, with `Retry-After` the time until the window ends in
     // whole seconds, rounded up.
-    public HttpResponse limit(
+    public async HttpResponse limit(
         HttpContext context,
-        Function<HttpResponse(HttpContext)> next,
+        Function<Async<HttpResponse>(HttpContext)> next,
         string key,
         int permits,
         Duration window,
     ) {
         const wait = this.take(key, permits, window);
         if (wait == null) {
-            return next(context);
+            return await next(context);
         }
         Map<string, Any?> details =
             [
