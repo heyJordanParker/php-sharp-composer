@@ -1,5 +1,6 @@
 namespace Sharp.System;
 
+import Sharp.Async;
 import Sharp.IO.Console;
 import Sharp.Internal;
 
@@ -8,8 +9,9 @@ import Sharp.Internal;
 // A command's handler takes one struct that holds its options, read as `Routes` reads a route's values, so
 // `--dry-run` binds the parameter `dryRun`, a parameter the line leaves out takes its default, and `--help` prints the
 // commands, or a command's arguments and options. A parameter marked `[Argument]` is read by position instead: the next
-// token without `--` binds it, in parameter order, and it is required unless its type is nullable or it has a default. `run` returns the handler's `ExitCode`, and 1 for a line it refuses, after it
-// writes the problem and the command's name to standard error.
+// token without `--` binds it, in parameter order, and it is required unless its type is nullable or it has a default. A matched command's handler runs once `main` returns, awaited when it is `async`, and its
+// `ExitCode` is the program's. `run` returns 1 for a line it refuses, after it writes the problem and the command's name
+// to standard error.
 public final class Commands
 {
     private List<string> names = [];
@@ -21,10 +23,14 @@ public final class Commands
         private Console console,
     ) {}
 
-    // Maps the command `name`, whose options are the parameters of the constructor of `TOptions`. The command the
-    // program's arguments name runs here, as the call maps it, and `run` returns its exit code.
-    public Commands add<TOptions : Object>(string name, string description, Function<ExitCode(TOptions)> handler)
-    {
+    // Maps the command `name`, whose options are the parameters of the constructor of `TOptions`. The call records the
+    // command the program's arguments name, and its handler runs once `main` returns, awaited when it is `async`, and
+    // its exit code is the program's.
+    public Commands add<TOptions : Object>(
+        string name,
+        string description,
+        Function<ExitCode|Async<ExitCode>(TOptions)> handler,
+    ) {
         Commands.checkArgumentOrder<TOptions>();
         this.names.add(name);
         this.descriptions.set(name, description);
@@ -64,7 +70,7 @@ public final class Commands
         string name,
         string description,
         List<string> rest,
-        Function<ExitCode(TOptions)> handler,
+        Function<ExitCode|Async<ExitCode>(TOptions)> handler,
     ) {
         List<string> flags = [];
         List<string> help = [];
@@ -136,7 +142,9 @@ public final class Commands
         }
         const options = Commands.read<TOptions>(values);
         if (options is Result.Ok(TOptions value)) {
-            return handler(value);
+            Internal.endpoint(handler, value);
+
+            return ExitCode.success;
         }
 
         return this.refuse(name, options is Result.Err(ParseError error) ? error.message : "");

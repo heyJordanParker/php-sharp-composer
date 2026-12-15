@@ -1,5 +1,6 @@
 namespace Sharp.Net;
 
+import Sharp.Async;
 import Sharp.Encoding.Json;
 import Sharp.Security.Secret;
 import Sharp.Time.Clock;
@@ -30,10 +31,10 @@ public final class SignedLinks
 
     // A route group's filter: `routes.group("/download", this.links.required, …)` answers 403 as problem details, RFC
     // 9457, to a request whose link is not signed, is changed or has expired, and runs `next` for any other.
-    public HttpResponse required(HttpContext context, Function<HttpResponse(HttpContext)> next)
+    public async HttpResponse required(HttpContext context, Function<Async<HttpResponse>(HttpContext)> next)
     {
         if (this.opens(context.request.url)) {
-            return next(context);
+            return await next(context);
         }
         Map<string, Any?> details =
             [

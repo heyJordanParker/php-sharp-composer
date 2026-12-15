@@ -1,5 +1,6 @@
 namespace Sharp.Net;
 
+import Sharp.Async;
 import Sharp.Security.Secret;
 import Sharp.Time.Clock;
 import Sharp.Time.Duration;
@@ -53,10 +54,10 @@ public final class BearerTokens
     }
 
     // A route group's filter that answers 401 with `WWW-Authenticate: Bearer` to a request with no user.
-    public HttpResponse required(HttpContext context, Function<HttpResponse(HttpContext)> next) =>
+    public async HttpResponse required(HttpContext context, Function<Async<HttpResponse>(HttpContext)> next) =>
         this.user(context) == null
             ? new HttpResponse(401, ["www-authenticate" : ["Bearer"]], "".toBytes())
-            : next(context);
+            : await next(context);
 
     // The ticket `token` holds, when it is a ticket of `kind` that has not expired and whose stamp is still the user's.
     private BearerTicket? held(string kind, string token)

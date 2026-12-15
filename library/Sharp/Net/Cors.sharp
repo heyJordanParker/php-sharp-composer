@@ -1,5 +1,6 @@
 namespace Sharp.Net;
 
+import Sharp.Async;
 import Sharp.Time.Duration;
 
 // A route group's cross-origin filter, spec section 27, called from a filter method of the app's own: a request whose
@@ -9,9 +10,9 @@ import Sharp.Time.Duration;
 // `origins`, goes on to `next` with no CORS header. It never answers `*`, and it sends no credentials header.
 public static class Cors
 {
-    public static HttpResponse allow(
+    public static async HttpResponse allow(
         HttpContext context,
-        Function<HttpResponse(HttpContext)> next,
+        Function<Async<HttpResponse>(HttpContext)> next,
         List<string> origins,
         List<HttpMethod> methods,
         List<string> headers,
@@ -19,7 +20,7 @@ public static class Cors
     ) {
         const origin = context.request.headers["origin"];
         if (origin == null || !origins.contains(origin)) {
-            return next(context);
+            return await next(context);
         }
         if (
             context.request.method == HttpMethod.Options
@@ -37,7 +38,7 @@ public static class Cors
                 "".toBytes(),
             );
         }
-        const response = next(context);
+        const response = await next(context);
         Map<string, List<string>> marked = response.headers;
         string allowOrigin = "access-control-allow-origin";
         string vary = "vary";
