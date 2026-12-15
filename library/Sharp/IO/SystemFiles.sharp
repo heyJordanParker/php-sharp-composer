@@ -79,7 +79,9 @@ public effect class SystemFiles : Files
         }
         List<string> entries = [];
         for (int at = 0; at < global.strlen(names);) {
-            const colon = global.strpos(names, ":", at) as int;
+            if (global.strpos(names, ":", at) is not int colon) {
+                break;
+            }
             const length = global.intval(global.substr(names, at, colon - at));
             entries.add(global.substr(names, colon + 1, length));
             at = colon + 1 + length;

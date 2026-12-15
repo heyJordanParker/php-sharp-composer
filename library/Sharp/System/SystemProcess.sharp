@@ -30,10 +30,14 @@ public effect class SystemProcess : Process
         if (!global.str_starts_with(answer, "+")) {
             throw new RuntimeException(`Process.run: ${program} cannot start`);
         }
-        const end = global.strpos(answer, "\n") as int;
+        if (global.strpos(answer, "\n") is not int end) {
+            throw new RuntimeException(`Process.run: ${program} gave no exit code`);
+        }
         List<string> outputs = [];
         for (int at = end + 1; at < global.strlen(answer);) {
-            const colon = global.strpos(answer, ":", at) as int;
+            if (global.strpos(answer, ":", at) is not int colon) {
+                break;
+            }
             const length = global.intval(global.substr(answer, at, colon - at));
             outputs.add(global.substr(answer, colon + 1, length));
             at = colon + 1 + length;
