@@ -1,13 +1,37 @@
 namespace Sharp.Data;
 
+import Sharp.Internal;
+
 // The entities of one table that a `DbContext` tracks, as Entity Framework Core's `DbSet<T>`: `add` and `remove` change
-// what the next `saveChanges` writes, and `toList` reads every row of the table.
+// what the next `saveChanges` writes, and `toList` reads the rows of the table. `filter`, `sortedBy`,
+// `sortedByDescending`, `take` and `skip` each give a new set that reads fewer or ordered rows, and the set they start
+// from stays as it was. A lambda one of them takes runs in the database, so it holds only what the database can run.
 public final class DbSet<T : Object>
 {
     internal DbSet(
         private DbContext context,
         private Class<T> type,
+        private Query query = new Query(),
     ) {}
+
+    // The rows that meet `predicate`, which holds comparisons of the entity's columns with each other and with captured
+    // values, `&&`, `||`, `!`, `== null`, `!= null`, `list.contains(column)`, and `startsWith`, `endsWith` and
+    // `contains` of a string column, each with or without `ignoreCase: true`.
+    public DbSet<T> filter(Expression<Function<bool(T)>> predicate) =>
+        new DbSet<T>(this.context, this.type, this.query.withFilter(predicate.text()));
+
+    // The rows by the ascending value of one column, then, for rows that tie, by the order a `sortedBy` before it gave.
+    public DbSet<T> sortedBy<TValue>(Expression<Function<TValue(T)>> key) =>
+        new DbSet<T>(this.context, this.type, this.query.withOrder(key.text(), false));
+
+    public DbSet<T> sortedByDescending<TValue>(Expression<Function<TValue(T)>> key) =>
+        new DbSet<T>(this.context, this.type, this.query.withOrder(key.text(), true));
+
+    // The first `count` rows of the set.
+    public DbSet<T> take(int count) => new DbSet<T>(this.context, this.type, this.query.withLimit(count));
+
+    // The set without its first `count` rows.
+    public DbSet<T> skip(int count) => new DbSet<T>(this.context, this.type, this.query.withOffset(count));
 
     // Adds `entity`, and each entity its relations hold, for the next `saveChanges` to insert.
     public void add(T entity)
@@ -21,6 +45,39 @@ public final class DbSet<T : Object>
         this.context.untrack(entity, this.type);
     }
 
-    // Every row of the table as entities, which the context tracks: two reads of one key give one object.
-    public async List<T> toList() => await this.context.loadAll(this.type);
+    // The rows of the set as entities, which the context tracks: two reads of one key give one object.
+    public async List<T> toList() => await this.context.load(this.type, this.query);
+
+    // The first row, and a throw when the set has none, as a `List`'s `first` does.
+    public async T first() =>
+        global.array_first(Internal.nonEmpty(await this.context.load(this.type, this.query.withLimit(1))));
+
+    public async T? firstOrNull()
+    {
+        const rows = await this.context.load(this.type, this.query.withLimit(1));
+
+        return rows.isEmpty() ? null : global.array_first(rows);
+    }
+
+    // How many rows the set has.
+    public async int count() => await this.context.count(this.type, this.query);
+
+    // One page of the set, as `Database.page` gives it: `index` counts from 1, and an `index` or `size` below 1 throws
+    // `ValueError`. The page replaces the set's `take` and `skip`.
+    public async Page<T> page(int index, int size)
+    {
+        if (index < 1) {
+            throw new ValueError(`DbSet.page: the index is ${index}, and it counts from 1`);
+        }
+        if (size < 1) {
+            throw new ValueError(`DbSet.page: the size is ${size}, and it must be 1 or more`);
+        }
+
+        return new Page<T>(
+            await this.context.load(this.type, this.query.withLimit(size).withOffset((index - 1) * size)),
+            index,
+            size,
+            await this.context.count(this.type, this.query),
+        );
+    }
 }
