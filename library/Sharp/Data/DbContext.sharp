@@ -71,26 +71,141 @@ public class DbContext
 
     internal async List<T> load<T : Object>(Class<T> type, Query query)
     {
+        if (!query.includes.isEmpty()) {
+            return await this.loadIncluding(type, query);
+        }
         const model = this.modelOf(type);
         const dialect = this.dialect();
         const parameters = new QueryParameters();
         const sql = query.select(model.columnNames().join(", "), model.table, dialect, parameters);
         List<T> loaded = [];
         for (const row of await this.database.query(sql, parameters.values())) {
-            const key = model.keys.map(column => this.readColumn(column, row, dialect));
-            const known = this.identity.get(DbContext.identityKey(model, key));
-            if (known is T tracked) {
-                loaded.add(tracked);
-
-                continue;
-            }
-            const entity = this.materialize(model, type, row, dialect);
-            this.entries.add(new EntityEntry(entity, model, EntityState.Unchanged, this.snapshotOf(model, entity)));
-            this.identity.set(DbContext.identityKey(model, key), entity);
-            loaded.add(entity);
+            loaded.add(this.entityOf(model, type, row, dialect));
         }
 
         return loaded;
+    }
+
+    // The rows of the query with the relations it includes, from one statement: each row holds a parent and one row of
+    // each included relation, and the rows of one parent become one entity whose list holds each of them.
+    private async List<T> loadIncluding<T : Object>(Class<T> type, Query query)
+    {
+        const model = this.modelOf(type);
+        const dialect = this.dialect();
+        const parameters = new QueryParameters();
+        List<IncludeJoin> joins = [];
+        for (let position = 0; position < query.includes.count(); position++) {
+            joins.add(this.joinOf(model, query.includes[position], position));
+        }
+        const sql =
+            query.selectJoined(
+                model.columnNames().join(", "),
+                model.table,
+                "u.*" + joins.map(join => `, ${join.columns}`).join(""),
+                joins.map(join => join.clause).join(""),
+                [
+                    ...model.keys.flatMap(column => column.columnNames()).map(name => `u.${name}`),
+                    ...joins.map(join => `${join.alias}.${join.prefix}${join.target.key.name}`),
+                ],
+                dialect,
+                parameters,
+            );
+        List<T> loaded = [];
+        List<string> identities = [];
+        Map<string, T> parents = [:];
+        Map<string, List<Object>> lists = [:];
+        for (const row of await this.database.query(sql, parameters.values())) {
+            const identity =
+                DbContext.identityKey(model, model.keys.map(column => this.readColumn(column, row, dialect)));
+            const seen = parents.get(identity);
+            const parent = seen ?? this.entityOf(model, type, row, dialect);
+            if (seen == null) {
+                parents.set(identity, parent);
+                identities.add(identity);
+                loaded.add(parent);
+            }
+            for (let position = 0; position < joins.count(); position++) {
+                const join = joins[position];
+                const own = join.rowOf(row);
+                const present = own.get(join.target.key.name) != null;
+                const child = present ? this.entityOf(join.target, join.target.type, own, dialect) : null;
+                if (join.isList) {
+                    const known = lists.get(`${position}#${identity}`) ?? [];
+                    lists.set(`${position}#${identity}`, child == null ? known : [...known, child]);
+                } else if (child != null || join.property.type.isNullable()) {
+                    Internal.fill(parent, join.property.declaringClass, join.property.name, child);
+                }
+            }
+        }
+        for (let index = 0; index < loaded.count(); index++) {
+            for (let position = 0; position < joins.count(); position++) {
+                if (joins[position].isList) {
+                    Internal.fill(
+                        loaded[index],
+                        joins[position].property.declaringClass,
+                        joins[position].property.name,
+                        lists.get(`${position}#${identities[index]}`) ?? [],
+                    );
+                }
+            }
+        }
+
+        return loaded;
+    }
+
+    // The join that loads the relation `name` of `model`, as the `position`th of its query.
+    private IncludeJoin joinOf(EntityModel model, string name, int position)
+    {
+        const prefix = `i${position}_`;
+        const alias = `j${position}`;
+        const list = model.lists.firstOrNull(candidate => candidate.property.name == name);
+        if (list != null) {
+            const target = this.modelOf(list.target);
+            const inverse =
+                target.relations.firstOrNull(
+                    candidate => candidate.property.name == list.inverse,
+                ) ?? throw new ValueError(
+                    `${DbContext.shortName(model.type)}.${name}: [InverseProperty] names ${DbContext.shortName(target.type)}.${list.inverse}, which is no relation.`,
+                );
+
+            return new IncludeJoin(
+                list.property,
+                target,
+                true,
+                prefix,
+                alias,
+                `${alias}.${prefix}${inverse.foreignKey.name} = u.${model.key.name}`,
+            );
+        }
+        const relation =
+            model.relations.firstOrNull(candidate => candidate.property.name == name) ?? throw new ValueError(
+                `${DbContext.shortName(model.type)}.${name} is no relation.`,
+            );
+        const target = this.modelOf(relation.target);
+
+        return new IncludeJoin(
+            relation.property,
+            target,
+            false,
+            prefix,
+            alias,
+            `${alias}.${prefix}${target.key.name} = u.${relation.foreignKey.name}`,
+        );
+    }
+
+    // The entity `row` holds, which the context tracks: the one it tracks already when it has read the key before.
+    private T entityOf<T : Object>(EntityModel model, Class<T> type, Map<string, Any?> row, Dialect dialect)
+    {
+        const key = model.keys.map(column => this.readColumn(column, row, dialect));
+        const known = this.identity.get(DbContext.identityKey(model, key));
+        if (known is T tracked) {
+            return tracked;
+        }
+        const entity = this.materialize(model, type, row, dialect);
+        this.entries.add(new EntityEntry(entity, model, EntityState.Unchanged, this.snapshotOf(model, entity)));
+        this.identity.set(DbContext.identityKey(model, key), entity);
+
+        return entity;
     }
 
     internal async int count(Class<Object> type, Query query)

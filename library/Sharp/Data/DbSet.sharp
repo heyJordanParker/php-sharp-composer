@@ -27,6 +27,12 @@ public final class DbSet<T : Object>
     public DbSet<T> sortedByDescending<TValue>(Expression<Function<TValue(T)>> key) =>
         new DbSet<T>(this.context, this.type, this.query.withOrder(key.text(), true));
 
+    // Loads the relation `relation` names, a list or an entity, with each row, in the same statement. `take`, `skip`,
+    // `first`, `firstOrNull` and `page` count rows of the set, never the rows a list joins, and `count` ignores it. A
+    // query includes one list: each list multiplies the rows.
+    public DbSet<T> include<TRelation>(Expression<Function<TRelation(T)>> relation) =>
+        new DbSet<T>(this.context, this.type, this.query.withInclude(relation.sqlite));
+
     // The first `count` rows of the set.
     public DbSet<T> take(int count) => new DbSet<T>(this.context, this.type, this.query.withLimit(count));
 

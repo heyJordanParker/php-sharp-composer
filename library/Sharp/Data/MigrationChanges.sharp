@@ -1,0 +1,105 @@
+namespace Sharp.Data;
+
+// The operations that take a schema from one model to another, as Entity Framework Core's differ writes them: the new
+// tables first, each after the tables its foreign keys point at, then what changed in the tables both models hold, then
+// the dropped tables, each before the tables it points at.
+internal static class MigrationChanges
+{
+    internal static List<SchemaOperation> between(List<ModelTable> from, List<ModelTable> to)
+    {
+        List<SchemaOperation> operations = [];
+        for (const table of MigrationChanges.inOrder(to.filter(table => !from.any(
+            known => known.name == table.name,
+        )))) {
+            operations.add(
+                new SchemaOperation(
+                    OperationKind.CreateTable,
+                    table: table.name,
+                    columns: table.columns,
+                    keyColumns: table.keyColumns,
+                    foreignKeys: table.foreignKeys,
+                ),
+            );
+            operations = [...operations, ...table.indexes];
+        }
+        for (const table of to) {
+            const known = from.firstOrNull(candidate => candidate.name == table.name);
+            if (known != null) {
+                operations = [...operations, ...MigrationChanges.within(known, table)];
+            }
+        }
+        const dropped = MigrationChanges.inOrder(from.filter(table => !to.any(kept => kept.name == table.name)));
+        for (let position = dropped.count() - 1; position >= 0; position--) {
+            operations.add(new SchemaOperation(OperationKind.DropTable, table: dropped[position].name));
+        }
+
+        return operations;
+    }
+
+    // The changes of one table: the columns added, changed and dropped, the indexes and the foreign keys.
+    private static List<SchemaOperation> within(ModelTable from, ModelTable to)
+    {
+        List<SchemaOperation> operations = [];
+        for (const column of to.columns) {
+            const known = from.columns.firstOrNull(candidate => candidate.name == column.name);
+            if (known == null) {
+                operations.add(new SchemaOperation(OperationKind.AddColumn, table: to.name, columns: [column]));
+            } else if (!known.matches(column)) {
+                operations.add(new SchemaOperation(OperationKind.AlterColumn, table: to.name, columns: [column]));
+            }
+        }
+        for (const column of from.columns.filter(column => !to.columns.any(kept => kept.name == column.name))) {
+            operations.add(new SchemaOperation(OperationKind.DropColumn, table: to.name, name: column.name));
+        }
+        for (const index of from.indexes) {
+            if (!to.indexes.any(kept => MigrationChanges.sameIndex(kept, index))) {
+                operations.add(new SchemaOperation(OperationKind.DropIndex, table: to.name, name: index.name));
+            }
+        }
+        for (const index of to.indexes) {
+            if (!from.indexes.any(known => MigrationChanges.sameIndex(known, index))) {
+                operations.add(index);
+            }
+        }
+        for (const key of from.foreignKeys) {
+            if (!to.foreignKeys.any(kept => MigrationChanges.sameKey(kept, key))) {
+                operations.add(new SchemaOperation(OperationKind.DropForeignKey, table: to.name, name: key.name));
+            }
+        }
+        for (const key of to.foreignKeys) {
+            if (!from.foreignKeys.any(known => MigrationChanges.sameKey(known, key))) {
+                operations.add(key);
+            }
+        }
+
+        return operations;
+    }
+
+    private static bool sameIndex(SchemaOperation left, SchemaOperation right) =>
+        left.name == right.name && left.unique == right.unique && left.keyColumns == right.keyColumns;
+
+    private static bool sameKey(SchemaOperation left, SchemaOperation right) =>
+        left.name == right.name
+            && left.keyColumns == right.keyColumns
+            && left.principalTable == right.principalTable
+            && left.principalColumns == right.principalColumns
+            && left.onDelete == right.onDelete;
+
+    // The tables with each after the tables its foreign keys point at, which `tables` holds.
+    private static List<ModelTable> inOrder(List<ModelTable> tables)
+    {
+        List<ModelTable> ordered = [];
+        List<ModelTable> pending = tables;
+        while (!pending.isEmpty()) {
+            const waiting = pending;
+            const next =
+                pending.firstOrNull(table => !table.foreignKeys.any(
+                    key => key.principalTable != table.name && waiting.any(other => other.name == key.principalTable),
+                )) ?? pending[0];
+            ordered.add(next);
+            pending = pending.filter(table => table.name != next.name);
+        }
+
+        return ordered;
+    }
+}
