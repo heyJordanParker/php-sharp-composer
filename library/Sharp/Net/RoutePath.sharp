@@ -16,13 +16,20 @@ import Sharp.Text.Regex;
 // - `{name:regex(pattern)}` takes a segment that the regular expression `pattern` matches, or the route doesn't match.
 public final class RoutePath<TRoute : Object> : Endpoint
 {
+    private List<string> segments;
+
+    private List<int> literals = [];
+
     public RoutePath(
         public string pattern { get; },
     ) {
         const segments = pattern.split("/");
+        this.segments = segments;
         for (let index = 0; index < segments.count(); index++) {
             const segment = segments[index];
             if (!segment.startsWith("{")) {
+                this.literals.add(index);
+
                 continue;
             }
             const head = this.head(segment);
@@ -128,10 +135,10 @@ public final class RoutePath<TRoute : Object> : Endpoint
     // regular expression. A `{name?}` segment the path lacks takes no entry.
     internal Map<int|string, Any?>? values(List<string> given)
     {
-        const wanted = this.pattern.split("/");
-        for (let index = 0; index < wanted.count(); index++) {
-            const segment = wanted[index];
-            if (!segment.startsWith("{") && (index >= given.count() || segment != given[index])) {
+        const wanted = this.segments;
+        const count = given.count();
+        for (const index of this.literals) {
+            if (index >= count || wanted[index] != given[index]) {
                 return null;
             }
         }
