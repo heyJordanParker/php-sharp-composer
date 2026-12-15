@@ -27,11 +27,25 @@ internal class DatabaseConnection<TConnection : PDO>
         return rows;
     }
 
-    public Map<string, Any?>? queryFirst(string sql, List<Any?> parameters) =>
-        this.next(this.run("Database.queryFirst", sql, parameters));
+    // `queryFirst` and `scalar` end the statement's cursor after their one row: a statement kept in a transaction holds
+    // the rows it did not give, which locks their table on SQLite until the next `DROP TABLE` or `ALTER TABLE` of it.
+    public Map<string, Any?>? queryFirst(string sql, List<Any?> parameters)
+    {
+        const statement = this.run("Database.queryFirst", sql, parameters);
+        const row = this.next(statement);
+        statement.closeCursor();
 
-    public Any? scalar(string sql, List<Any?> parameters) =>
-        this.run("Database.scalar", sql, parameters).fetch(PDO.FETCH_NUM) is List<Any?> row ? row[0] : null;
+        return row;
+    }
+
+    public Any? scalar(string sql, List<Any?> parameters)
+    {
+        const statement = this.run("Database.scalar", sql, parameters);
+        const row = statement.fetch(PDO.FETCH_NUM);
+        statement.closeCursor();
+
+        return row is List<Any?> values ? values[0] : null;
+    }
 
     public int execute(string sql, List<Any?> parameters) => this.run("Database.execute", sql, parameters).rowCount();
 

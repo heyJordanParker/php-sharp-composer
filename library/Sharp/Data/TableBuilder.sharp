@@ -1,0 +1,53 @@
+namespace Sharp.Data;
+
+import Sharp.Internal.ColumnType;
+
+// The columns and keys of one table that `MigrationBuilder.createTable` records, as Entity Framework Core's
+// `CreateTableBuilder` does.
+public final class TableBuilder
+{
+    internal List<ColumnDefinition> columns { get; set; } = [];
+    internal List<string> primaryKeyColumns { get; set; } = [];
+    internal List<SchemaOperation> foreignKeys { get; set; } = [];
+
+    internal TableBuilder(
+        private string table,
+    ) {}
+
+    // Adds the column `name` of the type `T`: `int`, `float`, `bool`, `string`, `Instant`, `Date`, `Decimal` or a backed
+    // enum, and `T?` for one that takes null. `generated` has the database give it the next number, `maxLength` limits a
+    // `string`, and `precision` and `scale` are the digits of a `Decimal`.
+    [ColumnType]
+    public void column<T>(string name, bool generated = false, int? maxLength = null, int precision = 18, int scale = 2)
+    {
+        this.columns.add(ColumnDefinition.of<T>(name, generated, maxLength, precision, scale));
+    }
+
+    // The columns that identify a row, in the order the key holds them.
+    public void primaryKey(List<string> columns)
+    {
+        this.primaryKeyColumns = columns;
+    }
+
+    // A foreign key from `columns` to the `principalColumns` of `principalTable`, named `name` or, when it is null,
+    // `fk_<table>_<principalTable>_<columns>`.
+    public void foreignKey(
+        List<string> columns,
+        string principalTable,
+        List<string> principalColumns,
+        string? name = null,
+        ReferentialAction onDelete = ReferentialAction.NoAction,
+    ) {
+        this.foreignKeys.add(
+            new SchemaOperation(
+                OperationKind.AddForeignKey,
+                table: this.table,
+                name: name ?? MigrationBuilder.foreignKeyName(this.table, principalTable, columns),
+                keyColumns: columns,
+                principalTable: principalTable,
+                principalColumns: principalColumns,
+                onDelete: onDelete,
+            ),
+        );
+    }
+}

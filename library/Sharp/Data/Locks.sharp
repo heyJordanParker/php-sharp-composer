@@ -70,19 +70,17 @@ public final class Locks
     // 32 hexadecimal characters, from 16 random bytes.
     private static string token(Random random) => global.bin2hex(random.nextBytes(16).data);
 
-    // Creates the table `sharp_locks` in the types of `database`, and leaves one that exists as it is. An app calls it from
-    // one of its migrations under `app/Migrations/`, which run with the migration role's rights, so `run` runs no DDL.
-    public static async void install(Database database)
+    // Records the table `sharp_locks` in `schema`, which `Migrations` writes in the types of the app's database. An app
+    // calls it from one of its migrations under `app/Migrations/`, which run with the migration role's rights, so `run`
+    // runs no DDL.
+    public static void install(MigrationBuilder schema)
     {
-        if (database is SystemMySqlDatabase) {
-            await database.execute(
-                "CREATE TABLE IF NOT EXISTS sharp_locks (name VARCHAR(255) NOT NULL PRIMARY KEY, owner VARCHAR(64) NOT NULL, expires_at BIGINT NOT NULL)",
-            );
-        } else {
-            await database.execute(
-                "CREATE TABLE IF NOT EXISTS sharp_locks (name TEXT NOT NULL PRIMARY KEY, owner TEXT NOT NULL, expires_at BIGINT NOT NULL)",
-            );
-        }
+        schema.createTable("sharp_locks", (TableBuilder table) => {
+            table.column<string>("name", maxLength: 255);
+            table.column<string>("owner", maxLength: 64);
+            table.column<int>("expires_at");
+            table.primaryKey(["name"]);
+        });
     }
 
     // The error for a statement that failed because `sharp_locks` does not exist: PostgreSQL's `42P01`, MySQL's `42S02`
@@ -97,7 +95,7 @@ public final class Locks
         }
 
         return new RuntimeException(
-            "Locks: the table sharp_locks does not exist. Call Locks.install(database) from a migration in app/Migrations/.",
+            "Locks: the table sharp_locks does not exist. Call Locks.install(schema) from a migration in app/Migrations/.",
             0,
             failure,
         );

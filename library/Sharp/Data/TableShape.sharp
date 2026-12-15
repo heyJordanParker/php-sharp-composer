@@ -1,0 +1,52 @@
+namespace Sharp.Data;
+
+// A SQLite table as a rebuild reads it, edits and writes again: its columns, its foreign keys with their names, the
+// statements that make its indexes, and whether its key counts up by itself.
+internal final class TableShape
+{
+    internal List<ShapeColumn> columns { get; set; } = [];
+    internal List<SchemaOperation> foreignKeys { get; set; } = [];
+    internal List<string> indexes { get; set; } = [];
+    internal bool autoIncrement { get; set; } = false;
+
+    // Gives the column that `column` names its type and its nullability.
+    internal void alter(ColumnDefinition column, string type)
+    {
+        for (const existing of this.columns) {
+            if (existing.name == column.name) {
+                existing.type = type;
+                existing.notNull = !column.nullable;
+
+                return;
+            }
+        }
+        throw new ValueError(`MigrationBuilder.alterColumn: the table has no column ${column.name}.`);
+    }
+
+    internal void dropForeignKey(string name)
+    {
+        this.foreignKeys = this.foreignKeys.filter((SchemaOperation foreignKey) => foreignKey.name != name);
+    }
+
+    // The `CREATE TABLE` statement of the table, named `name`, that `quote` and `foreignKey` write the identifiers and the
+    // keys of.
+    internal string createSql(string name, Function<string(string)> quote, Function<string(SchemaOperation)> foreignKey)
+    {
+        const keyed = this.columns.filter((ShapeColumn column) => column.key > 0);
+        const inline = this.autoIncrement && keyed.count() == 1;
+        List<string> parts = this.columns.map((ShapeColumn column) => inline && column.key > 0
+                ? `${quote(column.name)} INTEGER PRIMARY KEY AUTOINCREMENT`
+                : `${quote(column.name)} ${column.type}${column.notNull
+     ? " NOT NULL"
+     : ""}${column.defaultSql is string value ? ` DEFAULT ${value}` : ""}`);
+        if (!inline && keyed.count() > 0) {
+            const ordered = keyed.map((ShapeColumn column) => quote(column.name));
+            parts.add(`PRIMARY KEY (${ordered.join(", ")})`);
+        }
+        for (const key of this.foreignKeys) {
+            parts.add(foreignKey(key));
+        }
+
+        return `CREATE TABLE ${name} (\n  ${parts.join(",\n  ")}\n)`;
+    }
+}
