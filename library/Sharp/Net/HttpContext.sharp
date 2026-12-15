@@ -7,6 +7,13 @@ public final class HttpContext
 
     public HttpResponseWriter response { get; }
 
+    // The route the request matched, set by `Routes` before the route's handler runs, or null while none has. A group's
+    // filter reads it after its `next` returns.
+    public Endpoint? endpoint {
+        get;
+        internal set;
+    } = null;
+
     public HttpContext(HttpRequest request, HttpResponseWriter response)
     {
         this.request = request;

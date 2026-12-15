@@ -131,6 +131,7 @@ public final class Routes
             return this;
         }
         this.answered = true;
+        this.context.endpoint = path;
         if (this.forged()) {
             this.deliver(Routes.problem("The antiforgery token is missing or invalid.", null));
 
