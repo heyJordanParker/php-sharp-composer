@@ -166,11 +166,6 @@ public final class Routes
         }
         Map<int|string, Any?> fixed = values;
         for (const [name, value] of defaults) {
-            if (fixed.has(name)) {
-                throw new ValueError(
-                    `\`defaults\` names \`${name}\`, which the pattern \`${path.pattern}\` also gives: give it from one of them`,
-                );
-            }
             fixed[name] = value;
         }
         const route = Routes.read<TRoute>(this.withRequestValues(fixed));
