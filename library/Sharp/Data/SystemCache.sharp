@@ -1,50 +1,55 @@
 namespace Sharp.Data;
 
-import PDO;
-import PDOStatement;
 import Sharp.Time.Duration;
 
-// A cache in a SQLite file. A failing store throws `PDOException`, a `RuntimeException`. It opens the file on its first
-// use, since building an object has no effect, spec section 29.
+// A cache in a SQLite file, reached through the I/O thread's SQLite driver, spec section 34. A failing store throws
+// `PDOException`, a `RuntimeException`. It opens the file on its first use, since building an object has no effect,
+// spec section 29.
 public effect class SystemCache : Cache
 {
-    private PDO? store = null;
+    private DriverConnection store;
+    private bool ready = false;
 
     // The SQLite file. A module sets it.
     public SystemCache(
         private string path,
-    ) {}
+    ) {
+        this.store = new DriverConnection("sqlite", path, null, null);
+    }
 
     public override async Bytes? get(string key)
     {
         const found =
-            this.run(
+            await this.run(
                 "Cache.get",
                 key,
                 "SELECT value FROM cache WHERE key = ? AND (expires IS NULL OR expires > ?)",
                 [global.time()],
             );
 
-        return found.fetchColumn() is string value ? Bytes.held(value) : null;
+        return found is string value ? Bytes.held(value) : null;
     }
 
     public override async void set(string key, Bytes value, Duration? expiresAfter = null, List<string> tags = [])
     {
         const expires = expiresAfter is Duration after ? global.time() + after.seconds : null;
-        this.run("Cache.set", key, "REPLACE INTO cache (key, value, expires) VALUES (?, ?, ?)", [value.data, expires]);
-        this.run("Cache.set", key, "DELETE FROM cache_tags WHERE key = ?");
+        await this.run("Cache.set", key, "REPLACE INTO cache (key, value, expires) VALUES (?, ?, ?)", [
+            value.data,
+            expires,
+        ]);
+        await this.run("Cache.set", key, "DELETE FROM cache_tags WHERE key = ?");
         for (const tag of tags) {
             if (tag == "") {
                 throw new ValueError("Cache.set: a tag is empty");
             }
-            this.run("Cache.set", key, "INSERT OR IGNORE INTO cache_tags (key, tag) VALUES (?, ?)", [tag]);
+            await this.run("Cache.set", key, "INSERT OR IGNORE INTO cache_tags (key, tag) VALUES (?, ?)", [tag]);
         }
     }
 
     public override async void remove(string key)
     {
-        this.run("Cache.remove", key, "DELETE FROM cache WHERE key = ?");
-        this.run("Cache.remove", key, "DELETE FROM cache_tags WHERE key = ?");
+        await this.run("Cache.remove", key, "DELETE FROM cache WHERE key = ?");
+        await this.run("Cache.remove", key, "DELETE FROM cache_tags WHERE key = ?");
     }
 
     // One `INSERT … ON CONFLICT DO UPDATE … RETURNING` statement, which SQLite runs under its one write lock: a key that
@@ -56,13 +61,13 @@ public effect class SystemCache : Cache
         const expires = expiresAfter is Duration after ? now + after.seconds : null;
         const expired = "cache.expires IS NOT NULL AND cache.expires <= ?";
         const found =
-            this.run(
+            await this.run(
                 "Cache.increment",
                 key,
                 `INSERT INTO cache (key, value, expires) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value = CASE WHEN ${expired} THEN excluded.value ELSE CAST(CAST(cache.value AS INTEGER) + CAST(excluded.value AS INTEGER) AS TEXT) END, expires = CASE WHEN ${expired} THEN excluded.expires ELSE cache.expires END WHERE (${expired}) OR CAST(CAST(cache.value AS INTEGER) AS TEXT) = CAST(cache.value AS TEXT) RETURNING CAST(value AS INTEGER)`,
                 [global.strval(by), expires, now, now, now],
             );
-        if (found.fetchColumn() is int total) {
+        if (found is int total) {
             return total;
         }
 
@@ -74,8 +79,12 @@ public effect class SystemCache : Cache
         if (tag == "") {
             throw new ValueError("Cache.removeByTag: the tag is empty");
         }
-        this.run("Cache.removeByTag", tag, "DELETE FROM cache WHERE key IN (SELECT key FROM cache_tags WHERE tag = ?)");
-        this.run(
+        await this.run(
+            "Cache.removeByTag",
+            tag,
+            "DELETE FROM cache WHERE key IN (SELECT key FROM cache_tags WHERE tag = ?)",
+        );
+        await this.run(
             "Cache.removeByTag",
             tag,
             "DELETE FROM cache_tags WHERE key IN (SELECT key FROM cache_tags WHERE tag = ?)",
@@ -97,38 +106,33 @@ public effect class SystemCache : Cache
         return created;
     }
 
-    // Runs `sql` for `member` with the key, then `rest`, as its parameters.
-    private PDOStatement run(string member, string key, string sql, List<Any?> rest = [])
+    // Runs `sql` for `member` with the key, then `rest`, as its parameters, and gives the first column of its first row.
+    private async Any? run(string member, string key, string sql, List<Any?> rest = [])
     {
         if (key == "") {
             throw new ValueError(`${member}: the key is empty`);
         }
-        if (this.opened().prepare(sql) is not PDOStatement statement) {
-            throw new RuntimeException(`${member}: the store cannot run "${sql}"`);
-        }
-        statement.execute([key, ...rest]);
+        await this.opened();
 
-        return statement;
+        return await this.store.scalar(sql, [key, ...rest]);
     }
 
-    // The store, opened with its table on the first call and kept.
-    private PDO opened()
+    // Makes the store's tables on the first call.
+    private async void opened()
     {
-        if (this.store is PDO open) {
-            return open;
+        if (this.ready) {
+            return;
         }
         try {
-            const open = new PDO(`sqlite:${this.path}`, null, null, [PDO.ATTR_ERRMODE: PDO.ERRMODE_EXCEPTION]);
-            open.exec("CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, value BLOB NOT NULL, expires INTEGER)");
-            open.exec(
-                "CREATE TABLE IF NOT EXISTS cache_tags (key TEXT NOT NULL, tag TEXT NOT NULL, PRIMARY KEY (key, tag))",
+            await this.store.batch(
+                "CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, value BLOB NOT NULL, expires INTEGER);"
+                + "CREATE TABLE IF NOT EXISTS cache_tags (key TEXT NOT NULL, tag TEXT NOT NULL, PRIMARY KEY (key, tag));"
+                + "CREATE INDEX IF NOT EXISTS cache_tags_by_tag ON cache_tags (tag)",
             );
-            open.exec("CREATE INDEX IF NOT EXISTS cache_tags_by_tag ON cache_tags (tag)");
-            this.store = open;
-
-            return open;
-        } catch (PDOException failure) {
-            throw new RuntimeException(`Cache: "${this.path}" cannot be opened: ${failure.getMessage()}`);
+            this.ready = true;
+        } catch (RuntimeException failure) {
+            const cause = failure.getPrevious() ?? failure;
+            throw new RuntimeException(`Cache: "${this.path}" cannot be opened: ${cause.getMessage()}`);
         }
     }
 }
