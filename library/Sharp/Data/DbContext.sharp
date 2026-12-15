@@ -103,7 +103,10 @@ public class DbContext
                 model.table,
                 "u.*" + joins.map(join => `, ${join.columns}`).join(""),
                 joins.map(join => join.clause).join(""),
-                model.keys.flatMap(column => column.columnNames()).map(name => `u.${name}`),
+                [
+                    ...model.keys.flatMap(column => column.columnNames()).map(name => `u.${name}`),
+                    ...joins.map(join => `${join.alias}.${join.prefix}${join.target.key.name}`),
+                ],
                 dialect,
                 parameters,
             );
