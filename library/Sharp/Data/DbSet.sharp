@@ -21,10 +21,10 @@ public final class DbSet<T : Object>
         new DbSet<T>(this.context, this.type, this.query.withFilter(predicate.text()));
 
     // The rows by the ascending value of one column, then, for rows that tie, by the order a `sortedBy` before it gave.
-    public DbSet<T> sortedBy<V>(Expression<Function<V(T)>> key) =>
+    public DbSet<T> sortedBy<TValue>(Expression<Function<TValue(T)>> key) =>
         new DbSet<T>(this.context, this.type, this.query.withOrder(key.text(), false));
 
-    public DbSet<T> sortedByDescending<V>(Expression<Function<V(T)>> key) =>
+    public DbSet<T> sortedByDescending<TValue>(Expression<Function<TValue(T)>> key) =>
         new DbSet<T>(this.context, this.type, this.query.withOrder(key.text(), true));
 
     // The first `count` rows of the set.
