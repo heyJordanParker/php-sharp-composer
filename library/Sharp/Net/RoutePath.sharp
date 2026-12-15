@@ -14,7 +14,7 @@ import Sharp.Text.Regex;
 // - `{**name}` takes the rest of the path, slashes included, so it is the last segment, and its field must be a
 //   `string`.
 // - `{name:regex(pattern)}` takes a segment that the regular expression `pattern` matches, or the route doesn't match.
-public final class RoutePath<TRoute : Object>
+public final class RoutePath<TRoute : Object> : Endpoint
 {
     public RoutePath(
         public string pattern { get; },

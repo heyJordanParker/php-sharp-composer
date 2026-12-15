@@ -10,6 +10,7 @@ import Sharp.Logging.Logger;
 import Sharp.Logging.SystemLogger;
 import Sharp.Net.Dns;
 import Sharp.Net.Http;
+import Sharp.Net.HttpContext;
 import Sharp.Net.Mail;
 import Sharp.Net.SystemDns;
 import Sharp.Net.SystemHttp;
@@ -37,4 +38,7 @@ module
         environment.variable("LOG_LEVEL") ?? "Information",
     ));
     singleton Dispatcher = ImmediateDispatcher;
+    // php-http puts each request's context in the scope it opens for the request, so only code outside a request
+    // reaches this throw.
+    scoped HttpContext = throw new ContainerError("Only a request that php-http serves holds an HttpContext.");
 }

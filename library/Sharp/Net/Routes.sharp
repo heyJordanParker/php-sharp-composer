@@ -59,6 +59,12 @@ public final class Routes
         Function<HttpResponse(HttpContext, TRoute)> handler,
     ) => this.route(methods, path, handler);
 
+    // Serves the MCP tools of `tools`, each of its methods marked `[McpTool]`, at `path`, spec section 29: a POST of one
+    // JSON-RPC 2.0 message answers `initialize`, `tools/list` and `tools/call`, as the MCP's Streamable HTTP transport
+    // does with no session. A tool's arguments that its struct can't read answer the error -32602 with their problems.
+    public Routes mcp<TRoute : Object, TTools : Object>(RoutePath<TRoute> path, TTools tools) =>
+        this.route([HttpMethod.Post], path, (HttpContext context, TRoute route) => Mcp.answer(context, tools));
+
     // Answers the request with `handler`'s response when no route answered it, whatever its path and method, so it comes
     // last: it returns `void`, and no route can follow it.
     public void fallback(Function<HttpResponse(HttpContext)> handler)
@@ -131,6 +137,7 @@ public final class Routes
             return this;
         }
         this.answered = true;
+        this.context.endpoint = path;
         if (this.forged()) {
             this.deliver(Routes.problem("The antiforgery token is missing or invalid.", null));
 

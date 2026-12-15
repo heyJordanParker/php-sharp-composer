@@ -1,0 +1,10 @@
+namespace Sharp.Net;
+
+// The tenants an app serves, each found by the host a request names, spec section 32. The app binds its own, as
+// `singleton TenantStore<Tenant> = AppTenants;`, and a scoped binding of its tenant type finds each request's tenant
+// through `Tenants.require`.
+public effect abstract class TenantStore<TTenant : Object>
+{
+    // The tenant that serves `host`, or null for none.
+    public abstract TTenant? find(string host);
+}
