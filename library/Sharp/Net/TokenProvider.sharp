@@ -1,0 +1,40 @@
+namespace Sharp.Net;
+
+import Sharp.Security.Secret;
+import Sharp.Time.Clock;
+import Sharp.Time.Duration;
+import Sharp.Time.Instant;
+
+// Purpose tokens, such as a password reset link's or an email confirmation's: `generate` protects the purpose, the
+// user, the user's security stamp and the time it was made under `SHARP_KEYS`, as `ProtectedCookie` does, and
+// `validate` opens it for the same purpose, user and stamp while it is younger than `tokenLifespan`. A token stops
+// working once the user's stamp changes.
+public final class TokenProvider
+{
+    public TokenProvider(
+        private Clock clock,
+        private Duration tokenLifespan = Duration.ofDays(1),
+    ) {}
+
+    public string generate(string purpose, string user, string stamp) =>
+        ProtectedCookie.protect(
+            new PurposeToken(
+                new Secret<string>(purpose),
+                new Secret<string>(user),
+                new Secret<string>(stamp),
+                new Secret<Instant>(this.clock.now()),
+            ),
+        );
+
+    public bool validate(string purpose, string token, string user, string stamp)
+    {
+        if (ProtectedCookie.unprotect<PurposeToken>(token) is not PurposeToken held) {
+            return false;
+        }
+
+        return held.purpose.value == purpose
+        && held.user.value == user
+        && held.stamp.value == stamp
+        && held.created.value.until(this.clock.now()).nanoseconds < this.tokenLifespan.nanoseconds;
+    }
+}

@@ -1,0 +1,88 @@
+namespace Sharp.Net;
+
+import Sharp.Security.Secret;
+import Sharp.Time.Clock;
+import Sharp.Time.Duration;
+import Sharp.Time.Instant;
+
+// Access and refresh tokens for API clients: each a ticket of the user and the user's security stamp, protected under
+// `SHARP_KEYS` as `ProtectedCookie` protects a value. A client sends the access token as `Authorization: Bearer
+// <token>`. With `SecurityStamps`, `user` and `refresh` refuse a token whose stamp is no longer the user's, so a
+// password change ends every client's sign-in.
+public final class BearerTokens
+{
+    public BearerTokens(
+        private Clock clock,
+        private SecurityStamps? stamps = null,
+        private Duration accessTokenExpiration = Duration.ofHours(1),
+        private Duration refreshTokenExpiration = Duration.ofDays(14),
+    ) {}
+
+    public AccessTokenResponse issue(string user, string stamp)
+    {
+        const now = this.clock.now();
+
+        return new AccessTokenResponse(
+            "Bearer",
+            BearerTokens.ticket("access", user, stamp, now.plus(this.accessTokenExpiration)),
+            (int) (this.accessTokenExpiration.nanoseconds / 1_000_000_000),
+            BearerTokens.ticket("refresh", user, stamp, now.plus(this.refreshTokenExpiration)),
+        );
+    }
+
+    // The user of the request's `Authorization: Bearer` access token, or null for no token, an expired one, or one whose
+    // stamp is no longer the user's.
+    public string? user(HttpContext context)
+    {
+        const header = context.request.headers["authorization"] ?? "";
+        if (!header.startsWith("Bearer ")) {
+            return null;
+        }
+
+        return this.holder("access", header.substring(7));
+    }
+
+    // A new pair for a refresh token that is still valid, or null.
+    public AccessTokenResponse? refresh(string refreshToken)
+    {
+        const user = this.holder("refresh", refreshToken);
+        if (user == null) {
+            return null;
+        }
+
+        return this.issue(user, ProtectedCookie.unprotect<BearerTicket>(refreshToken)?.stamp.value ?? "");
+    }
+
+    // A route group's filter that answers 401 with `WWW-Authenticate: Bearer` to a request with no user.
+    public HttpResponse required(HttpContext context, Function<HttpResponse(HttpContext)> next) =>
+        this.user(context) == null
+            ? new HttpResponse(401, ["www-authenticate" : ["Bearer"]], "".toBytes())
+            : next(context);
+
+    // The user of `token`, a ticket of `kind` that has not expired and whose stamp is still the user's.
+    private string? holder(string kind, string token)
+    {
+        if (ProtectedCookie.unprotect<BearerTicket>(token) is not BearerTicket held || held.kind.value != kind) {
+            return null;
+        }
+        if (this.clock.now().until(held.expires.value).nanoseconds <= 0) {
+            return null;
+        }
+        const user = held.user.value;
+        if (this.stamps is SecurityStamps stamps && stamps.stamp(user) != held.stamp.value) {
+            return null;
+        }
+
+        return user;
+    }
+
+    private static string ticket(string kind, string user, string stamp, Instant expires) =>
+        ProtectedCookie.protect(
+            new BearerTicket(
+                new Secret<string>(kind),
+                new Secret<string>(user),
+                new Secret<string>(stamp),
+                new Secret<Instant>(expires),
+            ),
+        );
+}

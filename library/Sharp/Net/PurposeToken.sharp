@@ -1,0 +1,15 @@
+namespace Sharp.Net;
+
+import Sharp.Security.Secret;
+import Sharp.Time.Instant;
+
+// What a `TokenProvider` token holds, in JSON, each field stored encrypted, bound to its field.
+internal struct PurposeToken
+{
+    public PurposeToken(
+        public Secret<string> purpose { get; },
+        public Secret<string> user { get; },
+        public Secret<string> stamp { get; },
+        public Secret<Instant> created { get; },
+    ) {}
+}
