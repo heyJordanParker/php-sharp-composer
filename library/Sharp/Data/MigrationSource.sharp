@@ -1,0 +1,184 @@
+namespace Sharp.Data;
+
+// The PHP# source `sharp migrations add` writes: a migration, and the snapshot of the model it leaves, which both call the
+// `MigrationBuilder` as an app's own migrations do.
+internal static class MigrationSource
+{
+    // The class of the migration `id` whose `up` makes `up` and whose `down` makes `down`.
+    internal static string migration(string id, List<SchemaOperation> up, List<SchemaOperation> down)
+    {
+        const imports = MigrationSource.imports([...up, ...down], true);
+
+        return `namespace App.Migrations;\n\n${imports}\n\npublic class ${id} : Migration\n{\n    public override string id => "${id}";\n\n    public override void up(MigrationBuilder schema)\n    {\n${MigrationSource.body(
+            up,
+        )}    }\n\n    public override void down(MigrationBuilder schema)\n    {\n${MigrationSource.body(
+        down,
+    )}    }\n}\n`;
+    }
+
+    // The class of the snapshot whose `build` makes `operations`, the whole model.
+    internal static string snapshot(List<SchemaOperation> operations)
+    {
+        const imports = MigrationSource.imports(operations, false);
+
+        return `namespace App.Migrations;\n\n${imports}\n\n// The model the last migration left, which \`sharp migrations add\` compares the entities with.\n[Snapshot]\npublic class ModelSnapshot\n{\n    public void build(MigrationBuilder schema)\n    {\n${MigrationSource.body(
+            operations,
+        )}    }\n}\n`;
+    }
+
+    private static string imports(List<SchemaOperation> operations, bool migration)
+    {
+        const columns = operations.flatMap(operation => operation.columns);
+        const keys = operations.flatMap(operation => [operation, ...operation.foreignKeys]);
+        List<string> names = [];
+        if (migration) {
+            names.add("Sharp.Data.Migration");
+        } else {
+            names.add("Sharp.Data.Snapshot");
+        }
+        names.add("Sharp.Data.MigrationBuilder");
+        if (keys.any(key => key.kind == OperationKind.AddForeignKey && key.onDelete != ReferentialAction.NoAction)) {
+            names.add("Sharp.Data.ReferentialAction");
+        }
+        if (operations.any(operation => operation.kind == OperationKind.CreateTable)) {
+            names.add("Sharp.Data.TableBuilder");
+        }
+        if (columns.any(column => column.kind == ColumnKind.Decimal)) {
+            names.add("Sharp.Decimal");
+        }
+        if (columns.any(column => column.kind == ColumnKind.Date)) {
+            names.add("Sharp.Time.Date");
+        }
+        if (columns.any(column => column.kind == ColumnKind.Instant)) {
+            names.add("Sharp.Time.Instant");
+        }
+
+        return names.map(name => `import ${name};`).join("\n");
+    }
+
+    // The lines of `operations`, each indented as the body of a method is. A column dropped where another is added in the
+    // same table is written with the comment that names `renameColumn`, which keeps the data.
+    private static string body(List<SchemaOperation> operations)
+    {
+        string text = "";
+        for (const operation of operations) {
+            if (operation.kind == OperationKind.DropColumn) {
+                const added =
+                    operations.firstOrNull(
+                        other => other.kind == OperationKind.AddColumn && other.table == operation.table,
+                    );
+                if (added != null) {
+                    text = `${text}        // \`${operation.name}\` is dropped and \`${added.columns[0].name}\` is added. A rename keeps the data: write schema.renameColumn("${operation.table}", "${operation.name}", "${added.columns[0].name}") instead.\n`;
+                }
+            }
+            text = `${text}${MigrationSource.line(operation)}`;
+        }
+
+        return text;
+    }
+
+    private static string line(SchemaOperation operation)
+    {
+        const table = `"${operation.table}"`;
+        const kind = operation.kind;
+        if (kind == OperationKind.CreateTable) {
+            string text = `        schema.createTable(${table}, (TableBuilder table) => {\n`;
+            for (const column of operation.columns) {
+                text = `${text}            table.column<${MigrationSource.typeOf(
+                column,
+            )}>(${MigrationSource.columnArguments(column)});\n`;
+            }
+            text = `${text}            table.primaryKey(${MigrationSource.list(operation.keyColumns)});\n`;
+            for (const key of operation.foreignKeys) {
+                text = `${text}            table.foreignKey(${MigrationSource.list(key.keyColumns)}, principalTable: "${key.principalTable}", principalColumns: ${MigrationSource.list(key.principalColumns)}${MigrationSource.action(
+                    key,
+                )});\n`;
+            }
+
+            return `${text}        });\n`;
+        }
+        if (kind == OperationKind.DropTable) {
+            return `        schema.dropTable(${table});\n`;
+        }
+        if (kind == OperationKind.AddColumn || kind == OperationKind.AlterColumn) {
+            const column = operation.columns[0];
+            const call = kind == OperationKind.AddColumn ? "addColumn" : "alterColumn";
+
+            return `        schema.${call}<${MigrationSource.typeOf(
+                column,
+            )}>(${table}, ${MigrationSource.columnArguments(column)});\n`;
+        }
+        if (kind == OperationKind.DropColumn) {
+            return `        schema.dropColumn(${table}, "${operation.name}");\n`;
+        }
+        if (kind == OperationKind.CreateIndex) {
+            return `        schema.createIndex(${table}, ${MigrationSource.list(operation.keyColumns)}, name: "${operation.name}"${operation.unique
+                    ? ", unique: true"
+                    : ""});\n`;
+        }
+        if (kind == OperationKind.DropIndex) {
+            return `        schema.dropIndex("${operation.name}", ${table});\n`;
+        }
+        if (kind == OperationKind.AddForeignKey) {
+            return `        schema.addForeignKey(${table}, ${MigrationSource.list(operation.keyColumns)}, "${operation.principalTable}", ${MigrationSource.list(operation.principalColumns)}, name: "${operation.name}"${MigrationSource.action(
+                operation,
+            )});\n`;
+        }
+
+        return `        schema.dropForeignKey(${table}, "${operation.name}");\n`;
+    }
+
+    // The type argument of a column: its kind's PHP# type, and `?` for one that takes null.
+    private static string typeOf(ColumnDefinition column)
+    {
+        const kind = column.kind;
+        const name =
+            kind == ColumnKind.Integer
+                ? "int"
+                : kind == ColumnKind.Float
+                    ? "float"
+                    : kind == ColumnKind.Boolean
+                        ? "bool"
+                        : kind == ColumnKind.Text
+                            ? "string"
+                            : kind == ColumnKind.Instant ? "Instant" : kind == ColumnKind.Date ? "Date" : "Decimal";
+
+        return column.nullable ? `${name}?` : name;
+    }
+
+    // The arguments after the type argument: the column's name, and what is not the default.
+    private static string columnArguments(ColumnDefinition column)
+    {
+        string text = `"${column.name}"`;
+        if (column.generated) {
+            text = `${text}, generated: true`;
+        }
+        const length = column.maxLength;
+        if (length != null) {
+            text = `${text}, maxLength: ${length}`;
+        }
+        if (column.kind == ColumnKind.Decimal) {
+            text = `${text}, precision: ${column.precision}, scale: ${column.scale}`;
+        }
+
+        return text;
+    }
+
+    private static string action(SchemaOperation key)
+    {
+        const action = key.onDelete;
+
+        return action == ReferentialAction.NoAction
+            ? ""
+            : `, onDelete: ReferentialAction.${MigrationSource.actionName(action)}`;
+    }
+
+    private static string actionName(ReferentialAction action) =>
+        action == ReferentialAction.Cascade
+            ? "Cascade"
+            : action == ReferentialAction.Restrict
+                ? "Restrict"
+                : action == ReferentialAction.SetNull ? "SetNull" : "SetDefault";
+
+    private static string list(List<string> names) => `[${names.map(name => `"${name}"`).join(", ")}]`;
+}

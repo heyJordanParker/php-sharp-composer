@@ -1,0 +1,14 @@
+namespace Sharp.Data;
+
+// One table of the model, as `MigrationsScaffolder` compares it with the table the last migration left: its columns, the
+// columns of its key, and its foreign keys and indexes as the operations that make them.
+internal final class ModelTable
+{
+    internal ModelTable(
+        internal string name { get; },
+        internal List<ColumnDefinition> columns { get; },
+        internal List<string> keyColumns { get; },
+        internal List<SchemaOperation> foreignKeys { get; },
+        internal List<SchemaOperation> indexes { get; },
+    ) {}
+}
