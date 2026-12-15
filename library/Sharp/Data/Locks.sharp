@@ -1,20 +1,21 @@
 namespace Sharp.Data;
 
+import PDOException;
 import RuntimeException;
+import Sharp.Async;
 import Sharp.Random;
 import Sharp.Time.Clock;
 import Sharp.Time.Duration;
 
 // Named locks over the app's own database, as Laravel's database lock store keeps them, spec section 18: the row of the
 // table `sharp_locks` that holds a name is the lock, so every worker and machine that reaches the database shares it. The
-// table is made when `Locks` first runs a statement. It reaches PostgreSQL, MySQL and SQLite, each through its own
-// statements.
+// table is made by `Locks.install`, which an app calls from one of its migrations, so `Locks` runs no DDL and an app
+// whose runtime database role holds no `CREATE` right can use it. It reaches PostgreSQL, MySQL and SQLite, each through
+// its own statements.
 public final class Locks
 {
     // How long `run` sleeps between two tries to take a lock held elsewhere.
     private const int RETRY_MILLISECONDS = 100;
-
-    private bool ready = false;
 
     public Locks(
         private Database database,
@@ -31,7 +32,6 @@ public final class Locks
         if (name == "") {
             throw new ValueError("Locks.run: the name is empty");
         }
-        await this.prepare();
         const owner = Locks.token(this.random);
         const giveUp = this.clock.now().epochMilliseconds + wait.milliseconds;
         while (!await this.take(name, owner, holdFor)) {
@@ -52,7 +52,11 @@ public final class Locks
     private async bool take(string name, string owner, Duration holdFor)
     {
         const now = this.clock.now().epochSeconds;
-        await this.database.execute("DELETE FROM sharp_locks WHERE name = ? AND expires_at <= ?", [name, now]);
+        try {
+            await this.database.execute("DELETE FROM sharp_locks WHERE name = ? AND expires_at <= ?", [name, now]);
+        } catch (PDOException failure) {
+            throw Locks.explained(failure);
+        }
         const insert =
             this.database is PostgresDatabase
                 ? "INSERT INTO sharp_locks (name, owner, expires_at) VALUES (?, ?, ?) ON CONFLICT (name) DO NOTHING"
@@ -66,21 +70,36 @@ public final class Locks
     // 32 hexadecimal characters, from 16 random bytes.
     private static string token(Random random) => global.bin2hex(random.nextBytes(16).data);
 
-    // Makes the table on the first call, in the types of the store.
-    private async void prepare()
+    // Creates the table `sharp_locks` in the types of `database`, and leaves one that exists as it is. An app calls it from
+    // one of its migrations under `app/Migrations/`, which run with the migration role's rights, so `run` runs no DDL.
+    public static async void install(Database database)
     {
-        if (this.ready) {
-            return;
-        }
-        if (this.database is SystemMySqlDatabase) {
-            await this.database.execute(
+        if (database is SystemMySqlDatabase) {
+            await database.execute(
                 "CREATE TABLE IF NOT EXISTS sharp_locks (name VARCHAR(255) NOT NULL PRIMARY KEY, owner VARCHAR(64) NOT NULL, expires_at BIGINT NOT NULL)",
             );
         } else {
-            await this.database.execute(
+            await database.execute(
                 "CREATE TABLE IF NOT EXISTS sharp_locks (name TEXT NOT NULL PRIMARY KEY, owner TEXT NOT NULL, expires_at BIGINT NOT NULL)",
             );
         }
-        this.ready = true;
+    }
+
+    // The error for a statement that failed because `sharp_locks` does not exist: PostgreSQL's `42P01`, MySQL's `42S02`
+    // and SQLite's "no such table". Any other failure stays as it is.
+    private static Throwable explained(PDOException failure)
+    {
+        const message = failure.getMessage();
+        const code = failure.getCode();
+        const missing = code == "42P01" || code == "42S02" || global.str_contains(message, "no such table");
+        if (!missing || !global.str_contains(message, "sharp_locks")) {
+            return failure;
+        }
+
+        return new RuntimeException(
+            "Locks: the table sharp_locks does not exist. Call Locks.install(database) from a migration in app/Migrations/.",
+            0,
+            failure,
+        );
     }
 }

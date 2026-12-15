@@ -1,5 +1,7 @@
 namespace Sharp.Jobs;
 
+import PDOException;
+import RuntimeException;
 import Sharp.Data.Database;
 import Sharp.Data.PostgresDatabase;
 import Sharp.Data.SystemMySqlDatabase;
@@ -30,7 +32,8 @@ extern Internal.emit uses Events;
 // for another job's success, as Hangfire's continuations do: it runs after the job it follows succeeds, and a job that
 // ends `failed` leaves its continuations `awaiting`. `schedule` declares a recurring job, which
 // `work` enqueues once at each due time of its cron expression, whichever worker reaches the time first. The tables are
-// made when `Jobs` first runs a statement. It reaches PostgreSQL, MySQL and SQLite, each through its own statements.
+// made by `Jobs.install`, which an app calls from one of its migrations, so `Jobs` runs no DDL and an app whose runtime
+// database role holds no `CREATE` right can use it. It reaches PostgreSQL, MySQL and SQLite, each through its own statements.
 public final class Jobs
 {
     // How many times a job runs before it stays failed.
@@ -39,7 +42,6 @@ public final class Jobs
     // How long a running job holds its row before another worker takes it, in seconds.
     private const int LEASE = 1800;
 
-    private bool ready = false;
     private bool stopping = false;
     private Instant? started = null;
     private Map<string, [Object, Cron, TimeZone]> schedules = [:];
@@ -57,12 +59,15 @@ public final class Jobs
     public async JobId enqueue([TakesEvent] Any job, Instant? at = null)
     {
         const now = this.clock.now();
-
-        return await this.store(
-            job as Object ?? throw new ValueError("Jobs.enqueue: the job is no event"),
-            at ?? now,
-            now,
-        );
+        try {
+            return await this.store(
+                job as Object ?? throw new ValueError("Jobs.enqueue: the job is no event"),
+                at ?? now,
+                now,
+            );
+        } catch (PDOException failure) {
+            throw Jobs.explained(failure);
+        }
     }
 
     // Stores `job`, an event, to run its listeners once the job `after` has succeeded, and gives its id. The row is
@@ -73,9 +78,11 @@ public final class Jobs
     {
         const now = this.clock.now();
         const stored = job as Object ?? throw new ValueError("Jobs.continueWith: the job is no event");
-        await this.prepare();
-
-        return new JobId(await this.database.transaction(() => this.storeContinuation(stored, after, now)));
+        try {
+            return new JobId(await this.database.transaction(() => this.storeContinuation(stored, after, now)));
+        } catch (PDOException failure) {
+            throw Jobs.explained(failure);
+        }
     }
 
     // Stores the row of `job` that follows `after`, in the lock on the row of `after`: a worker that deletes the row
@@ -115,7 +122,6 @@ public final class Jobs
     // Stores the row of the event `job`, due at `at`, at the time `now`.
     private async JobId store(Object job, Instant at, Instant now)
     {
-        await this.prepare();
         const type = Class.of(job);
         const payload = Json.encode(type.encode(job));
         const uniqueFor = this.policy(type)[2];
@@ -218,7 +224,15 @@ public final class Jobs
     // Runs due jobs until SIGTERM, then returns once the job in hand has finished.
     public async ExitCode work(WorkOptions options)
     {
-        await this.prepare();
+        try {
+            return await this.loop(options);
+        } catch (PDOException failure) {
+            throw Jobs.explained(failure);
+        }
+    }
+
+    private async ExitCode loop(WorkOptions options)
+    {
         this.stopping = false;
         if (this.started is null) {
             this.started = this.clock.now();
@@ -410,58 +424,82 @@ public final class Jobs
             : throw new RuntimeException(`Jobs: the payload of ${eventName} gave no event`);
     }
 
-    // Makes the table on the first call, in the types of the store.
-    private async void prepare()
+    // Creates the tables `sharp_jobs` and `sharp_scheduled` in the types of `database`, and leaves ones that exist as
+    // they are. An app calls it from one of its migrations under `app/Migrations/`, which run with the migration role's
+    // rights, so `enqueue` and `work` run no DDL.
+    public static async void install(Database database)
     {
-        if (this.ready) {
-            return;
-        }
-        if (this.database is SystemMySqlDatabase) {
-            await this.database.execute(
+        if (database is SystemMySqlDatabase) {
+            await database.execute(
                 "CREATE TABLE IF NOT EXISTS sharp_jobs (id BIGINT AUTO_INCREMENT PRIMARY KEY, event VARCHAR(255) NOT NULL, payload LONGTEXT NOT NULL, run_at BIGINT NOT NULL, attempts INT NOT NULL DEFAULT 0, state VARCHAR(16) NOT NULL, taken_at BIGINT NULL, error TEXT NULL, parent_id BIGINT NULL, INDEX sharp_jobs_due (state, run_at), INDEX sharp_jobs_parent (parent_id))",
             );
-            await this.database.execute(
+            await database.execute(
                 "CREATE TABLE IF NOT EXISTS sharp_scheduled (name VARCHAR(255) NOT NULL, due_at BIGINT NOT NULL, PRIMARY KEY (name, due_at))",
             );
         } else {
-            const key =
-                this.database is PostgresDatabase ? "BIGSERIAL PRIMARY KEY" : "INTEGER PRIMARY KEY AUTOINCREMENT";
-            await this.database.execute(
+            const key = database is PostgresDatabase ? "BIGSERIAL PRIMARY KEY" : "INTEGER PRIMARY KEY AUTOINCREMENT";
+            await database.execute(
                 `CREATE TABLE IF NOT EXISTS sharp_jobs (id ${key}, event TEXT NOT NULL, payload TEXT NOT NULL, run_at BIGINT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL, taken_at BIGINT, error TEXT, parent_id BIGINT)`,
             );
-            await this.database.execute("CREATE INDEX IF NOT EXISTS sharp_jobs_due ON sharp_jobs (state, run_at)");
-            await this.addParent();
-            await this.database.execute("CREATE INDEX IF NOT EXISTS sharp_jobs_parent ON sharp_jobs (parent_id)");
-            await this.database.execute(
+            await database.execute("CREATE INDEX IF NOT EXISTS sharp_jobs_due ON sharp_jobs (state, run_at)");
+            await Jobs.addParent(database);
+            await database.execute("CREATE INDEX IF NOT EXISTS sharp_jobs_parent ON sharp_jobs (parent_id)");
+            await database.execute(
                 "CREATE TABLE IF NOT EXISTS sharp_scheduled (name TEXT NOT NULL, due_at BIGINT NOT NULL, PRIMARY KEY (name, due_at))",
             );
         }
-        if (this.database is SystemMySqlDatabase) {
-            await this.addParent();
+        if (database is SystemMySqlDatabase) {
+            await Jobs.addParent(database);
         }
-        this.ready = true;
     }
 
-    // Adds `parent_id` to a table that an earlier version made, with its index on MySQL, which has no `IF NOT EXISTS`
-    // for a column. A worker that adds it at the same moment wins, and this one finds the column there.
-    private async void addParent()
+    // Adds `parent_id` to a `sharp_jobs` that an earlier version made, with its index on MySQL, which has no `IF NOT EXISTS`
+    // for a column. A migration that adds it at the same moment wins, and this one finds the column there.
+    private static async void addParent(Database database)
     {
         const named =
-            this.database is SystemSqliteDatabase
+            database is SystemSqliteDatabase
                 ? "SELECT COUNT(*) FROM pragma_table_info('sharp_jobs') WHERE name = 'parent_id'"
-                : `SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = ${this.database is SystemMySqlDatabase
+                : `SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = ${database is SystemMySqlDatabase
                         ? "DATABASE()"
                         : "current_schema()"} AND table_name = 'sharp_jobs' AND column_name = 'parent_id'`;
-        if (global.intval(await this.database.scalar(named)) > 0) {
+        if (global.intval(await database.scalar(named)) > 0) {
             return;
         }
-        const index = this.database is SystemMySqlDatabase ? ", ADD INDEX sharp_jobs_parent (parent_id)" : "";
+        const index = database is SystemMySqlDatabase ? ", ADD INDEX sharp_jobs_parent (parent_id)" : "";
         try {
-            await this.database.execute(`ALTER TABLE sharp_jobs ADD COLUMN parent_id BIGINT NULL${index}`);
+            await database.execute(`ALTER TABLE sharp_jobs ADD COLUMN parent_id BIGINT NULL${index}`);
         } catch (Throwable thrown) {
-            if (global.intval(await this.database.scalar(named)) == 0) {
+            if (global.intval(await database.scalar(named)) == 0) {
                 throw thrown;
             }
         }
     }
+
+    // The error for a statement that failed because `sharp_jobs` or `sharp_scheduled` does not exist: PostgreSQL's
+    // `42P01`, MySQL's `42S02` and SQLite's "no such table". Any other failure stays as it is.
+    private static Throwable explained(PDOException failure)
+    {
+        const message = failure.getMessage();
+        const code = failure.getCode();
+        const missing = code == "42P01" || code == "42S02" || global.str_contains(message, "no such table");
+        if (!missing) {
+            return failure;
+        }
+        if (global.str_contains(message, "sharp_scheduled")) {
+            return Jobs.notInstalled("sharp_scheduled", failure);
+        }
+        if (global.str_contains(message, "sharp_jobs")) {
+            return Jobs.notInstalled("sharp_jobs", failure);
+        }
+
+        return failure;
+    }
+
+    private static RuntimeException notInstalled(string table, PDOException failure) =>
+        new RuntimeException(
+            `Jobs: the table ${table} does not exist. Call Jobs.install(database) from a migration in app/Migrations/.`,
+            0,
+            failure,
+        );
 }
