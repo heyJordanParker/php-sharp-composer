@@ -110,11 +110,24 @@ public class DbContext
                 dialect,
                 parameters,
             );
+
+        return this.included(model, type, joins, await this.database.query(sql, parameters.values()), dialect);
+    }
+
+    // The entities `rows` hold, each with the relations of `joins` filled. A method of its own, as `Internal.fill` reads
+    // the code that calls it from the frame below its caller, which an awaiting method's is not.
+    private List<T> included<T : Object>(
+        EntityModel model,
+        Class<T> type,
+        List<IncludeJoin> joins,
+        List<Map<string, Any?>> rows,
+        Dialect dialect,
+    ) {
         List<T> loaded = [];
         List<string> identities = [];
         Map<string, T> parents = [:];
         Map<string, List<Object>> lists = [:];
-        for (const row of await this.database.query(sql, parameters.values())) {
+        for (const row of rows) {
             const identity =
                 DbContext.identityKey(model, model.keys.map(column => this.readColumn(column, row, dialect)));
             const seen = parents.get(identity);
