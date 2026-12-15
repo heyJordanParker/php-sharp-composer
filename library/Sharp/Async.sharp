@@ -14,11 +14,11 @@ public final class Async<T>
     // Async.parallel(a, b)` is a tuple of the two results, each typed as its own call, and a spread list of calls gives
     // a list of results. When one call throws, the others stop at their `await`, their cleanup runs, and the error is
     // thrown.
-    public static async List<U> parallel<U>(Async<U> ...calls) => Internal.fork(0, calls);
+    public static async List<TResult> parallel<TResult>(Async<TResult> ...calls) => Internal.fork(0, calls);
 
     // The same, with at most `atOnce` of the calls running together: the next starts as one ends. An `atOnce` below 1
     // throws `ValueError`.
-    public static async List<U> parallelAtMost<U>(int atOnce, Async<U> ...calls)
+    public static async List<TResult> parallelAtMost<TResult>(int atOnce, Async<TResult> ...calls)
     {
         if (atOnce < 1) {
             throw new ValueError(`Async.parallelAtMost: atOnce is ${atOnce}, and it must be 1 or more`);

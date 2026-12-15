@@ -1,0 +1,18 @@
+namespace Sharp.Data;
+
+// One property of an entity that a table holds, as `EntityModel` reads it: the property, the column it is stored in, and
+// for a struct the property of the struct that each of its `<column>_<field>` columns holds.
+internal final class EntityColumn
+{
+    internal EntityColumn(
+        internal Property property { get; },
+        internal string name { get; },
+        internal Class<Any?> type { get; },
+        internal bool isKey { get; },
+        internal List<Property> fields { get; },
+    ) {}
+
+    // The names of the table's columns this property is stored in.
+    internal List<string> columnNames() =>
+        this.fields.isEmpty() ? [this.name] : this.fields.map(field => `${this.name}_${field.name}`);
+}

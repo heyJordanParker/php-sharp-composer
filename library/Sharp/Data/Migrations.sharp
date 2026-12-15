@@ -3,11 +3,13 @@ namespace Sharp.Data;
 import Sharp.IO.Console;
 import Sharp.System.ExitCode;
 
-// An app's schema history, as Entity Framework Core keeps it: `migrate`, which an app maps as a command with
-// `Commands.add("migrate", "Applies the pending migrations.", this.migrations.migrate)`, runs each `Migration` of the
-// list `all` whose id the table `sharp_migrations` does not hold yet, in the list's order, each in one
+// An app's schema history, as Entity Framework Core keeps it: `migrate`, which `sharp database update` runs, runs each
+// `Migration` of the list `all` whose id the table `sharp_migrations` does not hold yet, in the list's order, each in one
 // `Database.transaction` with the insert of its row there. The table is made when `migrate` runs. A migration that
 // throws stops the command, which writes its message to standard error and returns 1, after the migrations before it.
+// Each migration records its change in a `MigrationBuilder`, which `migrate` writes as the database's SQL inside that
+// transaction. With a `target` id, `migrate` stops there: it reverts each applied migration after the target through its
+// `down`, newest first, and deletes its row.
 public final class Migrations
 {
     public Migrations(
@@ -16,7 +18,8 @@ public final class Migrations
         private List<Migration> all,
     ) {}
 
-    // Applies the pending migrations, writing "Applied <id>." for each.
+    // Applies the pending migrations up to the target, writing "Applied <id>." for each, and reverts the applied ones after
+    // it, writing "Reverted <id>." for each.
     public async ExitCode migrate(MigrateOptions options)
     {
         List<string> ids = [];
@@ -31,11 +34,37 @@ public final class Migrations
         await this.database.execute(
             "CREATE TABLE IF NOT EXISTS sharp_migrations (id VARCHAR(255) PRIMARY KEY, applied_at VARCHAR(32) NOT NULL)",
         );
+        const target = options.target;
+        if (target is string named && !ids.contains(named)) {
+            this.console.writeError(`No migration has the id ${named}.\n`);
+
+            return ExitCode.failure;
+        }
+        const last = target is string stop ? ids.indexOf(stop) ?? 0 : this.all.count() - 1;
         List<string> applied = [];
         for (const row of await this.database.query("SELECT id FROM sharp_migrations")) {
             applied.add(row.get("id") as string ?? "");
         }
-        for (const migration of this.all) {
+        let position = this.all.count() - 1;
+        while (position > last) {
+            const migration = this.all[position];
+            position--;
+            if (!applied.contains(migration.id)) {
+                continue;
+            }
+            try {
+                await this.database.transaction(() => this.revert(migration));
+            } catch (Throwable failure) {
+                this.console.writeError(`${failure.getMessage()}\n`);
+
+                return ExitCode.failure;
+            }
+            this.console.writeLine(`Reverted ${migration.id}.`);
+        }
+        let index = 0;
+        while (index <= last) {
+            const migration = this.all[index];
+            index++;
             if (applied.contains(migration.id)) {
                 continue;
             }
@@ -52,13 +81,25 @@ public final class Migrations
         return ExitCode.success;
     }
 
-    // Runs the change and records it, inside the transaction that `migrate` opens.
+    // Writes what `migration.up` records and the row that records the migration.
     private async int apply(Migration migration)
     {
-        await migration.up(this.database);
+        const schema = new MigrationBuilder();
+        migration.up(schema);
+        await new SchemaWriter(this.database).run(schema.operations);
 
         return await this.database.execute("INSERT INTO sharp_migrations (id, applied_at) VALUES (?, CURRENT_TIMESTAMP)", [
             migration.id,
         ]);
+    }
+
+    // Writes what `migration.down` records and deletes the row that records the migration.
+    private async int revert(Migration migration)
+    {
+        const schema = new MigrationBuilder();
+        migration.down(schema);
+        await new SchemaWriter(this.database).run(schema.operations);
+
+        return await this.database.execute("DELETE FROM sharp_migrations WHERE id = ?", [migration.id]);
     }
 }

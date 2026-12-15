@@ -42,6 +42,21 @@ public synchronized class FakeCache : Cache
         this.untag(key);
     }
 
+    // Adds `by` to the number `key` holds, from 0 when it holds none. No entry expires here, so `expiresAfter` changes
+    // nothing.
+    public override async int increment(string key, int by = 1, Duration? expiresAfter = null)
+    {
+        const held = this.entries.get(FakeCache.key(key, "increment"));
+        const text = held is Bytes bytes ? bytes.data : "0";
+        if (global.strval(global.intval(text)) != text) {
+            throw new UnexpectedValueException(`FakeCache.increment: the value of "${key}" is no number`);
+        }
+        const total = global.intval(text) + by;
+        this.entries[key] = Bytes.held(global.strval(total));
+
+        return total;
+    }
+
     public override async void removeByTag(string tag)
     {
         if (tag == "") {

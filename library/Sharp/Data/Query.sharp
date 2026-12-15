@@ -1,0 +1,86 @@
+namespace Sharp.Data;
+
+// What a `DbSet` has been asked for so far: the conditions its rows meet, their order, and the part of them it reads.
+internal final class Query
+{
+    internal Query(
+        private List<QueryText> filters = [],
+        private List<QueryText> orders = [],
+        private List<bool> descending = [],
+        private int? limit = null,
+        private int offset = 0,
+    ) {}
+
+    internal Query withFilter(QueryText filter)
+    {
+        List<QueryText> filters = this.filters;
+        filters.add(filter);
+
+        return new Query(filters, this.orders, this.descending, this.limit, this.offset);
+    }
+
+    internal Query withOrder(QueryText order, bool descending)
+    {
+        List<QueryText> orders = this.orders;
+        orders.add(order);
+        List<bool> directions = this.descending;
+        directions.add(descending);
+
+        return new Query(this.filters, orders, directions, this.limit, this.offset);
+    }
+
+    internal Query withLimit(int limit) => new Query(this.filters, this.orders, this.descending, limit, this.offset);
+
+    internal Query withOffset(int offset) => new Query(this.filters, this.orders, this.descending, this.limit, offset);
+
+    // The statement reading `columns` of `table` that meets the query, and its values in `parameters`.
+    internal string select(string columns, string table, Dialect dialect, QueryParameters parameters)
+    {
+        string sql = `SELECT ${columns} FROM ${table}${this.where(dialect, parameters)}`;
+        if (!this.orders.isEmpty()) {
+            List<string> keys = [];
+            for (let index = 0; index < this.orders.count(); index++) {
+                keys.add(`${this.orders[index].write(dialect, parameters)}${this.descending[index] ? " DESC" : ""}`);
+            }
+            sql = `${sql} ORDER BY ${keys.join(", ")}`;
+        }
+
+        return `${sql}${this.window(dialect)}`;
+    }
+
+    // The statement counting the rows that meet the query, the window of `take` and `skip` included.
+    internal string count(string table, Dialect dialect, QueryParameters parameters)
+    {
+        if (this.limit == null && this.offset == 0) {
+            return `SELECT count(*) FROM ${table}${this.where(dialect, parameters)}`;
+        }
+
+        return `SELECT count(*) FROM (${this.select("1 AS one", table, dialect, parameters)}) AS counted`;
+    }
+
+    private string where(Dialect dialect, QueryParameters parameters)
+    {
+        if (this.filters.isEmpty()) {
+            return "";
+        }
+
+        return ` WHERE ${this.filters.map(filter => `(${filter.write(dialect, parameters)})`).join(" AND ")}`;
+    }
+
+    // `LIMIT` and `OFFSET` are written into the SQL, since MySQL refuses them bound. SQLite and MySQL take an offset only
+    // after a limit, so a `skip` with no `take` takes a limit past every row.
+    private string window(Dialect dialect)
+    {
+        const limit = this.limit;
+        if (limit == null && this.offset == 0) {
+            return "";
+        }
+        if (limit == null) {
+            return dialect == Dialect.Postgres
+                ? ` OFFSET ${this.offset}`
+                : ` LIMIT ${dialect == Dialect.MySql ? "18446744073709551615" : "-1"} OFFSET ${this.offset}`;
+        }
+
+        return this.offset == 0 ? ` LIMIT ${limit}` : ` LIMIT ${limit} OFFSET ${this.offset}`;
+    }
+}

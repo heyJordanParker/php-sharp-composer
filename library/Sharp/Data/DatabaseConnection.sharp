@@ -10,6 +10,7 @@ import PDOStatement;
 internal class DatabaseConnection<TConnection : PDO>
 {
     private TConnection? opened = null;
+    private Map<string, PDOStatement> prepared = [:];
 
     public DatabaseConnection(
         private Function<TConnection() uses Database> open,
@@ -26,21 +27,37 @@ internal class DatabaseConnection<TConnection : PDO>
         return rows;
     }
 
-    public Map<string, Any?>? queryFirst(string sql, List<Any?> parameters) =>
-        this.next(this.run("Database.queryFirst", sql, parameters));
+    // `queryFirst` and `scalar` end the statement's cursor after their one row: a statement kept in a transaction holds
+    // the rows it did not give, which locks their table on SQLite until the next `DROP TABLE` or `ALTER TABLE` of it.
+    public Map<string, Any?>? queryFirst(string sql, List<Any?> parameters)
+    {
+        const statement = this.run("Database.queryFirst", sql, parameters);
+        const row = this.next(statement);
+        statement.closeCursor();
 
-    public Any? scalar(string sql, List<Any?> parameters) =>
-        this.run("Database.scalar", sql, parameters).fetch(PDO.FETCH_NUM) is List<Any?> row ? row[0] : null;
+        return row;
+    }
+
+    public Any? scalar(string sql, List<Any?> parameters)
+    {
+        const statement = this.run("Database.scalar", sql, parameters);
+        const row = statement.fetch(PDO.FETCH_NUM);
+        statement.closeCursor();
+
+        return row is List<Any?> values ? values[0] : null;
+    }
 
     public int execute(string sql, List<Any?> parameters) => this.run("Database.execute", sql, parameters).rowCount();
 
     public void commit()
     {
+        this.prepared = [:];
         this.connected().commit();
     }
 
     public void rollback()
     {
+        this.prepared = [:];
         this.connected().rollBack();
     }
 
@@ -62,8 +79,18 @@ internal class DatabaseConnection<TConnection : PDO>
 
     private PDOStatement run(string member, string sql, List<Any?> parameters)
     {
-        if (this.connected().prepare(sql) is not PDOStatement statement) {
+        const connection = this.connected();
+        const kept = this.prepared.get(sql);
+        if (kept != null) {
+            kept.execute(parameters);
+
+            return kept;
+        }
+        if (connection.prepare(sql) is not PDOStatement statement) {
             throw new RuntimeException(`${member}: the database cannot run "${sql}"`);
+        }
+        if (connection.inTransaction()) {
+            this.prepared.set(sql, statement);
         }
         statement.execute(parameters);
 
