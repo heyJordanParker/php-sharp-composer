@@ -22,7 +22,6 @@ import Sharp.Time.Duration;
 import Sharp.Time.Instant;
 import Sharp.Time.TimeZone;
 
-extern Internal.drive uses any;
 extern Internal.emit uses Events;
 
 // Work outside a request, spec section 15, as Hangfire does it: `enqueue` stores an event as a row of the table
