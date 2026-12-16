@@ -10,5 +10,7 @@ extern Internal.listen uses Events;
 public static class Events
 {
     [StartsListener]
-    public static Listening on<TEvent>(Function<void(TEvent)> listener) => Internal.listen(typeof(TEvent), listener);
+    public static Listening on<TEvent>(Function<Async<void>(
+        TEvent
+    )> listener) => Internal.listen(typeof(TEvent), listener);
 }
