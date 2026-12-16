@@ -12,7 +12,7 @@ import Sharp.Time.Duration;
 // query text, and `files` its uploaded files. `remoteAddress` is the address of the TCP peer that sent a request
 // php-http served, as `$_SERVER['REMOTE_ADDR']` holds it, and the client's address once a known proxy forwards the
 // request: php-http reads `X-Forwarded-For` from the right, as ASP.NET Core's forwarded headers do, when the peer is
-// one of mago.toml's `[server]` `known-proxies` or in one of its `known-networks`, applying at most `forward-limit`
+// one of composer.json's `extra.sharp.server` `known-proxies` or in one of its `known-networks`, applying at most `forward-limit`
 // entries. A request `Http.send` sends leaves it empty. `host` is the host the client named, the `Host` header or
 // HTTP/2's `:authority`, without its port, which php-http fills and `Http.send` leaves empty.
 public struct HttpRequest
