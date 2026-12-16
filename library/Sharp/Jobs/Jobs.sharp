@@ -36,7 +36,7 @@ extern Internal.emit uses Events;
 // `work` enqueues once at each due time of its cron expression, whichever worker reaches the time first. The tables are
 // made by `Jobs.install`, which an app calls from one of its migrations, so `Jobs` runs no DDL and an app whose runtime
 // database role holds no `CREATE` right can use it. It reaches PostgreSQL, MySQL and SQLite, each through its own statements.
-public final class Jobs
+public synchronized final class Jobs
 {
     // How many times a job runs before it stays failed.
     public const int ATTEMPTS = 10;

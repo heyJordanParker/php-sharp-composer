@@ -8,7 +8,7 @@ import Sharp.Time.Duration;
 // Named locks, spec section 18, which every worker and machine that reaches the store shares. An app binds its store,
 // as `singleton Locks = SystemLocks;` keeps them in its database, and `RedisLocks` keeps them in Redis. Each store takes
 // and releases a lock by its name and its owner, and `run` holds the wait for a lock held elsewhere.
-public effect abstract class Locks
+public synchronized effect abstract class Locks
 {
     // How long `run` sleeps between two tries to take a lock held elsewhere.
     private const int RETRY_MILLISECONDS = 100;

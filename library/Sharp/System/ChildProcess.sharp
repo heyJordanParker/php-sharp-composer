@@ -6,7 +6,7 @@ import Sharp.Time.Duration;
 // program reads line by line or whole, and its error output goes to a temporary file, so a program that writes a lot of
 // errors never waits on a reader. Each member runs through the `SystemProcess` that started it, so code that holds one
 // has the effect `Process`.
-public class ChildProcess
+public synchronized class ChildProcess
 {
     private int? exitCode = null;
 
