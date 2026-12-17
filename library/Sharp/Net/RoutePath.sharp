@@ -51,7 +51,9 @@ public final class RoutePath<TRoute : Object> : Endpoint
             }
             if (rest) {
                 if (index != segments.count() - 1) {
-                    throw new ArgumentException(`\`{**${name}}\` takes the rest of the path, so it is the last segment.`);
+                    throw new ArgumentException(
+                        `\`{**${name}}\` takes the rest of the path, so it is the last segment.`,
+                    );
                 }
                 if (field.type.nonNullable() != typeof(string)) {
                     throw new ArgumentException(
@@ -169,7 +171,8 @@ public final class RoutePath<TRoute : Object> : Endpoint
                 continue;
             }
             const text = Url.decode(given[index]);
-            const field = typeof(TRoute).field(name) ?? throw new InvalidOperationException(`RoutePath: ${name} is no field`);
+            const field =
+                typeof(TRoute).field(name) ?? throw new InvalidOperationException(`RoutePath: ${name} is no field`);
             if (!RoutePath<TRoute>.reads(field, text)) {
                 return null;
             }

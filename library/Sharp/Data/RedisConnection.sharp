@@ -64,9 +64,7 @@ public class RedisConnection
         }
         const end = global.strpos(answer, "\n");
 
-        throw new IOException(
-            `Redis: ${end is int at ? global.substr(answer, at + 1) : global.substr(answer, 1)}`,
-        );
+        throw new IOException(`Redis: ${end is int at ? global.substr(answer, at + 1) : global.substr(answer, 1)}`);
     }
 
     private static Any? unserialized(string reply) => global.unserialize(reply, ["allowed_classes": false]);

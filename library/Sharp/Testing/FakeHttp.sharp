@@ -27,7 +27,9 @@ public class FakeHttp : Http
     {
         const answered = this.sent.count();
         if (answered >= this.responses.count()) {
-            throw new InvalidOperationException(`FakeHttp.send: no response is left for ${request.method.value} ${request.url}`);
+            throw new InvalidOperationException(
+                `FakeHttp.send: no response is left for ${request.method.value} ${request.url}`,
+            );
         }
         this.sent.add(request);
 

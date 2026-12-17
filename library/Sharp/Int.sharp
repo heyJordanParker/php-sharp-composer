@@ -79,7 +79,9 @@ public static class Int
 
         public int clamp(int min, int max) =>
             min > max
-                ? throw new ArgumentException("`clamp` needs a minimum no larger than its maximum, and the minimum is larger.")
+                ? throw new ArgumentException(
+                    "`clamp` needs a minimum no larger than its maximum, and the minimum is larger.",
+                )
                 : value < min ? min : value > max ? max : value;
 
         // The quotient rounded down: -7.floorDiv(2) is -4.

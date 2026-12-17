@@ -11,7 +11,9 @@ public struct Instant : string
         public int nanosecond { get; } = 0,
     ) {
         if (nanosecond < 0 || nanosecond > 999_999_999) {
-            throw new ArgumentException("`Instant` takes a nanosecond from 0 to 999999999, and it is outside that range.");
+            throw new ArgumentException(
+                "`Instant` takes a nanosecond from 0 to 999999999, and it is outside that range.",
+            );
         }
     }
 

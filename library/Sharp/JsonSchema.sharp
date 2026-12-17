@@ -111,7 +111,9 @@ internal static class JsonSchema
     // no family.
     private static List<Class<Any?>> variantsOf(Class<Any?> type) =>
         Internal.variants(type).map(
-            (Any? variant) => variant as Class<Any?> ?? throw new InvalidOperationException("Json.schema: a variant is no class."),
+            (Any? variant) => variant as Class<Any?> ?? throw new InvalidOperationException(
+                "Json.schema: a variant is no class.",
+            ),
         );
 
     // The `oneOf` schema of the family `type`, one object for each of its variants.

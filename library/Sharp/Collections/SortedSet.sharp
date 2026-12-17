@@ -49,9 +49,7 @@ public class SortedSet<T> : Iterable<T>
             return this.sorted.first(matches);
         }
 
-        return this.sorted.isEmpty()
-            ? throw new InvalidOperationException("The set is empty.")
-            : this.sorted[0];
+        return this.sorted.isEmpty() ? throw new InvalidOperationException("The set is empty.") : this.sorted[0];
     }
 
     public T? firstOrNull(Function<bool(T)> predicate) => this.sorted.firstOrNull(predicate);

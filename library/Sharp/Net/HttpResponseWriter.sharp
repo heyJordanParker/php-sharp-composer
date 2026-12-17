@@ -88,7 +88,9 @@ public final class HttpResponseWriter
             throw new ArgumentException("HttpResponseWriter: a SameSite=None cookie must be Secure");
         }
         if (global.strpbrk(name, "=,; \t") is string) {
-            throw new ArgumentException(`HttpResponseWriter: the cookie name "${name}" holds a character a cookie name can't`);
+            throw new ArgumentException(
+                `HttpResponseWriter: the cookie name "${name}" holds a character a cookie name can't`,
+            );
         }
         if (global.strpbrk(set.path, ",; \t") is string) {
             throw new ArgumentException(
@@ -96,7 +98,9 @@ public final class HttpResponseWriter
             );
         }
         if (global.strpbrk(set.domain ?? "", ",; \t") is string) {
-            throw new ArgumentException("HttpResponseWriter: the cookie domain holds a character a cookie domain can't");
+            throw new ArgumentException(
+                "HttpResponseWriter: the cookie domain holds a character a cookie domain can't",
+            );
         }
 
         return set;

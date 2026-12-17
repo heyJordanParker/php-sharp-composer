@@ -4,6 +4,9 @@ namespace Sharp;
 // count below 0. `parameter` names the parameter, and `message` says the range.
 public class ArgumentOutOfRangeException : ArgumentException
 {
-    public ArgumentOutOfRangeException(string parameter, string message, Throwable? previous = null)
-        : super(message, parameter, previous) {}
+    public ArgumentOutOfRangeException(string parameter, string message, Throwable? previous = null) : super(
+        message,
+        parameter,
+        previous,
+    ) {}
 }

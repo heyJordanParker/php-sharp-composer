@@ -42,7 +42,9 @@ public class OtlpExport
             return null;
         }
         if (exporter != "otlp") {
-            throw new ArgumentException(`OTEL_LOGS_EXPORTER is "${exporter}", which is not one of otlp, console and none`);
+            throw new ArgumentException(
+                `OTEL_LOGS_EXPORTER is "${exporter}", which is not one of otlp, console and none`,
+            );
         }
         string endpoint = "http://localhost:4318/v1/logs";
         string variable = "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT";

@@ -33,7 +33,7 @@ final class Plugin implements PluginInterface, EventSubscriberInterface
         $installed = $event->getComposer()->getRepositoryManager()->getLocalRepository()->findPackage('heyjordanparker/php-sharp-composer', '*');
         try {
             \Sharp\Internal\requireNative($fingerprint, $bodies, $installed?->getPrettyVersion() ?? '');
-        } catch (\Error $refusal) {
+        } catch (\Error|\LogicException $refusal) {
             $event->getIO()->writeError('<error>' . $refusal->getMessage() . '</error>');
         }
     }

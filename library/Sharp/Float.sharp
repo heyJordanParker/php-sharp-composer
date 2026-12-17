@@ -34,7 +34,9 @@ public static class Float
 
         public float clamp(float min, float max) =>
             min > max
-                ? throw new ArgumentException("`clamp` needs a minimum no larger than its maximum, and the minimum is larger.")
+                ? throw new ArgumentException(
+                    "`clamp` needs a minimum no larger than its maximum, and the minimum is larger.",
+                )
                 : value < min ? min : value > max ? max : value;
 
         public float round(int decimals = 0) => global.round(value, decimals);

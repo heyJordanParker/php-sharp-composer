@@ -12,7 +12,9 @@ public struct Date : string
         public int day { get; },
     ) {
         if (month < 1 || month > 12 || day < 1 || day > Date.daysInMonth(year, month)) {
-            throw new ArgumentException(`\`Date\` takes a day of the calendar, and ${year}-${month}-${day} is not one.`);
+            throw new ArgumentException(
+                `\`Date\` takes a day of the calendar, and ${year}-${month}-${day} is not one.`,
+            );
         }
     }
 

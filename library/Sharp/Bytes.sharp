@@ -44,7 +44,10 @@ public struct Bytes : string
     {
         const stop = end ?? global.strlen(this.data);
         if (start < 0 || stop < start || stop > global.strlen(this.data)) {
-            throw new ArgumentOutOfRangeException("start", "`slice` takes a range inside the bytes, and the range is outside it.");
+            throw new ArgumentOutOfRangeException(
+                "start",
+                "`slice` takes a range inside the bytes, and the range is outside it.",
+            );
         }
 
         return new Bytes(global.substr(this.data, start, stop - start));

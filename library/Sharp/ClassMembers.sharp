@@ -75,9 +75,10 @@ public static class ClassMembers
             return property.getDefaultValue();
         }
 
-        throw new ArgumentOutOfRangeException("name", "`defaultValue` reads a property that has a default, and `"
-        + name
-        + "` has none.");
+        throw new ArgumentOutOfRangeException(
+            "name",
+            "`defaultValue` reads a property that has a default, and `" + name + "` has none.",
+        );
     }
 
     // The attributes of the property or field `name` that `declaring` declares of the class `TAttribute` or of a class

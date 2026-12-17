@@ -45,7 +45,10 @@ public static class StringMembers
         // text.
         public int? indexOf(string other, int from = 0, bool ignoreCase = false) =>
             from < 0 || from > text.length()
-                ? throw new ArgumentOutOfRangeException("from", "`indexOf` starts inside the text, and the start is outside it.")
+                ? throw new ArgumentOutOfRangeException(
+                    "from",
+                    "`indexOf` starts inside the text, and the start is outside it.",
+                )
                 : global.mb_strpos(
                     StringMembers.folded(text, ignoreCase),
                     StringMembers.folded(other, ignoreCase),
