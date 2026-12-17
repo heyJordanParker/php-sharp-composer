@@ -7,8 +7,4 @@ public effect abstract class TenantStore<TTenant : Object>
 {
     // The tenant that serves `host`, or null for none.
     public abstract async TTenant? find(string host);
-
-    // The tenant for the host of the request `context` names, which php-http awaits before it builds the request's
-    // services.
-    internal async TTenant? findFor(HttpContext context) => await this.find(context.request.host);
 }
