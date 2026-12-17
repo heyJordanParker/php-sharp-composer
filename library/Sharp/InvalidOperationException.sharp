@@ -7,5 +7,5 @@ import LogicException;
 // catches it.
 public class InvalidOperationException : LogicException
 {
-    public InvalidOperationException(string message) : super(message) {}
+    public InvalidOperationException(string message, Throwable? previous = null) : super(message, 0, previous) {}
 }

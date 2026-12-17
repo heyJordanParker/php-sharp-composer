@@ -6,5 +6,5 @@ import DivisionByZeroError;
 // PHP that catches `\DivisionByZeroError` catches it.
 public class DivideByZeroException : DivisionByZeroError
 {
-    public DivideByZeroException(string message) : super(message) {}
+    public DivideByZeroException(string message, Throwable? previous = null) : super(message, 0, previous) {}
 }
