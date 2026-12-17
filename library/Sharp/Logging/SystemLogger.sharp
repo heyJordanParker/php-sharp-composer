@@ -3,12 +3,18 @@ namespace Sharp.Logging;
 import DateTimeImmutable;
 import SplFileObject;
 import Sharp.Encoding.Json;
+import Sharp.Internal;
 import Sharp.Interop.PhpDates;
+
+extern Internal.configureLogExport uses none;
+extern Internal.exportLog uses Logger;
 
 // Writes each record at or above the minimum level as one JSON line to standard error, with its `timestamp`, `level`,
 // `message`, `fields` and `exception`. The minimum level is the constructor's. The library's module builds it from the
 // environment variable `LOG_LEVEL`, one of `Trace`, `Debug`, `Information`, `Warning`, `Error` and `Critical`,
-// `Information` when it is not set, so an unknown name stops the app's start with `level`'s ValueError.
+// `Information` when it is not set, so an unknown name stops the app's start with `level`'s ValueError. With an
+// `OtlpExport`, which the module reads from OpenTelemetry's environment variables, it also hands each such record to
+// the engine, which sends them in batches over OTLP from its I/O thread, so no call waits on the network.
 public effect class SystemLogger : Logger
 {
     private static List<LogLevel> order = [
@@ -24,7 +30,16 @@ public effect class SystemLogger : Logger
 
     public SystemLogger(
         private LogLevel minimum,
-    ) {}
+        private OtlpExport? export = null,
+    ) {
+        if (export is OtlpExport configured) {
+            string headers = "";
+            for (const [name, value] of configured.headers) {
+                headers = headers + `${name}: ${value}\n`;
+            }
+            Internal.configureLogExport(configured.endpoint, headers, configured.serviceName);
+        }
+    }
 
     public override void trace(string message, Map<string, Any> fields = [:])
     {
@@ -61,12 +76,17 @@ public effect class SystemLogger : Logger
         if (SystemLogger.rank(level) < SystemLogger.rank(this.minimum)) {
             return;
         }
-        Map<string, Any?> line = ["timestamp": new DateTimeImmutable("now").toInstant().toString()];
-        for (const [key, value] of Logger.record(level, message, fields, exception)) {
+        const at = new DateTimeImmutable("now").toInstant();
+        const record = Logger.record(level, message, fields, exception);
+        Map<string, Any?> line = ["timestamp": at.toString()];
+        for (const [key, value] of record) {
             line[key] = value;
         }
         const stream = this.stream ??= new SplFileObject("php://stderr", "w");
         stream.fwrite(Json.encode(line, escapeHtml: false) + "\n");
+        if (this.export != null) {
+            Internal.exportLog(OtlpRecord.encode(at, record).data);
+        }
     }
 
     private static int rank(LogLevel level) => SystemLogger.order.indexOf(level) ?? 0;

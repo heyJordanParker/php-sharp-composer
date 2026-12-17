@@ -7,6 +7,7 @@ import Sharp.IO.SystemFiles;
 import Sharp.Interop.PhpGlobals;
 import Sharp.Interop.SystemPhpGlobals;
 import Sharp.Logging.Logger;
+import Sharp.Logging.OtlpExport;
 import Sharp.Logging.SystemLogger;
 import Sharp.Net.Dns;
 import Sharp.Net.Http;
@@ -34,9 +35,10 @@ module
     singleton Mail = SystemMail;
     singleton Dns = SystemDns;
     singleton PhpGlobals = SystemPhpGlobals;
-    singleton Logger(Environment environment) = new SystemLogger(SystemLogger.level(
-        environment.variable("LOG_LEVEL") ?? "Information",
-    ));
+    singleton Logger(Environment environment) = new SystemLogger(
+        SystemLogger.level(environment.variable("LOG_LEVEL") ?? "Information"),
+        OtlpExport.fromEnvironment(environment),
+    );
     singleton Dispatcher = ImmediateDispatcher;
     // php-http puts each request's context in the scope it opens for the request, so only code outside a request
     // reaches this throw.

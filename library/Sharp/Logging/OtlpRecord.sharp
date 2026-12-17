@@ -1,0 +1,91 @@
+namespace Sharp.Logging;
+
+import Sharp.Bytes;
+import Sharp.Encoding.Json;
+import Sharp.Time.Instant;
+
+// One record `Logger.record` builds, as the protobuf bytes of OTLP's `LogRecord` message from OpenTelemetry's
+// `logs.proto`, which `SystemLogger` hands to the engine to export: the time `at` as its time and observed time, the
+// level as its severity number and text, the message as its body, each field as an attribute, and an exception as the
+// `exception.type`, `exception.message` and `exception.stacktrace` attributes. A field's string, bool, int and float go
+// as their own value, and any other value as its JSON text.
+public static class OtlpRecord
+{
+    private static Map<string, int> severities = [
+        "Trace": 1,
+        "Debug": 5,
+        "Information": 9,
+        "Warning": 13,
+        "Error": 17,
+        "Critical": 21,
+    ];
+
+    public static Bytes encode(Instant at, Map<string, Any?> record)
+    {
+        const time = at.epochSeconds * 1_000_000_000 + at.nanosecond;
+        const level = record.get("level") is string name ? name : "Information";
+        string encoded =
+            OtlpRecord.fixed64(1, time)
+                + OtlpRecord.tag(2, 0)
+                + OtlpRecord.varint(OtlpRecord.severities.get(level) ?? 9)
+                + OtlpRecord.delimited(3, level)
+                + OtlpRecord.delimited(5, OtlpRecord.anyValue(record.get("message")));
+        if (record.get("fields") is Map<string, Any> fields) {
+            for (const [key, value] of fields) {
+                encoded = encoded + OtlpRecord.attribute(key, value);
+            }
+        }
+        if (record.get("exception") is Map<string, Any?> exception) {
+            encoded =
+                encoded
+                + OtlpRecord.attribute("exception.type", exception.get("class"))
+                + OtlpRecord.attribute("exception.message", exception.get("message"))
+                + OtlpRecord.attribute("exception.stacktrace", exception.get("trace"));
+        }
+
+        return Bytes.held(encoded + OtlpRecord.fixed64(11, time));
+    }
+
+    // A `KeyValue` in the record's `attributes`, field 6.
+    private static string attribute(string key, Any? value) =>
+        OtlpRecord.delimited(6, OtlpRecord.delimited(1, key) + OtlpRecord.delimited(2, OtlpRecord.anyValue(value)));
+
+    // An `AnyValue`: a string, bool, int or float as its own field, and any other value as the string of its JSON.
+    private static string anyValue(Any? value)
+    {
+        if (value is string text) {
+            return OtlpRecord.delimited(1, text);
+        }
+        if (value is bool flag) {
+            return OtlpRecord.tag(2, 0) + OtlpRecord.varint(flag ? 1 : 0);
+        }
+        if (value is int number) {
+            return OtlpRecord.tag(3, 0) + OtlpRecord.varint(number);
+        }
+        if (value is float real) {
+            return OtlpRecord.tag(4, 1) + global.pack("e", real);
+        }
+
+        return OtlpRecord.delimited(1, Json.encode(value, escapeHtml: false));
+    }
+
+    private static string tag(int field, int wireType) => OtlpRecord.varint((field << 3) | wireType);
+
+    private static string delimited(int field, string bytes) =>
+        OtlpRecord.tag(field, 2) + OtlpRecord.varint(global.strlen(bytes)) + bytes;
+
+    private static string fixed64(int field, int value) => OtlpRecord.tag(field, 1) + global.pack("P", value);
+
+    // A base 128 varint, low group first. A negative int takes ten bytes, its two's complement, as protobuf's `int64`.
+    private static string varint(int value)
+    {
+        string bytes = "";
+        int rest = value;
+        while (rest < 0 || rest > 0x7F) {
+            bytes = bytes + global.chr((rest & 0x7F) | 0x80);
+            rest = (rest >> 7) & 0x01FFFFFFFFFFFFFF;
+        }
+
+        return bytes + global.chr(rest);
+    }
+}

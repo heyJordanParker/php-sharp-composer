@@ -1,0 +1,92 @@
+namespace Sharp.Logging;
+
+import Sharp.System.Environment;
+
+// Where `SystemLogger` exports its records over OTLP, read from OpenTelemetry's environment variables as its SDK reads
+// them. `OTEL_LOGS_EXPORTER=otlp` turns export on, and `none` or `console` leave it off, since `SystemLogger` writes
+// every record to standard error already. Unset leaves it off too, so no process sends what its user did not ask for.
+// The endpoint is `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`, else `OTEL_EXPORTER_OTLP_ENDPOINT` with `/v1/logs` added, else
+// `http://localhost:4318/v1/logs`, a Collector beside the app. The headers are `OTEL_EXPORTER_OTLP_LOGS_HEADERS`, else
+// `OTEL_EXPORTER_OTLP_HEADERS`, as `name=value` pairs joined with commas, each value percent-encoded. The service is
+// `OTEL_SERVICE_NAME`, `unknown_service` when it is not set.
+public class OtlpExport
+{
+    public OtlpExport(
+        public string endpoint { get; },
+        public Map<string, string> headers { get; },
+        public string serviceName { get; },
+    ) {}
+
+    // The export the environment asks for, or null when export is off. Throws a ValueError, which stops the app's
+    // start, for an `OTEL_LOGS_EXPORTER` it doesn't know, an endpoint that is no absolute http or https URL, and an
+    // endpoint set while `OTEL_LOGS_EXPORTER` is not, whose records would go nowhere with no word.
+    public static OtlpExport? fromEnvironment(Environment environment)
+    {
+        const logsEndpoint = environment.variable("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT");
+        const baseEndpoint = environment.variable("OTEL_EXPORTER_OTLP_ENDPOINT");
+        const exporter = environment.variable("OTEL_LOGS_EXPORTER");
+        if (exporter == null) {
+            const named =
+                logsEndpoint != null
+                    ? "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT"
+                    : (baseEndpoint != null ? "OTEL_EXPORTER_OTLP_ENDPOINT" : null);
+            if (named != null) {
+                throw new ValueError(
+                    `${named} is set but log export is off: add OTEL_LOGS_EXPORTER=otlp to export, or OTEL_LOGS_EXPORTER=none to keep it off`,
+                );
+            }
+
+            return null;
+        }
+        if (exporter == "none" || exporter == "console") {
+            return null;
+        }
+        if (exporter != "otlp") {
+            throw new ValueError(`OTEL_LOGS_EXPORTER is "${exporter}", which is not one of otlp, console and none`);
+        }
+        string endpoint = "http://localhost:4318/v1/logs";
+        string variable = "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT";
+        if (logsEndpoint != null) {
+            endpoint = logsEndpoint;
+        } else if (baseEndpoint != null) {
+            endpoint = global.rtrim(baseEndpoint, "/") + "/v1/logs";
+            variable = "OTEL_EXPORTER_OTLP_ENDPOINT";
+        }
+        const parts = global.parse_url(endpoint);
+        if (
+            parts is not Map<string, int|string> url
+            || (url.get("scheme") != "http" && url.get("scheme") != "https")
+            || (url.get("host") ?? "") == ""
+        ) {
+            throw new ValueError(
+                `${variable} is "${endpoint}", which is no absolute http or https URL: write one such as https://otlp.example.com/v1/logs`,
+            );
+        }
+
+        return new OtlpExport(
+            endpoint,
+            OtlpExport.headersOf(
+                environment.variable("OTEL_EXPORTER_OTLP_LOGS_HEADERS")
+                ?? environment.variable("OTEL_EXPORTER_OTLP_HEADERS")
+                ?? "",
+            ),
+            environment.variable("OTEL_SERVICE_NAME") ?? "unknown_service",
+        );
+    }
+
+    private static Map<string, string> headersOf(string list)
+    {
+        Map<string, string> headers = [:];
+        for (const pair of global.explode(",", list)) {
+            const equals = global.strpos(pair, "=");
+            if (equals is int at) {
+                headers[global.trim(global.substr(pair, 0, at))] = global.rawurldecode(global.trim(global.substr(
+                    pair,
+                    at + 1,
+                )));
+            }
+        }
+
+        return headers;
+    }
+}
