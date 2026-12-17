@@ -2,7 +2,7 @@ namespace Sharp.Net;
 
 import Sharp.Internal;
 
-extern Internal.runScopedWith uses none;
+extern Internal.openScopeWith uses none;
 
 // Each request's tenant, found by its host, spec section 32. An app binds its tenant type as a scoped service,
 // `scoped Tenant(HttpContext context, TenantStore<Tenant> tenants) = Tenants.require(tenants, context);`, and each
@@ -20,7 +20,14 @@ public static class Tenants
 
     // Runs `body` for `tenant` outside a request, as a console command or a job does, in a new scope that holds
     // `tenant` as the service of its type's scoped binding, so each scoped service `body` builds serves that tenant. The
-    // scope lasts until the call `body` gives has ended.
-    public static async T run<TTenant : Object, T>(TTenant tenant, Function<Async<T>()> body) =>
-        Internal.runScopedWith(tenant, () => Internal.drive(body()));
+    // scope lasts until the call `body` gives has ended, as `Scope.run`'s does.
+    public static async T run<TTenant : Object, T>(TTenant tenant, Function<Async<T>()> body)
+    {
+        const scope = Internal.openScopeWith(tenant);
+        try {
+            return await body();
+        } finally {
+            Internal.closeScope(scope);
+        }
+    }
 }

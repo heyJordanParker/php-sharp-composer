@@ -353,7 +353,7 @@ public synchronized final class Jobs
         const attempts = row.get("attempts") as int ?? 0;
         const eventName = row.get("event") as string ?? "";
         const policy = this.policy(this.eventClass(eventName));
-        const failure = this.attempt(eventName, row.get("payload") as string ?? "");
+        const failure = await this.attempt(eventName, row.get("payload") as string ?? "");
         if (failure is null) {
             await this.database.transaction(() => this.finish(id));
 
@@ -391,12 +391,12 @@ public synchronized final class Jobs
 
     // Runs the listeners of the stored event, each on a new object whose services the container builds in a scope of
     // its own. The throw of a listener, or of reading the row, is what it gives, and null when every listener returned.
-    private Throwable? attempt(string eventName, string payload)
+    private async Throwable? attempt(string eventName, string payload)
     {
         try {
             const built = this.build(eventName, payload);
             // The scope holds the listeners' scoped services, so they run to their end inside it.
-            Scope.run(() => Internal.drive(Internal.emit(built, "Sharp\\Dispatcher")));
+            await Scope.run(() => Internal.emit(built, "Sharp\\Dispatcher"));
 
             return null;
         } catch (Throwable thrown) {
