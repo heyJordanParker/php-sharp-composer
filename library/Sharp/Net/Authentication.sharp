@@ -71,7 +71,11 @@ public final class Authentication
         const validates =
             this.stamps != null
                 && held.validated.value.until(now).nanoseconds >= this.options.validationInterval.nanoseconds;
-        if (validates && (held.stamp.value == "" || (this.stamps is SecurityStamps stamps ? await stamps.stamp(user) : null) != held.stamp.value)) {
+        if (
+            validates
+            && (held.stamp.value == ""
+                || (this.stamps is SecurityStamps stamps ? await stamps.stamp(user) : null) != held.stamp.value)
+        ) {
             this.signOut(context);
 
             return null;
