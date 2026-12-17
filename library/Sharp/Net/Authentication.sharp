@@ -51,7 +51,7 @@ public final class Authentication
 
     // The user the request's cookie holds, or null when it holds none, when its sign-in has ended, or when its stamp no
     // longer matches the user's.
-    public string? user(HttpContext context)
+    public async string? user(HttpContext context)
     {
         if (
             ProtectedCookie.unprotect<AuthenticationCookie>(
@@ -71,7 +71,7 @@ public final class Authentication
         const validates =
             this.stamps != null
                 && held.validated.value.until(now).nanoseconds >= this.options.validationInterval.nanoseconds;
-        if (validates && (held.stamp.value == "" || this.stamps?.stamp(user) != held.stamp.value)) {
+        if (validates && (held.stamp.value == "" || (this.stamps is SecurityStamps stamps ? await stamps.stamp(user) : null) != held.stamp.value)) {
             this.signOut(context);
 
             return null;
@@ -98,7 +98,7 @@ public final class Authentication
     // A route group's filter: `routes.group("/account", this.authentication.required, …)` answers 401 to a request with
     // no user.
     public async HttpResponse required(HttpContext context, Function<Async<HttpResponse>(HttpContext)> next) =>
-        this.user(context) == null ? HttpResponse.statusCode(401) : await next(context);
+        await this.user(context) == null ? HttpResponse.statusCode(401) : await next(context);
 
     private void send(HttpContext context, AuthenticationCookie cookie) =>
         context.response.cookie(
