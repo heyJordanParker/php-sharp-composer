@@ -42,11 +42,11 @@ public static class ClassMembers
 {
     // The engine gives a type as the text `typeof` gives it, which is its class value, spec section 25.
     internal static Class<Any?> classValue(string text) =>
-        text as Class<Any?> ?? throw new ValueError("The engine gave a type text that names no type.");
+        text as Class<Any?> ?? throw new ArgumentException("The engine gave a type text that names no type.");
 
     // The engine gives the class that declares a member by its name.
     private static Class<Object> declaringClass(string name) =>
-        name as Class<Object> ?? throw new ValueError("The engine gave a class name that names no class.");
+        name as Class<Object> ?? throw new ArgumentException("The engine gave a class name that names no class.");
 
     // Whether the property or field `name` that `declaring` declares holds a value on `receiver`, as PHP's
     // `ReflectionProperty::isInitialized` reads it: false for a `late` one no code has set. A computed property always
@@ -64,7 +64,7 @@ public static class ClassMembers
     // The initial value the declaration of the property or field `name` that `declaring` declares gives it, as
     // `hasDefaultValue` reads it. One that is not constant runs on each read, as `Parameter.defaultValue()` runs a
     // default that is not constant, so `= new Draft()` gives a new Draft each time. A member with none throws
-    // `OutOfRangeException`, as `Parameter.defaultValue()` does.
+    // `ArgumentOutOfRangeException`, as `Parameter.defaultValue()` does.
     internal static Any? defaultValue(Class<Object> declaring, string name)
     {
         const initial = Internal.hiddenMethod(declaring, name + "#initial");
@@ -75,7 +75,7 @@ public static class ClassMembers
             return property.getDefaultValue();
         }
 
-        throw new OutOfRangeException("`defaultValue` reads a property that has a default, and `"
+        throw new ArgumentOutOfRangeException("name", "`defaultValue` reads a property that has a default, and `"
         + name
         + "` has none.");
     }
@@ -97,12 +97,12 @@ public static class ClassMembers
     private static ReflectionProperty? stored(Class<Object> declaring, string name) =>
         new ReflectionClass(declaring).hasProperty(name) ? new ReflectionProperty(declaring, name) : null;
 
-    // The one value a member of `type` gives for a type of the kind `kind`, its first part, or OutOfRangeException with
+    // The one value a member of `type` gives for a type of the kind `kind`, its first part, or ArgumentOutOfRangeException with
     // `message`, as `List.first()` throws when nothing matches.
     private static Class<Any?> part(Class<Any?> type, TypeKind kind, string message) =>
         type.kind() == kind
             ? ClassMembers.classValue(Internal.typeParts(type)[0])
-            : throw new OutOfRangeException(message + " " + type.name() + " is none.");
+            : throw new ArgumentOutOfRangeException("type", message + " " + type.name() + " is none.");
 
     // The class values of the plain PHP traits the class or trait `type` uses, each followed by the traits it uses in
     // turn.
@@ -110,7 +110,7 @@ public static class ClassMembers
     {
         const used = global.class_uses(type);
         if (used == false) {
-            throw new ValueError("The engine gave a class name that names no class.");
+            throw new ArgumentException("The engine gave a class name that names no class.");
         }
 
         return global.array_values(used).flatMap(trait => [trait, ...ClassMembers.usedTraits(trait)]);
@@ -123,7 +123,7 @@ public static class ClassMembers
     internal static Class<T>? declared<T>(Class<T> type) => type is Class<Object> ? type : null;
 
     // The members of the class value of any type, a class's and `int`'s alike, which take the type apart, spec section 25.
-    // A member of one kind of type gives `[]` for a type of any other kind, or throws `OutOfRangeException` where it
+    // A member of one kind of type gives `[]` for a type of any other kind, or throws `ArgumentOutOfRangeException` where it
     // gives one value. Each reads the type without its `?`, but `isNullable()` and `nonNullable()`.
     extension(Class<Any?> type)
     {
@@ -143,7 +143,7 @@ public static class ClassMembers
                 "Tuple" => TypeKind.Tuple,
                 "Function" => TypeKind.Function,
                 "TypeParameter" => TypeKind.TypeParameter,
-                default => throw new ValueError("The engine gave a type kind TypeKind has no case for."),
+                default => throw new ArgumentException("The engine gave a type kind TypeKind has no case for."),
             };
 
         // Whether the type takes null: `int?`, `Box<Tone>?` and a union that holds null.
@@ -193,7 +193,7 @@ public static class ClassMembers
             ClassMembers.part(type, TypeKind.Function, "`returnType` reads a function type, and");
 
         // The generic type with `arguments`: `typeof(List).makeGenericType([typeof(Order)])`
-        // is `typeof(List<Order>)`. Throws InvalidArgumentException on another count of arguments than the type has
+        // is `typeof(List<Order>)`. Throws ArgumentException on another count of arguments than the type has
         // type parameters, and on an argument outside its parameter's bound.
         public Class<Any?> makeGenericType(List<Class<Any?>> arguments) =>
             ClassMembers.classValue(Internal.makeGenericType(type, arguments));
@@ -238,7 +238,7 @@ public static class ClassMembers
 
         // A new object of the class, with the class value's type arguments, created by its constructor with
         // `arguments`. The calling code reaches the constructor as a
-        // direct `new` would. Throws InvalidArgumentException for an abstract class, an interface or an enum, and for
+        // direct `new` would. Throws ArgumentException for an abstract class, an interface or an enum, and for
         // arguments the constructor's parameters don't take. Building an object has no effect, spec section 29, so the
         // call takes the line of each constructor plain PHP declares that a class the class value may hold runs.
         public T createInstance(List<Any?> arguments) => Internal.createInstance(type, arguments);

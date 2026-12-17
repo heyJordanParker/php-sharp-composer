@@ -17,7 +17,7 @@ public class FakeRandom : Random
     public override int nextInt(int min, int max)
     {
         if (max < min) {
-            throw new ValueError(`FakeRandom.nextInt: max ${max} is less than min ${min}`);
+            throw new ArgumentException(`FakeRandom.nextInt: max ${max} is less than min ${min}`);
         }
 
         return max == min ? min : this.randomizer().getInt(min, max - 1);
@@ -28,7 +28,7 @@ public class FakeRandom : Random
     public override Bytes nextBytes(int length)
     {
         if (length < 1) {
-            throw new ValueError(`FakeRandom.nextBytes: the length ${length} is less than 1`);
+            throw new ArgumentException(`FakeRandom.nextBytes: the length ${length} is less than 1`);
         }
 
         return Bytes.held(this.randomizer().getBytes(length));

@@ -44,5 +44,5 @@ public struct IpAddress : string
     public string toString() =>
         global.inet_ntop(this.bytes.data) is string text
             ? text
-            : throw new ValueError("IpAddress.toString: the bytes are no address");
+            : throw new ArgumentException("IpAddress.toString: the bytes are no address");
 }

@@ -50,7 +50,7 @@ public class FakeClock : Clock
     {
         const elapsed = this.timestamp() - start;
         if (elapsed < 0) {
-            throw new ValueError("FakeClock.elapsedSince: the start is later than now");
+            throw new ArgumentException("FakeClock.elapsedSince: the start is later than now");
         }
 
         return new Duration(elapsed);
@@ -59,7 +59,7 @@ public class FakeClock : Clock
     public override async void sleep(Duration duration)
     {
         if (duration.nanoseconds < 0) {
-            throw new ValueError("FakeClock.sleep: the duration is negative");
+            throw new ArgumentException("FakeClock.sleep: the duration is negative");
         }
         this.slept.add(duration);
         const target = this.timestamp() + duration.nanoseconds;
@@ -78,7 +78,7 @@ public class FakeClock : Clock
     public override async Result<T, TimedOut> timeout<T>(Duration limit, Async<T> call)
     {
         if (limit.nanoseconds < 0) {
-            throw new ValueError("FakeClock.timeout: the limit is negative");
+            throw new ArgumentException("FakeClock.timeout: the limit is negative");
         }
         this.limits.add(this.timestamp() + limit.nanoseconds);
         try {

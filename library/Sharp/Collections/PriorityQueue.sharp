@@ -32,17 +32,17 @@ public class PriorityQueue<TElement, TPriority>
         }
     }
 
-    // The element of the lowest priority, which stays in the queue. An empty queue throws `UnderflowException`.
+    // The element of the lowest priority, which stays in the queue. An empty queue throws `InvalidOperationException`.
     public TElement peek() =>
         this.heap.isEmpty()
-            ? throw new UnderflowException("PriorityQueue.peek: the queue is empty")
+            ? throw new InvalidOperationException("PriorityQueue.peek: the queue is empty")
             : this.heap[0].element;
 
-    // Removes the element of the lowest priority and gives it. An empty queue throws `UnderflowException`.
+    // Removes the element of the lowest priority and gives it. An empty queue throws `InvalidOperationException`.
     public TElement dequeue()
     {
         if (this.heap.isEmpty()) {
-            throw new UnderflowException("PriorityQueue.dequeue: the queue is empty");
+            throw new InvalidOperationException("PriorityQueue.dequeue: the queue is empty");
         }
         const lowest = this.heap[0].element;
         const last = this.heap.removeLast();

@@ -177,7 +177,7 @@ public class DbContext
             const inverse =
                 target.relations.firstOrNull(
                     candidate => candidate.property.name == list.inverse,
-                ) ?? throw new ValueError(
+                ) ?? throw new ArgumentException(
                     `${DbContext.shortName(model.type)}.${name}: [InverseProperty] names ${DbContext.shortName(target.type)}.${list.inverse}, which is no relation.`,
                 );
 
@@ -191,7 +191,7 @@ public class DbContext
             );
         }
         const relation =
-            model.relations.firstOrNull(candidate => candidate.property.name == name) ?? throw new ValueError(
+            model.relations.firstOrNull(candidate => candidate.property.name == name) ?? throw new ArgumentException(
                 `${DbContext.shortName(model.type)}.${name} is no relation.`,
             );
         const target = this.modelOf(relation.target);
@@ -542,7 +542,7 @@ public class DbContext
             } else if (parameter.isOptional) {
                 arguments.add(parameter.defaultValue());
             } else {
-                throw new ValueError(
+                throw new ArgumentException(
                     `${type.name()}: the constructor parameter ${parameter.name} is no stored property, so a row has no value for it.`,
                 );
             }

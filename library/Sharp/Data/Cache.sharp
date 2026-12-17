@@ -18,7 +18,7 @@ public effect abstract class Cache
     // Adds `by` to the number the key holds, in one step no other process interleaves with, and gives the new value, as
     // Redis' `INCRBY` does. A missing or expired key starts from 0 and takes `expiresAfter`, and a later increment keeps
     // the expiry already set, as `EXPIRE … NX` does, so the first increment of a window sets the window's end. A key
-    // whose value is no number throws `UnexpectedValueException`.
+    // whose value is no number throws `FormatException`.
     public abstract async int increment(string key, int by = 1, Duration? expiresAfter = null);
 
     // Every entry set with `tag`. A tag with no entries is not an error.

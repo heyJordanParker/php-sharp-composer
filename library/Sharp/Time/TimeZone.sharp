@@ -12,7 +12,7 @@ public struct TimeZone : string
         public string name { get; },
     ) {
         if (TimeZone.problem(name, "TimeZone") is string problem) {
-            throw new ValueError(`${problem} \`TimeZone.parse\` gives an \`Err\` for it instead.`);
+            throw new ArgumentException(`${problem} \`TimeZone.parse\` gives an \`Err\` for it instead.`);
         }
     }
 

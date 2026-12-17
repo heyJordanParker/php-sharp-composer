@@ -29,7 +29,7 @@ public class FakeProcess : Process
     public override never exit(ExitCode code)
     {
         this.exited.add(code.code);
-        throw new LogicException(`FakeProcess.exit: the run exited with code ${code.code}`);
+        throw new InvalidOperationException(`FakeProcess.exit: the run exited with code ${code.code}`);
     }
 
     public override int id() => 1;
@@ -38,7 +38,7 @@ public class FakeProcess : Process
     {
         const answered = this.ran.count();
         if (answered >= this.results.count()) {
-            throw new LogicException(`FakeProcess.run: no result is left for ${program}`);
+            throw new InvalidOperationException(`FakeProcess.run: no result is left for ${program}`);
         }
         this.ran.add([program, ...arguments]);
 
@@ -46,7 +46,7 @@ public class FakeProcess : Process
     }
 
     public override ChildProcess start(string program, List<string> arguments = []) =>
-        throw new LogicException(
+        throw new InvalidOperationException(
             `FakeProcess.start: ${program} needs a real process, so a test runs it through SystemProcess`,
         );
 }

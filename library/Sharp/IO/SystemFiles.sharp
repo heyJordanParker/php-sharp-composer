@@ -126,7 +126,7 @@ public effect class SystemFiles : Files
     {
         const handle = global.fopen(path, "r");
         if (handle is bool) {
-            throw new RuntimeException(`Files.readLinesLazily: "${path}" cannot be read`);
+            throw new IOException(`Files.readLinesLazily: "${path}" cannot be read`);
         }
         try {
             while (global.fgets(handle) is string line) {
@@ -140,7 +140,7 @@ public effect class SystemFiles : Files
     private static Iterable<string> entries(string directory)
     {
         const entries =
-            Internal.directoryEntries(directory) ?? throw new RuntimeException(
+            Internal.directoryEntries(directory) ?? throw new IOException(
                 `Files.walk: "${directory}" cannot be read`,
             );
         for (const [name, folder] of entries) {
@@ -177,14 +177,14 @@ public effect class SystemFiles : Files
             return null;
         }
 
-        throw new RuntimeException(failure);
+        throw new IOException(failure);
     }
 
     // A path names a file on this disk, never a URL that PHP's stream wrappers would fetch.
     private static void local(string path, string member)
     {
         if (global.preg_match("~^[a-z][a-z0-9+.-]*://~i", path) == 1) {
-            throw new ValueError(`${member}: "${path}" is a URL, and Files reads only files`);
+            throw new ArgumentException(`${member}: "${path}" is a URL, and Files reads only files`);
         }
     }
 }

@@ -28,7 +28,7 @@ internal final class EntityModel
     {
         const tables = type.attributes<Table>();
         if (tables.isEmpty()) {
-            throw new ValueError(`${type.name()} has no [Table]. Name its table: [Table("...")].`);
+            throw new ArgumentException(`${type.name()} has no [Table]. Name its table: [Table("...")].`);
         }
         const primary = type.attributes<PrimaryKey>().firstOrNull(any => true)?.properties ?? [];
         List<EntityColumn> columns = [];
@@ -69,7 +69,7 @@ internal final class EntityModel
             const column = columns.firstOrNull(candidate => candidate.property.name == foreign);
             const bare = property.type.isNullable() ? property.type.nonNullable() : property.type;
             if (column == null || !(bare is Class<Object> target)) {
-                throw new ValueError(
+                throw new ArgumentException(
                     `${type.name()}.${property.name} needs a [ForeignKey] naming the property that holds the key.`,
                 );
             }
@@ -80,7 +80,7 @@ internal final class EntityModel
             type,
             tables[0].name,
             columns,
-            keys.isEmpty() ? throw new ValueError(`${type.name()} has no key. Mark it: [Key].`) : keys,
+            keys.isEmpty() ? throw new ArgumentException(`${type.name()} has no key. Mark it: [Key].`) : keys,
             relations,
             lists,
             type.attributes<Index>(),

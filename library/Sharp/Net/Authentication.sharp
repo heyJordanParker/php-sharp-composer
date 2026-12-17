@@ -24,7 +24,7 @@ public final class Authentication
     ) {}
 
     // Signs `user` in. `stamp` is the user's security stamp, which only an `Authentication` with `SecurityStamps`
-    // checks, so passing one to any other throws `ValueError`.
+    // checks, so passing one to any other throws `ArgumentException`.
     public void signIn(
         HttpContext context,
         string user,
@@ -32,7 +32,7 @@ public final class Authentication
         string? stamp = null,
     ) {
         if (stamp != null && this.stamps == null) {
-            throw new ValueError("Authentication.signIn: `stamp` needs an Authentication with SecurityStamps");
+            throw new ArgumentException("Authentication.signIn: `stamp` needs an Authentication with SecurityStamps");
         }
         const issued = this.clock.now();
         const ends = properties.expiresUtc ?? issued.plus(this.options.expireTimeSpan);

@@ -32,7 +32,7 @@ public class Field
     // direct read of the field or the property would. It runs no accessor, so a read is pure, spec section 29: a
     // receiver whose class gives the property an accessor, as a PHP 8.4 subclass may by declaring it again, and a static
     // whose class's initial values have not run throw Error rather than run that code. An instance field given null
-    // throws InvalidArgumentException.
+    // throws ArgumentException.
     public Any? get(Object? receiver) => Internal.readField(receiver, this.declaringClass, this.name);
 
     // Writes `value` into the storage on `receiver`, or into a static's, which takes null. The calling code reaches it

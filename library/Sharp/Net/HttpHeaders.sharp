@@ -11,7 +11,7 @@ extern Internal.headerEntries uses none;
 // value. The engine holds them as one table, keyed by the name in lowercase, in ASCII, as an HTTP field name is a
 // token, which the server's parse builds for a request it serves. The constructor builds the same table for any other
 // request, and refuses a line break in a name or a value, which would start a header of its own, and two names that
-// differ only in case, with a `ValueError`.
+// differ only in case, with a `ArgumentException`.
 public class HttpHeaders : Iterable<[string, string]>
 {
     private Any table;

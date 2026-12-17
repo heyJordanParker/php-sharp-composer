@@ -3,7 +3,7 @@ namespace Sharp.Data;
 import Sharp.Time.Duration;
 
 // A cache in a SQLite file, reached through the I/O thread's SQLite driver, spec section 34. A failing store throws
-// `PDOException`, a `RuntimeException`. It opens the file on its first use, since building an object has no effect,
+// `PDOException`, a `IOException`. It opens the file on its first use, since building an object has no effect,
 // spec section 29.
 public synchronized effect class SystemCache : Cache
 {
@@ -40,7 +40,7 @@ public synchronized effect class SystemCache : Cache
         await this.run("Cache.set", key, "DELETE FROM cache_tags WHERE key = ?");
         for (const tag of tags) {
             if (tag == "") {
-                throw new ValueError("Cache.set: a tag is empty");
+                throw new ArgumentException("Cache.set: a tag is empty");
             }
             await this.run("Cache.set", key, "INSERT OR IGNORE INTO cache_tags (key, tag) VALUES (?, ?)", [tag]);
         }
@@ -71,13 +71,13 @@ public synchronized effect class SystemCache : Cache
             return total;
         }
 
-        throw new UnexpectedValueException(`Cache.increment: the value of "${key}" is no number`);
+        throw new FormatException(`Cache.increment: the value of "${key}" is no number`);
     }
 
     public override async void removeByTag(string tag)
     {
         if (tag == "") {
-            throw new ValueError("Cache.removeByTag: the tag is empty");
+            throw new ArgumentException("Cache.removeByTag: the tag is empty");
         }
         await this.run(
             "Cache.removeByTag",
@@ -110,7 +110,7 @@ public synchronized effect class SystemCache : Cache
     private async Any? run(string member, string key, string sql, List<Any?> rest = [])
     {
         if (key == "") {
-            throw new ValueError(`${member}: the key is empty`);
+            throw new ArgumentException(`${member}: the key is empty`);
         }
         await this.opened();
 
@@ -130,9 +130,9 @@ public synchronized effect class SystemCache : Cache
                 + "CREATE INDEX IF NOT EXISTS cache_tags_by_tag ON cache_tags (tag)",
             );
             this.ready = true;
-        } catch (RuntimeException failure) {
+        } catch (IOException failure) {
             const cause = failure.getPrevious() ?? failure;
-            throw new RuntimeException(`Cache: "${this.path}" cannot be opened: ${cause.getMessage()}`);
+            throw new IOException(`Cache: "${this.path}" cannot be opened: ${cause.getMessage()}`);
         }
     }
 }

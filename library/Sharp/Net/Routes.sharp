@@ -110,7 +110,7 @@ public final class Routes
     // Runs `filter` when no route answered yet and the path starts with `prefix`, and writes the response it returns.
     // Its `next` maps the group's routes, each a whole path under `prefix`, and returns the response of the one that
     // matched, or the 404 or 405 of the group's path. A route whose pattern doesn't start with `prefix` throws
-    // `ValueError`. A filter that returns without calling `next` has answered the request.
+    // `ArgumentException`. A filter that returns without calling `next` has answered the request.
     public Routes group(
         string prefix,
         Function<HttpResponse|Async<HttpResponse>(HttpContext, Function<Async<HttpResponse>(HttpContext)>)> filter,
@@ -142,7 +142,7 @@ public final class Routes
         Map<string, Any?> defaults,
     ) {
         if (this.prefix != "" && !path.pattern.startsWith(this.prefix)) {
-            throw new ValueError(
+            throw new ArgumentException(
                 `RoutePath \`${path.pattern}\` is in the group \`${this.prefix}\`: write it under \`${this.prefix}\``,
             );
         }
@@ -212,7 +212,7 @@ public final class Routes
     internal static async HttpResponse ready(HttpResponse response) => response;
 
     private HttpResponse answerMcp(HttpContext context, Object route) =>
-        Mcp.answer(context, this.tools ?? throw new LogicException("No MCP tools are mapped"));
+        Mcp.answer(context, this.tools ?? throw new InvalidOperationException("No MCP tools are mapped"));
 
     private void write(HttpResponse response)
     {

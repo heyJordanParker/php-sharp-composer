@@ -44,7 +44,7 @@ public effect class SystemMail : Mail
             )}\r\n\r\n${body}`;
         const answer = Internal.suspend(`mail\n${global.strlen(command)}:${command}${global.strlen(sent)}:${sent}`);
         if (answer != "+") {
-            throw new RuntimeException("Mail.send: the local mail program refused the message");
+            throw new IOException("Mail.send: the local mail program refused the message");
         }
     }
 

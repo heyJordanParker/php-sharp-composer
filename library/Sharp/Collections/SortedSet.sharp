@@ -42,7 +42,7 @@ public class SortedSet<T> : Iterable<T>
     public TResult sumOf<TResult : int|float>(Function<TResult(T)> selector) => this.sorted.sumOf(selector);
 
     // The smallest element, or the smallest the predicate matches, as a `Set`'s first. An empty set throws
-    // `OutOfRangeException`.
+    // `ArgumentOutOfRangeException`.
     public T first(Function<bool(T)>? predicate = null)
     {
         if (predicate is Function<bool(T)> matches) {
@@ -50,16 +50,16 @@ public class SortedSet<T> : Iterable<T>
         }
 
         return this.sorted.isEmpty()
-            ? throw new OutOfRangeException("SortedSet.first: the set is empty")
+            ? throw new InvalidOperationException("The set is empty.")
             : this.sorted[0];
     }
 
     public T? firstOrNull(Function<bool(T)> predicate) => this.sorted.firstOrNull(predicate);
 
-    // The largest element. An empty set throws `OutOfRangeException`.
+    // The largest element. An empty set throws `ArgumentOutOfRangeException`.
     public T last() =>
         this.sorted.isEmpty()
-            ? throw new OutOfRangeException("SortedSet.last: the set is empty")
+            ? throw new InvalidOperationException("The set is empty.")
             : this.sorted[this.sorted.count() - 1];
 
     public bool any(Function<bool(T)> predicate) => this.sorted.any(predicate);

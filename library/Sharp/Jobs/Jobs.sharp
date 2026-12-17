@@ -1,7 +1,6 @@
 namespace Sharp.Jobs;
 
 import PDOException;
-import RuntimeException;
 import Sharp.Data.Database;
 import Sharp.Data.MigrationBuilder;
 import Sharp.Data.PostgresDatabase;
@@ -63,7 +62,7 @@ public synchronized final class Jobs
         const now = this.clock.now();
         try {
             return await this.store(
-                job as Object ?? throw new ValueError("Jobs.enqueue: the job is no event"),
+                job as Object ?? throw new ArgumentException("Jobs.enqueue: the job is no event"),
                 at ?? now,
                 now,
             );
@@ -79,7 +78,7 @@ public synchronized final class Jobs
     public async JobId continueWith([TakesEvent] Any job, JobId after)
     {
         const now = this.clock.now();
-        const stored = job as Object ?? throw new ValueError("Jobs.continueWith: the job is no event");
+        const stored = job as Object ?? throw new ArgumentException("Jobs.continueWith: the job is no event");
         try {
             return new JobId(await this.database.transaction(() => this.storeContinuation(stored, after, now)));
         } catch (PDOException failure) {
@@ -137,7 +136,7 @@ public synchronized final class Jobs
         const key = global.hash("sha256", `${type.name()}|${payload}`);
         if (this.database is SystemMySqlDatabase) {
             if (await this.database.scalar("SELECT GET_LOCK(?, 30)", [key]) != 1) {
-                throw new RuntimeException(`Jobs.enqueue: the lock of ${type.name()} was not taken in 30 seconds`);
+                throw new IOException(`Jobs.enqueue: the lock of ${type.name()} was not taken in 30 seconds`);
             }
             try {
                 return new JobId(await this.database.transaction(() => this.storeUnique(
@@ -212,14 +211,14 @@ public synchronized final class Jobs
 
     // Declares a recurring job: `work` enqueues `job`, an event, once at each due time of `cron` on the clocks of `zone`,
     // UTC when it is null, and once for the latest when it runs after several due times have passed. A second schedule
-    // of one name throws `ValueError`. Nothing is stored when it is called, so an app calls it in `main`, before it maps
+    // of one name throws `ArgumentException`. Nothing is stored when it is called, so an app calls it in `main`, before it maps
     // `jobs:work`.
     public void schedule(string name, [TakesEvent] Any job, Cron cron, TimeZone? zone = null)
     {
         if (this.schedules.has(name)) {
-            throw new ValueError(`Jobs.schedule: "${name}" is scheduled already`);
+            throw new ArgumentException(`Jobs.schedule: "${name}" is scheduled already`);
         }
-        const stored = job as Object ?? throw new ValueError("Jobs.schedule: the job is no event");
+        const stored = job as Object ?? throw new ArgumentException("Jobs.schedule: the job is no event");
         this.schedules.set(name, [stored, cron, zone ?? TimeZone.utc]);
     }
 
@@ -409,7 +408,7 @@ public synchronized final class Jobs
     {
         Any? named = eventName;
 
-        return named as Class<Object> ?? throw new RuntimeException(`Jobs: ${eventName} is no class`);
+        return named as Class<Object> ?? throw new IOException(`Jobs: ${eventName} is no class`);
     }
 
     // The event the row stores: its class from the class name, read from the payload by `Class<T>.parse`, which reads what
@@ -419,12 +418,12 @@ public synchronized final class Jobs
         const type = this.eventClass(eventName);
         const read = type.parse(Json.parse<JsonValue>(payload).unwrap().value);
         if (read is Result.Err(ParseError error)) {
-            throw new RuntimeException(`Jobs: the payload of ${eventName} is bad: ${error.message}`);
+            throw new IOException(`Jobs: the payload of ${eventName} is bad: ${error.message}`);
         }
 
         return read is Result.Ok(Object built)
             ? built
-            : throw new RuntimeException(`Jobs: the payload of ${eventName} gave no event`);
+            : throw new IOException(`Jobs: the payload of ${eventName} gave no event`);
     }
 
     // Records the tables `sharp_jobs` and `sharp_scheduled` in `schema`, which `Migrations` writes in the types of the app's
@@ -473,10 +472,9 @@ public synchronized final class Jobs
         return failure;
     }
 
-    private static RuntimeException notInstalled(string table, PDOException failure) =>
-        new RuntimeException(
+    private static IOException notInstalled(string table, PDOException failure) =>
+        new IOException(
             `Jobs: the table ${table} does not exist. Call Jobs.install(schema) from a migration in app/Migrations/.`,
-            0,
             failure,
         );
 }

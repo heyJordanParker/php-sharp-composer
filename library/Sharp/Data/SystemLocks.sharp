@@ -1,7 +1,6 @@
 namespace Sharp.Data;
 
 import PDOException;
-import RuntimeException;
 import Sharp.Random;
 import Sharp.Time.Clock;
 import Sharp.Time.Duration;
@@ -71,9 +70,8 @@ public effect class SystemLocks : Locks
             return failure;
         }
 
-        return new RuntimeException(
+        return new IOException(
             "Locks: the table sharp_locks does not exist. Call SystemLocks.install(schema) from a migration in app/Migrations/.",
-            0,
             failure,
         );
     }

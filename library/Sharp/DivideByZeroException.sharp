@@ -1,0 +1,10 @@
+namespace Sharp;
+
+import DivisionByZeroError;
+
+// A division or a remainder by zero, as .NET's `DivideByZeroException`. It extends PHP's `DivisionByZeroError`, so plain
+// PHP that catches `\DivisionByZeroError` catches it.
+public class DivideByZeroException : DivisionByZeroError
+{
+    public DivideByZeroException(string message) : super(message) {}
+}

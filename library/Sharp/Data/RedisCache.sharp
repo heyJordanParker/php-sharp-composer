@@ -1,9 +1,7 @@
 namespace Sharp.Data;
 
-import RuntimeException;
 import Sharp.Async;
 import Sharp.Time.Duration;
-import UnexpectedValueException;
 
 // A cache in Redis, which every machine that reaches the server shares, as ASP.NET Core's Redis distributed cache keeps
 // one. A value is the string `sharp:cache:value:<key>`, a tag is the set `sharp:cache:tag:<tag>` of its keys, and the set
@@ -35,7 +33,7 @@ public effect class RedisCache : Cache
         RedisCache.checked("Cache.set", key);
         for (const tag of tags) {
             if (tag == "") {
-                throw new ValueError("Cache.set: a tag is empty");
+                throw new ArgumentException("Cache.set: a tag is empty");
             }
         }
         const milliseconds = expiresAfter is Duration after ? `${after.milliseconds}` : "";
@@ -79,19 +77,19 @@ public effect class RedisCache : Cache
             const replies = this.redis.transaction(commands);
 
             return replies[0] as int ?? 0;
-        } catch (RuntimeException failure) {
+        } catch (IOException failure) {
             if (!global.str_contains(failure.getMessage(), "not an integer")) {
                 throw failure;
             }
 
-            throw new UnexpectedValueException(`Cache.increment: the value of "${key}" is no number`);
+            throw new FormatException(`Cache.increment: the value of "${key}" is no number`);
         }
     }
 
     public override async void removeByTag(string tag)
     {
         if (tag == "") {
-            throw new ValueError("Cache.removeByTag: the tag is empty");
+            throw new ArgumentException("Cache.removeByTag: the tag is empty");
         }
         this.redis.command([
             "EVAL",
@@ -126,7 +124,7 @@ public effect class RedisCache : Cache
     private static string checked(string member, string key)
     {
         if (key == "") {
-            throw new ValueError(`${member}: the key is empty`);
+            throw new ArgumentException(`${member}: the key is empty`);
         }
 
         return key;

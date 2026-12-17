@@ -12,14 +12,14 @@ public effect abstract class RateLimits
     // Null when the request may go on, which spends `permitCount` of `key`'s `permits` in a window that starts at the
     // key's first request, else the time until that window ends. A `permitCount` of 0 spends nothing, so it asks
     // whether the key has a permit left, as a form that shows "try again in N minutes" asks before it counts an attempt.
-    // A negative `permitCount`, or one above `permits`, throws `ValueError`.
+    // A negative `permitCount`, or one above `permits`, throws `ArgumentException`.
     public abstract Duration? take(string key, int permits, Duration window, int permitCount = 1);
 
-    // Throws `ValueError` for a `permitCount` below 0 or above `permits`, which each `take` checks first.
+    // Throws `ArgumentException` for a `permitCount` below 0 or above `permits`, which each `take` checks first.
     protected static void checkPermitCount(int permits, int permitCount)
     {
         if (permitCount < 0 || permitCount > permits) {
-            throw new ValueError(
+            throw new ArgumentException(
                 `RateLimits.take: permitCount is ${permitCount}, and it must be from 0 to permits, ${permits}`,
             );
         }

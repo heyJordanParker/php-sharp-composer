@@ -1,10 +1,7 @@
 namespace Sharp.Data;
 
-import RuntimeException;
-import Throwable;
-
 // What `DbContext.saveChanges` throws when the database refuses a row: the message names the entity and the constraint.
-public class SaveChangesError : RuntimeException
+public class SaveChangesError : IOException
 {
-    public SaveChangesError(string message, Throwable? previous = null) : super(message, 0, previous) {}
+    public SaveChangesError(string message, Throwable? previous = null) : super(message, previous) {}
 }

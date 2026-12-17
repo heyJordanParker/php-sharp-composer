@@ -58,7 +58,7 @@ public class Method
 
     // The method with `arguments` as its own type arguments, as `makeGenericType` makes a generic type, so a delegate
     // or an invoker of it runs the method with them, as a call that writes them does. It throws
-    // InvalidArgumentException, as `makeGenericType` does, when `arguments` has another count than the method has type
+    // ArgumentException, as `makeGenericType` does, when `arguments` has another count than the method has type
     // parameters, and when an argument falls outside its parameter's bound.
     public Method makeGenericMethod(List<Class<Any?>> arguments) =>
         new Method(
@@ -72,12 +72,12 @@ public class Method
     // instance method takes its receiver as the type's first parameter, and a static one takes none and runs on the
     // class it was read from. The calling code reaches the method as a direct call would. The method's parameters,
     // result and effects must fit the type, as a function's must to be assigned to it, spec section 21, or it throws
-    // ValueError naming the one that doesn't. The method's effects are those its body has, spec section 29, so a call of
+    // ArgumentException naming the one that doesn't. The method's effects are those its body has, spec section 29, so a call of
     // the value has only those `TFunction` lists, and making it is pure. A plain PHP method has those its `extern` lines
     // declare, and may have every effect without one. A call on a receiver whose override has an effect the type
-    // doesn't list throws ValueError. A generic method runs with the type arguments `makeGenericMethod` gave it, and
+    // doesn't list throws ArgumentException. A generic method runs with the type arguments `makeGenericMethod` gave it, and
     // its parameters and result take them, so `TFunction` names the types they close to. One it gave none throws
-    // ValueError.
+    // ArgumentException.
     public TFunction createDelegate<TFunction>() =>
         Internal.createDelegate(this.readOn, this.declaringClass, this.name, typeof(TFunction), this.typeArguments);
 
@@ -87,9 +87,9 @@ public class Method
     // `createDelegate` does, but for its parameters, so a call of the value has only the effects `TFunction` lists, and
     // making it is pure. A call checks each value of the list against the parameter at its place, as a direct call does,
     // and throws TypeError naming the one it doesn't fit. A parameter the list leaves out takes its default when that
-    // runs no code, as `Parameter.defaultValue()` reads it, and the call throws ValueError for one that runs code and
+    // runs no code, as `Parameter.defaultValue()` reads it, and the call throws ArgumentException for one that runs code and
     // ArgumentCountError for a required one or a value past the last parameter. A generic method runs with the type
-    // arguments `makeGenericMethod` gave it, as `createDelegate`'s does, and one it gave none throws ValueError.
+    // arguments `makeGenericMethod` gave it, as `createDelegate`'s does, and one it gave none throws ArgumentException.
     public TFunction createInvoker<TFunction>() =>
         Internal.createInvoker(this.readOn, this.declaringClass, this.name, typeof(TFunction), this.typeArguments);
 

@@ -16,7 +16,7 @@ public effect class SystemHttp : Http
     public override async HttpResponse send(HttpRequest request)
     {
         if (!Url.isValid(request.url)) {
-            throw new ValueError(`Http.send: "${request.url}" is not a valid URL`);
+            throw new ArgumentException(`Http.send: "${request.url}" is not a valid URL`);
         }
         int milliseconds = 0;
         if (request.timeout is Duration timeout) {
@@ -34,7 +34,7 @@ public effect class SystemHttp : Http
         const answer = Internal.suspend(payload);
         const boundary = global.strpos(answer, "\n\n");
         if (boundary is not int end) {
-            throw new RuntimeException(`Http.send: ${request.url} gave no status`);
+            throw new IOException(`Http.send: ${request.url} gave no status`);
         }
         const head = global.explode("\n", global.substr(answer, 0, end));
 

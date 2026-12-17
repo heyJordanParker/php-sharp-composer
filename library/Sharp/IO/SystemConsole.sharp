@@ -38,7 +38,7 @@ public effect class SystemConsole : Console
     private static void put(SplFileObject stream, string text, string member, string name)
     {
         if (stream.fwrite(text) != global.strlen(text)) {
-            throw new RuntimeException(`Console.${member}: ${name} is closed`);
+            throw new IOException(`Console.${member}: ${name} is closed`);
         }
     }
 }

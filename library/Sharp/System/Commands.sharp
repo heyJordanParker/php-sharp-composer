@@ -170,7 +170,7 @@ public final class Commands
         );
     }
 
-    // Throws `ValueError` for a required argument after an optional one, as System.CommandLine's arities cannot read.
+    // Throws `ArgumentException` for a required argument after an optional one, as System.CommandLine's arities cannot read.
     private static void checkArgumentOrder<TOptions : Object>()
     {
         let optional = "";
@@ -183,7 +183,7 @@ public final class Commands
             } else if (optional != "") {
                 const parts = typeof(TOptions).name().split(".");
                 const owner = parts[parts.count() - 1];
-                throw new ValueError(
+                throw new ArgumentException(
                     `\`${owner}.${parameter.name}\` is required, so it comes before the optional \`${owner}.${optional}\`.`,
                 );
             }

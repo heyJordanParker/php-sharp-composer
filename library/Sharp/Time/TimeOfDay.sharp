@@ -22,7 +22,7 @@ public struct TimeOfDay : string
             || nanosecond < 0
             || nanosecond > 999_999_999
         ) {
-            throw new ValueError(
+            throw new ArgumentException(
                 `\`TimeOfDay\` takes a time of day, and ${hour}:${minute}:${second} and ${nanosecond} nanoseconds is not one.`,
             );
         }

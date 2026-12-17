@@ -7,5 +7,5 @@ public static class Ip
     public static Bytes toBinary(string address) =>
         global.inet_pton(address) is string data
             ? Bytes.held(data)
-            : throw new ValueError("Ip.toBinary: the address is not an IPv4 or IPv6 address");
+            : throw new ArgumentException("Ip.toBinary: the address is not an IPv4 or IPv6 address");
 }

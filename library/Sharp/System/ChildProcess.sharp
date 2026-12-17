@@ -25,7 +25,7 @@ public synchronized class ChildProcess
     ) {}
 
     // Writes `text` to the program's input, and waits while the pipe is full. Once the input is closed, it throws
-    // `RuntimeException`.
+    // `IOException`.
     public async void writeInput(string text)
     {
         this.process.write(this.input, text);
@@ -87,7 +87,7 @@ public synchronized class ChildProcess
     // Closes the input, waits for the program to end and gives its exit code, -1 for a program a signal ended, as
     // `Process.run` gives it. While it waits, it reads the program's output as it arrives, so a program that fills the
     // pipe goes on. Past `timeout`, it ends the program, as `Process.run` does, records -1 and throws
-    // `RuntimeException`, so `readOutput` and `readError` still give what the program wrote.
+    // `IOException`, so `readOutput` and `readError` still give what the program wrote.
     public async int wait(Duration? timeout = null)
     {
         if (this.exitCode is int code) {
@@ -97,7 +97,7 @@ public synchronized class ChildProcess
         const exited = this.process.waitFor(this.handle, timeout, this);
         this.exitCode = exited ?? -1;
         if (exited is not int status) {
-            throw new RuntimeException("ChildProcess.wait: the program ran past its timeout");
+            throw new IOException("ChildProcess.wait: the program ran past its timeout");
         }
 
         return status;

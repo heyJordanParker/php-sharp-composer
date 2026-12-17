@@ -59,6 +59,6 @@ public struct Regex
 
     public static string escape(string text) => global.preg_quote(text, "/");
 
-    private static ValueError lastError(string method) =>
-        new ValueError(`Regex.${method}: the pattern failed: ${global.preg_last_error_msg()}`);
+    private static ArgumentException lastError(string method) =>
+        new ArgumentException(`Regex.${method}: the pattern failed: ${global.preg_last_error_msg()}`);
 }

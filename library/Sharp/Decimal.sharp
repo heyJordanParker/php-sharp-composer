@@ -57,14 +57,14 @@ public struct Decimal : string
             this.number.scale == 0 ? this.number.value : global.rtrim(global.rtrim(this.number.value, "0"), "."),
         );
 
-    // The quotient with `scale` digits after the point, rounded by `mode`. A divisor of 0 throws `DivisionByZeroError`.
+    // The quotient with `scale` digits after the point, rounded by `mode`. A divisor of 0 throws `DivideByZeroException`.
     public Decimal divide(Decimal divisor, int scale, RoundingMode mode = RoundingMode.HalfEven)
     {
         if (scale < 0) {
-            throw new ValueError(`Decimal.divide takes a scale of 0 or more, and ${scale} is not one.`);
+            throw new ArgumentException(`Decimal.divide takes a scale of 0 or more, and ${scale} is not one.`);
         }
         if (divisor.number.compare(0) == 0) {
-            throw new DivisionByZeroError("Decimal.divide: the divisor is 0");
+            throw new DivideByZeroException("Decimal.divide: the divisor is 0");
         }
         // The quotient one digit past the scale, toward 0, then one more digit that is not 0 when a remainder is left,
         // rounds as the exact quotient does.
@@ -81,7 +81,7 @@ public struct Decimal : string
     public Decimal round(int scale, RoundingMode mode = RoundingMode.HalfEven)
     {
         if (scale < 0) {
-            throw new ValueError(`Decimal.round takes a scale of 0 or more, and ${scale} is not one.`);
+            throw new ArgumentException(`Decimal.round takes a scale of 0 or more, and ${scale} is not one.`);
         }
 
         return new Decimal(this.number.round(scale, Decimal.phpMode(mode)));

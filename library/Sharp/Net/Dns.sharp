@@ -4,6 +4,6 @@ namespace Sharp.Net;
 // `Sharp.Testing.FakeDns`.
 public effect abstract class Dns
 {
-    // Each IPv4 and IPv6 address of the host, once. A host that can't be found throws `RuntimeException`.
+    // Each IPv4 and IPv6 address of the host, once. A host that can't be found throws `IOException`.
     public abstract async List<IpAddress> addresses(string host);
 }

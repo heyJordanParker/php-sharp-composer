@@ -20,7 +20,7 @@ internal final class TableShape
                 return;
             }
         }
-        throw new ValueError(`MigrationBuilder.alterColumn: the table has no column ${column.name}.`);
+        throw new ArgumentException(`MigrationBuilder.alterColumn: the table has no column ${column.name}.`);
     }
 
     internal void dropForeignKey(string name)

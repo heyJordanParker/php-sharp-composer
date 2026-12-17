@@ -56,7 +56,7 @@ internal static class JsonSchema
             return ["type": values[0] is int ? "integer" : "string", "enum": values];
         }
         if (visiting.contains(type.name())) {
-            throw new ValueError(`Json.schema: ${type.name()} refers to itself.`);
+            throw new ArgumentException(`Json.schema: ${type.name()} refers to itself.`);
         }
 
         return JsonSchema.describeObject(type, [...visiting, type.name()]);
@@ -111,7 +111,7 @@ internal static class JsonSchema
     // no family.
     private static List<Class<Any?>> variantsOf(Class<Any?> type) =>
         Internal.variants(type).map(
-            (Any? variant) => variant as Class<Any?> ?? throw new LogicException("Json.schema: a variant is no class."),
+            (Any? variant) => variant as Class<Any?> ?? throw new InvalidOperationException("Json.schema: a variant is no class."),
         );
 
     // The `oneOf` schema of the family `type`, one object for each of its variants.

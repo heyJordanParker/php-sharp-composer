@@ -18,7 +18,7 @@ public static class PhpDates
         public Instant toInstant() => new Instant(value.getTimestamp(), Int.parse(value.format("u")).unwrap() * 1_000);
 
         // The instant in the value's zone, a fixed offset such as "+03:00" included, but "+00:00", which is UTC. An
-        // abbreviation, such as "EEST", has no rules for its clocks, so it throws `ValueError`, except at offset 0.
+        // abbreviation, such as "EEST", has no rules for its clocks, so it throws `ArgumentException`, except at offset 0.
         public DateTime toDateTime()
         {
             const name = value.getTimezone().getName();
@@ -28,7 +28,7 @@ public static class PhpDates
                 return new DateTime(value.toInstant(), zone);
             }
             if (value.getOffset() != 0) {
-                throw new ValueError(
+                throw new ArgumentException(
                     `\`toDateTime\` needs a zone such as "Europe/Sofia" or an offset such as "+03:00", and "${name}" is an abbreviation, not a zone of the time zone database. \`toInstant()\` keeps the instant without a zone.`,
                 );
             }

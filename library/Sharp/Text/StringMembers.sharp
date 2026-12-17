@@ -12,11 +12,11 @@ public static class StringMembers
         ignoreCase ? global.mb_convert_case(text, global.MB_CASE_FOLD_SIMPLE, "UTF-8") : text;
 
     // Whether `text` holds a character and each is in `characterClass`, the inside of a regular expression's brackets,
-    // or ValueError naming `member` for text that is not UTF-8.
+    // or ArgumentException naming `member` for text that is not UTF-8.
     private static bool isEach(string text, string characterClass, string member) =>
         global.preg_match(`/\\A[${characterClass}]+\\z/u`, text) is int found
             ? found == 1
-            : throw new ValueError(`\`${member}\` reads UTF-8 text, and the text is not.`);
+            : throw new ArgumentException(`\`${member}\` reads UTF-8 text, and the text is not.`);
 
     extension(string text)
     {
@@ -32,7 +32,8 @@ public static class StringMembers
         {
             const stop = end ?? text.length();
             if (start < 0 || stop < start || stop > text.length()) {
-                throw new OutOfRangeException(
+                throw new ArgumentOutOfRangeException(
+                    "start",
                     "`substring` takes a range inside the text, and the range is outside it.",
                 );
             }
@@ -44,7 +45,7 @@ public static class StringMembers
         // text.
         public int? indexOf(string other, int from = 0, bool ignoreCase = false) =>
             from < 0 || from > text.length()
-                ? throw new OutOfRangeException("`indexOf` starts inside the text, and the start is outside it.")
+                ? throw new ArgumentOutOfRangeException("from", "`indexOf` starts inside the text, and the start is outside it.")
                 : global.mb_strpos(
                     StringMembers.folded(text, ignoreCase),
                     StringMembers.folded(other, ignoreCase),
@@ -117,12 +118,12 @@ public static class StringMembers
 
         public string padStart(int length, string padding = " ") =>
             padding == ""
-                ? throw new ValueError("`padStart` needs text to pad with, and it is empty.")
+                ? throw new ArgumentException("`padStart` needs text to pad with, and it is empty.")
                 : global.mb_str_pad(text, length, padding, global.STR_PAD_LEFT, "UTF-8");
 
         public string padEnd(int length, string padding = " ") =>
             padding == ""
-                ? throw new ValueError("`padEnd` needs text to pad with, and it is empty.")
+                ? throw new ArgumentException("`padEnd` needs text to pad with, and it is empty.")
                 : global.mb_str_pad(text, length, padding, global.STR_PAD_RIGHT, "UTF-8");
 
         public string lowercase() => global.mb_strtolower(text, "UTF-8");
@@ -135,7 +136,7 @@ public static class StringMembers
 
         public string repeat(int times) =>
             times < 0
-                ? throw new ValueError("`repeat` takes a count of 0 or more, and it is negative.")
+                ? throw new ArgumentException("`repeat` takes a count of 0 or more, and it is negative.")
                 : global.str_repeat(text, times);
 
         // Every occurrence, or the first `limit` of them. Empty text to replace occurs before each character and after
@@ -144,7 +145,7 @@ public static class StringMembers
         {
             if (limit is int count) {
                 if (count < 0) {
-                    throw new ValueError("`replace` takes a limit of 0 or more, and it is negative.");
+                    throw new ArgumentException("`replace` takes a limit of 0 or more, and it is negative.");
                 }
                 if (old != "") {
                     return global.implode(@new, global.explode(
@@ -172,7 +173,7 @@ public static class StringMembers
         public List<string> split(string delimiter, int limit = 0)
         {
             if (limit < 0) {
-                throw new ValueError("`split` takes a limit of 0 or more, and it is negative.");
+                throw new ArgumentException("`split` takes a limit of 0 or more, and it is negative.");
             }
             if (delimiter != "") {
                 return global.explode(delimiter, text, limit == 0 ? global.PHP_INT_MAX : limit);
@@ -197,7 +198,7 @@ public static class StringMembers
 
         public List<int> codePoints() =>
             text.characters().map(
-                (string character) => global.mb_ord(character, "UTF-8") as int ?? throw new ValueError(
+                (string character) => global.mb_ord(character, "UTF-8") as int ?? throw new ArgumentException(
                     "`codePoints` reads UTF-8 text, and the text is not.",
                 ),
             );
@@ -235,7 +236,7 @@ public static class StringMembers
         public string normalized(NormalizationForm form = NormalizationForm.C) =>
             global.normalizer_normalize(text, form.value) is string normalized
                 ? normalized
-                : throw new ValueError("`normalized` reads UTF-8 text, and the text is not.");
+                : throw new ArgumentException("`normalized` reads UTF-8 text, and the text is not.");
     }
 
     extension(List<string> parts)

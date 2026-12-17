@@ -85,18 +85,18 @@ public final class HttpResponseWriter
     {
         const set = options ?? new CookieOptions();
         if (set.sameSite == SameSite.None && !set.secure) {
-            throw new ValueError("HttpResponseWriter: a SameSite=None cookie must be Secure");
+            throw new ArgumentException("HttpResponseWriter: a SameSite=None cookie must be Secure");
         }
         if (global.strpbrk(name, "=,; \t") is string) {
-            throw new ValueError(`HttpResponseWriter: the cookie name "${name}" holds a character a cookie name can't`);
+            throw new ArgumentException(`HttpResponseWriter: the cookie name "${name}" holds a character a cookie name can't`);
         }
         if (global.strpbrk(set.path, ",; \t") is string) {
-            throw new ValueError(
+            throw new ArgumentException(
                 `HttpResponseWriter: the cookie path "${set.path}" holds a character a cookie path can't`,
             );
         }
         if (global.strpbrk(set.domain ?? "", ",; \t") is string) {
-            throw new ValueError("HttpResponseWriter: the cookie domain holds a character a cookie domain can't");
+            throw new ArgumentException("HttpResponseWriter: the cookie domain holds a character a cookie domain can't");
         }
 
         return set;
@@ -105,10 +105,10 @@ public final class HttpResponseWriter
     private static void refuseLineBreaks(string kind, string name, string value)
     {
         if (global.strpbrk(name, "\r\n") is string) {
-            throw new ValueError(`HttpResponseWriter: a ${kind} name holds a line break`);
+            throw new ArgumentException(`HttpResponseWriter: a ${kind} name holds a line break`);
         }
         if (global.strpbrk(value, "\r\n") is string) {
-            throw new ValueError(`HttpResponseWriter: the value of the ${kind} "${name}" holds a line break`);
+            throw new ArgumentException(`HttpResponseWriter: the value of the ${kind} "${name}" holds a line break`);
         }
     }
 }

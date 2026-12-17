@@ -25,7 +25,7 @@ public synchronized effect abstract class Locks
     public async T run<T>(string name, Duration holdFor, Function<Async<T>()> body, Duration wait = Duration.zero)
     {
         if (name == "") {
-            throw new ValueError("Locks.run: the name is empty");
+            throw new ArgumentException("Locks.run: the name is empty");
         }
         const owner = global.bin2hex(this.random.nextBytes(16).data);
         const giveUp = this.clock.now().epochMilliseconds + wait.milliseconds;

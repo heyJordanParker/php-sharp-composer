@@ -15,7 +15,7 @@ public effect class SystemRandom : Random
     public override int nextInt(int min, int max)
     {
         if (max < min) {
-            throw new ValueError(`Random.nextInt: max ${max} is less than min ${min}`);
+            throw new ArgumentException(`Random.nextInt: max ${max} is less than min ${min}`);
         }
 
         return max == min ? min : this.randomizer.getInt(min, max - 1);
@@ -26,7 +26,7 @@ public effect class SystemRandom : Random
     public override Bytes nextBytes(int length)
     {
         if (length < 1) {
-            throw new ValueError(`Random.nextBytes: the length ${length} is less than 1`);
+            throw new ArgumentException(`Random.nextBytes: the length ${length} is less than 1`);
         }
 
         return Bytes.held(this.randomizer.getBytes(length));

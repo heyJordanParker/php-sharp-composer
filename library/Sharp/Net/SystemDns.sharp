@@ -11,7 +11,7 @@ public effect class SystemDns : Dns
     public override async List<IpAddress> addresses(string host)
     {
         if (global.filter_var(host, global.FILTER_VALIDATE_DOMAIN, global.FILTER_FLAG_HOSTNAME) is not string) {
-            throw new ValueError(`Dns.addresses: "${host}" is not a valid host name`);
+            throw new ArgumentException(`Dns.addresses: "${host}" is not a valid host name`);
         }
 
         return Internal.resolve(host).map((string address) => IpAddress.parse(address).unwrap());

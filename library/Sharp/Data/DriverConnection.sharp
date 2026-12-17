@@ -69,7 +69,7 @@ internal class DriverConnection
 
             return id;
         } catch (PDOException failure) {
-            throw new RuntimeException(`Database: cannot connect: ${failure.getMessage()}`, 0, failure);
+            throw new IOException(`Database: cannot connect: ${failure.getMessage()}`, failure);
         }
     }
 

@@ -1,5 +1,6 @@
 namespace Sharp.Encoding;
 
+import JsonException;
 import Sharp.Internal;
 import Sharp.Internal.EncodedAsJson;
 import Sharp.Internal.ParsesTypeArgument;
@@ -36,7 +37,7 @@ public static class Json
     // `parse` reads past a field it doesn't know, the schema leaves `additionalProperties` out. A family, spec section
     // 10, gives a `oneOf` of its variants, each variant's object requiring the family's tag key as a `const` of the
     // variant's `[Key]`. `[Description]` on the type or the field gives its `description`. A type that refers to itself
-    // throws `ValueError`.
+    // throws `ArgumentException`.
     [ParsesTypeArgument]
     public static JsonValue schema<T>() => JsonSchema.of(typeof(T));
 
@@ -46,7 +47,7 @@ public static class Json
     // all three give PHP's `json_encode` default.
     // The text is one line. An `indent` above 0 writes each nested value on its own line, `indent` spaces deeper than
     // its parent, with `": "` after a key and `[]` and `{}` for an empty value, so `indent: 4` writes PHP's
-    // `JSON_PRETTY_PRINT`. A negative `indent` throws `ValueError`. By default `escapeHtml` writes `<`, `>`, `&`, `'`
+    // `JSON_PRETTY_PRINT`. A negative `indent` throws `ArgumentException`. By default `escapeHtml` writes `<`, `>`, `&`, `'`
     // and `"` inside a string as `<`, `>`, `&`, `'` and `"`, so JSON put inside a `<script>`
     // can't close it. `escapeHtml: false` writes them as themselves, `"` as `\"`.
     public static string encode(
@@ -59,7 +60,7 @@ public static class Json
         bool escapeHtml = true,
     ) {
         if (indent < 0) {
-            throw new ValueError(`Json.encode: indent is ${indent}, and it must be 0 or more`);
+            throw new ArgumentException(`Json.encode: indent is ${indent}, and it must be 0 or more`);
         }
 
         return Internal.jsonEncode(

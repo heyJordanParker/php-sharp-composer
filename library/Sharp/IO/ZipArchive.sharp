@@ -5,7 +5,7 @@ import ZipArchive as PhpZipArchive;
 // A ZIP archive on disk: its entries are listed, read as text or as `Bytes`, added from either or from a file, and
 // extracted to a folder. It is `Disposable`, and the changes reach the file when its owner disposes it, as a `using`
 // local does at its block's end. Each member reads or writes files, so code that calls one has the effect `Files`. A
-// failure throws `RuntimeException` with the archive's path and libzip's reason.
+// failure throws `IOException` with the archive's path and libzip's reason.
 public class ZipArchive : Disposable
 {
     private ZipArchive(
@@ -53,7 +53,7 @@ public class ZipArchive : Disposable
     public void addFile(string file, string name)
     {
         if (!global.is_file(file)) {
-            throw new RuntimeException(`ZipArchive.addFile: "${file}" is not a file`);
+            throw new IOException(`ZipArchive.addFile: "${file}" is not a file`);
         }
         if (!this.archive.addFile(file, name, 0, 0, PhpZipArchive.FL_OVERWRITE | PhpZipArchive.FL_OPEN_FILE_NOW)) {
             throw this.failure(`ZipArchive.addFile: "${file}" cannot be added to "${this.path}"`);
@@ -70,7 +70,7 @@ public class ZipArchive : Disposable
         }
     }
 
-    // Writes the changes to the file and closes the archive. A member called after it throws `ValueError`.
+    // Writes the changes to the file and closes the archive. A member called after it throws `ArgumentException`.
     public void dispose()
     {
         if (!this.archive.close()) {
@@ -103,17 +103,17 @@ public class ZipArchive : Disposable
         const archive = new PhpZipArchive();
         const result = archive.open(path, flags);
         if (result is int code) {
-            throw new RuntimeException(`${member}: "${path}" cannot be opened: ${ZipArchive.reason(code)}`);
+            throw new IOException(`${member}: "${path}" cannot be opened: ${ZipArchive.reason(code)}`);
         }
         if (result == false) {
-            throw new RuntimeException(`${member}: "${path}" cannot be opened`);
+            throw new IOException(`${member}: "${path}" cannot be opened`);
         }
         // A created archive is written when it is disposed, an empty one too.
         if (
             (flags & PhpZipArchive.CREATE) != 0
             && !archive.setArchiveFlag(PhpZipArchive.AFL_CREATE_OR_KEEP_FILE_FOR_EMPTY_ARCHIVE, 1)
         ) {
-            throw new RuntimeException(`${member}: "${path}" cannot be created: ${archive.getStatusString()}`);
+            throw new IOException(`${member}: "${path}" cannot be created: ${archive.getStatusString()}`);
         }
 
         return new ZipArchive(archive, path);
@@ -135,11 +135,11 @@ public class ZipArchive : Disposable
 
     // The exception `message` with libzip's reason. A failure outside libzip, as a folder that cannot be created, has
     // none, and PHP's warning names it.
-    private RuntimeException failure(string message)
+    private IOException failure(string message)
     {
         const reason = this.archive.status == PhpZipArchive.ER_OK ? "" : `: ${this.archive.getStatusString()}`;
         this.archive.clearError();
 
-        return new RuntimeException(message + reason);
+        return new IOException(message + reason);
     }
 }

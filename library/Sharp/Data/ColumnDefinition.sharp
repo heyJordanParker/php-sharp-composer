@@ -50,7 +50,7 @@ internal struct ColumnDefinition
                                     ? ColumnKind.Date
                                     : named == typeof(Decimal)
                                         ? ColumnKind.Decimal
-                                        : throw new ValueError(`ColumnDefinition: ${type.name()} is no column type.`);
+                                        : throw new ArgumentException(`ColumnDefinition: ${type.name()} is no column type.`);
 
         return new ColumnDefinition(name, kind, nullable, generated, maxLength, precision, scale);
     }

@@ -28,7 +28,7 @@ public class FakeEnvironment : Environment
     public override void setVariable(string name, string value)
     {
         if (name == "" || global.str_contains(name, "=")) {
-            throw new ValueError(`FakeEnvironment.setVariable: the name "${name}" holds "=" or is empty`);
+            throw new ArgumentException(`FakeEnvironment.setVariable: the name "${name}" holds "=" or is empty`);
         }
         this.values[name] = value;
     }
@@ -41,7 +41,7 @@ public class FakeEnvironment : Environment
     }
 
     public override string require(string name) =>
-        this.values.get(name) ?? throw new ValueError(
+        this.values.get(name) ?? throw new ArgumentException(
             `FakeEnvironment.require: the environment variable "${name}" is not set`,
         );
 

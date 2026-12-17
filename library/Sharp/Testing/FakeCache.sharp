@@ -30,7 +30,7 @@ public synchronized class FakeCache : Cache
         this.untag(key);
         for (const tag of tags) {
             if (tag == "") {
-                throw new ValueError("FakeCache.set: a tag is empty");
+                throw new ArgumentException("FakeCache.set: a tag is empty");
             }
             this.tagged[tag] = [...(this.tagged.get(tag) ?? []), key];
         }
@@ -49,7 +49,7 @@ public synchronized class FakeCache : Cache
         const held = this.entries.get(FakeCache.key(key, "increment"));
         const text = held is Bytes bytes ? bytes.data : "0";
         if (global.strval(global.intval(text)) != text) {
-            throw new UnexpectedValueException(`FakeCache.increment: the value of "${key}" is no number`);
+            throw new FormatException(`FakeCache.increment: the value of "${key}" is no number`);
         }
         const total = global.intval(text) + by;
         this.entries[key] = Bytes.held(global.strval(total));
@@ -60,7 +60,7 @@ public synchronized class FakeCache : Cache
     public override async void removeByTag(string tag)
     {
         if (tag == "") {
-            throw new ValueError("FakeCache.removeByTag: the tag is empty");
+            throw new ArgumentException("FakeCache.removeByTag: the tag is empty");
         }
         for (const key of this.tagged.get(tag) ?? []) {
             await this.remove(key);
@@ -97,5 +97,5 @@ public synchronized class FakeCache : Cache
 
     // `key`, which `member` was given, unless it is empty.
     private static string key(string key, string member) =>
-        key != "" ? key : throw new ValueError(`FakeCache.${member}: the key is empty`);
+        key != "" ? key : throw new ArgumentException(`FakeCache.${member}: the key is empty`);
 }

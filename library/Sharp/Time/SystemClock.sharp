@@ -15,13 +15,13 @@ public effect class SystemClock : Clock
     public override int timestamp() =>
         global.hrtime(true) is int nanoseconds
             ? nanoseconds
-            : throw new RuntimeException("Clock.timestamp: the monotonic clock cannot be read");
+            : throw new IOException("Clock.timestamp: the monotonic clock cannot be read");
 
     public override Duration elapsedSince(int start)
     {
         const elapsed = this.timestamp() - start;
         if (elapsed < 0) {
-            throw new ValueError("Clock.elapsedSince: the start is later than now");
+            throw new ArgumentException("Clock.elapsedSince: the start is later than now");
         }
 
         return new Duration(elapsed);
@@ -30,7 +30,7 @@ public effect class SystemClock : Clock
     public override async void sleep(Duration duration)
     {
         if (duration.nanoseconds < 0) {
-            throw new ValueError("Clock.sleep: the duration is negative");
+            throw new ArgumentException("Clock.sleep: the duration is negative");
         }
         const milliseconds = (duration.nanoseconds + 999_999) / 1_000_000;
         if (milliseconds > 0) {
@@ -41,7 +41,7 @@ public effect class SystemClock : Clock
     public override async Result<T, TimedOut> timeout<T>(Duration limit, Async<T> call)
     {
         if (limit.nanoseconds < 0) {
-            throw new ValueError("Clock.timeout: the limit is negative");
+            throw new ArgumentException("Clock.timeout: the limit is negative");
         }
         const outcome = Internal.timeout(call, limit.nanoseconds);
         if (outcome[0]) {

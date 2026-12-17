@@ -17,7 +17,7 @@ public class OtlpExport
         public string serviceName { get; },
     ) {}
 
-    // The export the environment asks for, or null when export is off. Throws a ValueError, which stops the app's
+    // The export the environment asks for, or null when export is off. Throws a ArgumentException, which stops the app's
     // start, for an `OTEL_LOGS_EXPORTER` it doesn't know, an endpoint that is no absolute http or https URL, and an
     // endpoint set while `OTEL_LOGS_EXPORTER` is not, whose records would go nowhere with no word.
     public static OtlpExport? fromEnvironment(Environment environment)
@@ -31,7 +31,7 @@ public class OtlpExport
                     ? "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT"
                     : (baseEndpoint != null ? "OTEL_EXPORTER_OTLP_ENDPOINT" : null);
             if (named != null) {
-                throw new ValueError(
+                throw new ArgumentException(
                     `${named} is set but log export is off: add OTEL_LOGS_EXPORTER=otlp to export, or OTEL_LOGS_EXPORTER=none to keep it off`,
                 );
             }
@@ -42,7 +42,7 @@ public class OtlpExport
             return null;
         }
         if (exporter != "otlp") {
-            throw new ValueError(`OTEL_LOGS_EXPORTER is "${exporter}", which is not one of otlp, console and none`);
+            throw new ArgumentException(`OTEL_LOGS_EXPORTER is "${exporter}", which is not one of otlp, console and none`);
         }
         string endpoint = "http://localhost:4318/v1/logs";
         string variable = "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT";
@@ -58,7 +58,7 @@ public class OtlpExport
             || (url.get("scheme") != "http" && url.get("scheme") != "https")
             || (url.get("host") ?? "") == ""
         ) {
-            throw new ValueError(
+            throw new ArgumentException(
                 `${variable} is "${endpoint}", which is no absolute http or https URL: write one such as https://otlp.example.com/v1/logs`,
             );
         }

@@ -5,7 +5,7 @@ import Sharp.Text.Regex;
 // A web app's route, declared once: the pattern of the route that reads the struct `TRoute`, a whole path from `/`
 // whose `{name}` segments each name a field of `TRoute`. `Routes.get` and the methods beside it register the route from
 // it, and `path` builds a link to the route from a `TRoute`, so no code writes the route's path a second time. A
-// segment that names no field of `TRoute` throws `ValueError`.
+// segment that names no field of `TRoute` throws `ArgumentException`.
 //
 // A segment is one of these templates, and each does what it does in endpoint routing:
 // - `{name}` takes one segment of the path. The field's type is its constraint: a segment that doesn't read as the
@@ -42,19 +42,19 @@ public final class RoutePath<TRoute : Object> : Endpoint
             const name = optional ? unstarred.substring(0, unstarred.length() - 1) : unstarred;
             const field = typeof(TRoute).field(name);
             if (field is null || field.isStatic) {
-                throw new ValueError(`RoutePath: \`{${name}}\` names no field of \`${typeof(TRoute).name()}\``);
+                throw new ArgumentException(`RoutePath: \`{${name}}\` names no field of \`${typeof(TRoute).name()}\``);
             }
             if (optional && !field.type.isNullable()) {
-                throw new ValueError(
+                throw new ArgumentException(
                     `\`{${name}?}\` is optional, so \`${typeof(TRoute).name()}.${name}\` must be nullable: write \`${field.type.name()}? ${name}\`.`,
                 );
             }
             if (rest) {
                 if (index != segments.count() - 1) {
-                    throw new ValueError(`\`{**${name}}\` takes the rest of the path, so it is the last segment.`);
+                    throw new ArgumentException(`\`{**${name}}\` takes the rest of the path, so it is the last segment.`);
                 }
                 if (field.type.nonNullable() != typeof(string)) {
-                    throw new ValueError(
+                    throw new ArgumentException(
                         `\`{**${name}}\` is text: \`${typeof(TRoute).name()}.${name}\` must be a \`string\`.`,
                     );
                 }
@@ -64,7 +64,7 @@ public final class RoutePath<TRoute : Object> : Endpoint
                     this.expression(constraint) is not string text
                     || Regex.parse(RoutePath<TRoute>.delimited(text)).ok() is null
                 ) {
-                    throw new ValueError(
+                    throw new ArgumentException(
                         `RoutePath: \`${segment}\` takes only \`regex(pattern)\` as a constraint, with a pattern that compiles, since the field's type is its other constraint`,
                     );
                 }
@@ -75,7 +75,7 @@ public final class RoutePath<TRoute : Object> : Endpoint
     // The path of the route for `route`: each `{name}` segment takes that field's value, percent-encoded, a `{**name}`
     // segment's slashes kept, and a `{name?}` segment with a null value is left out. Each other field of `route` that
     // isn't null goes in the query string, in field order. With no `route`, a pattern with no required `{name}` segment
-    // is the path, and one with a segment throws `ValueError`.
+    // is the path, and one with a segment throws `ArgumentException`.
     public string path(TRoute? route = null)
     {
         if (route is null) {
@@ -83,7 +83,7 @@ public final class RoutePath<TRoute : Object> : Endpoint
             for (const segment of this.pattern.split("/")) {
                 const name = this.named(segment);
                 if (name is string && !this.optional(segment)) {
-                    throw new ValueError(
+                    throw new ArgumentException(
                         `RoutePath \`${this.pattern}\` fills \`{${name}}\` from a \`${typeof(TRoute).name()}\`: pass one to path`,
                     );
                 }
@@ -169,7 +169,7 @@ public final class RoutePath<TRoute : Object> : Endpoint
                 continue;
             }
             const text = Url.decode(given[index]);
-            const field = typeof(TRoute).field(name) ?? throw new LogicException(`RoutePath: ${name} is no field`);
+            const field = typeof(TRoute).field(name) ?? throw new InvalidOperationException(`RoutePath: ${name} is no field`);
             if (!RoutePath<TRoute>.reads(field, text)) {
                 return null;
             }

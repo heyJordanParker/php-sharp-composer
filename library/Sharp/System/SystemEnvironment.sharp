@@ -16,36 +16,36 @@ public effect class SystemEnvironment : Environment
     public override void setVariable(string name, string value)
     {
         if (name == "" || global.str_contains(name, "=")) {
-            throw new ValueError(`Environment.setVariable: the name "${name}" holds "=" or is empty`);
+            throw new ArgumentException(`Environment.setVariable: the name "${name}" holds "=" or is empty`);
         }
         if (!global.putenv(`${name}=${value}`)) {
-            throw new RuntimeException(`Environment.setVariable: the variable "${name}" cannot be set`);
+            throw new IOException(`Environment.setVariable: the variable "${name}" cannot be set`);
         }
     }
 
     public override string currentDirectory() =>
         global.getcwd() is string directory
             ? directory
-            : throw new RuntimeException("Environment.currentDirectory: the current directory cannot be read");
+            : throw new IOException("Environment.currentDirectory: the current directory cannot be read");
 
     public override void changeDirectory(string path)
     {
         if (!global.chdir(path)) {
-            throw new RuntimeException(`Environment.changeDirectory: the directory "${path}" cannot be entered`);
+            throw new IOException(`Environment.changeDirectory: the directory "${path}" cannot be entered`);
         }
     }
 
     public override string require(string name) =>
         global.getenv(name) is string value
             ? value
-            : throw new ValueError(`Environment.require: the environment variable "${name}" is not set`);
+            : throw new ArgumentException(`Environment.require: the environment variable "${name}" is not set`);
 
     public override int processorCount() => Internal.processorCount();
 
     public override string machineName() =>
         global.gethostname() is string name
             ? name
-            : throw new RuntimeException("Environment.machineName: the host name cannot be read");
+            : throw new IOException("Environment.machineName: the host name cannot be read");
 
     private static extern List<string> commandLine();
 }

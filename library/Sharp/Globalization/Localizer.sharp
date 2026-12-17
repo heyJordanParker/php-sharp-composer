@@ -19,14 +19,14 @@ public final class Localizer
     ) {}
 
     // The localizer of the files `<folder>/<culture>.json`, one for each of `cultures`. A culture whose file doesn't
-    // exist throws a `RuntimeException` that names its path.
+    // exist throws a `IOException` that names its path.
     public static async Localizer read(Files files, string folder, List<string> cultures, string fallback)
     {
         Map<string, Map<string, string>> messages = [:];
         for (const culture of cultures) {
             const path = `${folder}/${culture}.json`;
             const contents =
-                await files.read(path) ?? throw new RuntimeException(`Localizer.read: "${path}" does not exist`);
+                await files.read(path) ?? throw new IOException(`Localizer.read: "${path}" does not exist`);
             messages[culture] = Json.parse<Map<string, string>>(contents).unwrap();
         }
 
@@ -74,20 +74,21 @@ public final class Localizer
     }
 
     // The message `key` of `culture`, or of `fallback` when `culture` has none, formatted with `arguments`. A key in
-    // neither throws an `OutOfBoundsException` that names it and both cultures, and a message ICU can't format throws a
-    // `ValueError` that names the key.
+    // neither throws an `ArgumentOutOfRangeException` that names it and both cultures, and a message ICU can't format throws a
+    // `ArgumentException` that names the key.
     public string text(string culture, string key, Map<string, Any?> arguments = [:])
     {
         const message =
             this.messages.get(culture)?.get(key)
             ?? this.messages.get(this.fallback)?.get(key)
-            ?? throw new OutOfBoundsException(
+            ?? throw new ArgumentOutOfRangeException(
+                "key",
                 `Localizer.text: no message "${key}" in "${culture}" or in the fallback "${this.fallback}"`,
             );
         const formatted = global.msgfmt_format_message(culture, message, arguments);
 
         return formatted is string text
             ? text
-            : throw new ValueError(`Localizer.text: the message "${key}" can't be formatted`);
+            : throw new ArgumentException(`Localizer.text: the message "${key}" can't be formatted`);
     }
 }

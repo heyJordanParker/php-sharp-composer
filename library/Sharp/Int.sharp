@@ -7,7 +7,7 @@ public static class Int
     public const int MIN = global.PHP_INT_MIN;
 
     // The int `text` writes in `radix`, from 2 to 36, with the letters a to z, in either case, for the digits past 9,
-    // or an `Err` that says why the text writes none. A radix outside 2 to 36 throws ValueError.
+    // or an `Err` that says why the text writes none. A radix outside 2 to 36 throws ArgumentException.
     public static Result<int, ParseError> parse(string text, int radix = 10)
     {
         Int.checkRadix(radix, "Int.parse");
@@ -46,18 +46,18 @@ public static class Int
     public static int fromBytes(Bytes bytes, ByteOrder order = ByteOrder.Big)
     {
         if (bytes.length() != 8) {
-            throw new ValueError(`Int.fromBytes: an int is 8 bytes, and the bytes hold ${bytes.length()}`);
+            throw new ArgumentException(`Int.fromBytes: an int is 8 bytes, and the bytes hold ${bytes.length()}`);
         }
 
         return global.unpack(order.value, bytes.data) is [int value]
             ? value
-            : throw new ValueError("Int.fromBytes: the bytes write no int");
+            : throw new ArgumentException("Int.fromBytes: the bytes write no int");
     }
 
     private static void checkRadix(int radix, string member)
     {
         if (radix < 2 || radix > 36) {
-            throw new ValueError(`${member} takes a base from 2 to 36, and ${radix} is not one.`);
+            throw new ArgumentException(`${member} takes a base from 2 to 36, and ${radix} is not one.`);
         }
     }
 
@@ -74,12 +74,12 @@ public static class Int
     {
         public int abs() =>
             value == Int.MIN
-                ? throw new ArithmeticError("`abs` of the smallest int is larger than the largest int.")
+                ? throw new OverflowException("`abs` of the smallest int is larger than the largest int.")
                 : global.abs(value);
 
         public int clamp(int min, int max) =>
             min > max
-                ? throw new ValueError("`clamp` needs a minimum no larger than its maximum, and the minimum is larger.")
+                ? throw new ArgumentException("`clamp` needs a minimum no larger than its maximum, and the minimum is larger.")
                 : value < min ? min : value > max ? max : value;
 
         // The quotient rounded down: -7.floorDiv(2) is -4.
@@ -116,7 +116,7 @@ public static class Int
         public string toCharacter() =>
             global.mb_chr(value, "UTF-8") is string character
                 ? character
-                : throw new ValueError(
+                : throw new ArgumentException(
                     "`toCharacter` needs a Unicode scalar value, from 0 to 0x10FFFF and no surrogate, and the value is not one.",
                 );
 

@@ -3,7 +3,7 @@ namespace Sharp;
 import BcMath.Number;
 
 // An integer of any size. `/` and `%` round toward 0, as an `int`'s do, so -7 / 2 is -3 and -7 % 2 is -1, and a
-// divisor of 0 throws `DivisionByZeroError`. It runs on PHP's BcMath\Number.
+// divisor of 0 throws `DivideByZeroException`. It runs on PHP's BcMath\Number.
 public struct BigInteger : string
 {
     private BigInteger(
@@ -50,10 +50,10 @@ public struct BigInteger : string
 
     public int hash() => global.crc32(this.number.value);
 
-    // The number to the power `exponent`. A negative exponent throws `ArithmeticError`, as an `int`'s `**` does.
+    // The number to the power `exponent`. A negative exponent throws `OverflowException`, as an `int`'s `**` does.
     public BigInteger pow(int exponent) =>
         exponent < 0
-            ? throw new ArithmeticError(
+            ? throw new OverflowException(
                 `BigInteger.pow: ${exponent} is a negative exponent, and an integer raised to it is no integer`,
             )
             : new BigInteger(this.number.pow(exponent));
@@ -62,7 +62,7 @@ public struct BigInteger : string
     public string toString(int radix = 10)
     {
         if (radix < 2 || radix > 36) {
-            throw new ValueError(`BigInteger.toString takes a base from 2 to 36, and ${radix} is not one.`);
+            throw new ArgumentException(`BigInteger.toString takes a base from 2 to 36, and ${radix} is not one.`);
         }
         if (radix == 10) {
             return this.number.value;

@@ -21,7 +21,7 @@ public struct Cron : string
     ) {
         const problems = Cron.problems(expression, "Cron");
         if (problems.isNotEmpty()) {
-            throw new ValueError(`${new ParseError(problems).message} \`Cron.parse\` gives an \`Err\` for it instead.`);
+            throw new ArgumentException(`${new ParseError(problems).message} \`Cron.parse\` gives an \`Err\` for it instead.`);
         }
     }
 

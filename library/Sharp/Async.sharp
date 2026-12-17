@@ -17,11 +17,11 @@ public final class Async<T>
     public static async List<T> parallel(Async<T> ...calls) => Internal.fork(0, calls);
 
     // The same, with at most `atOnce` of the calls running together: the next starts as one ends. An `atOnce` below 1
-    // throws `ValueError`.
+    // throws `ArgumentException`.
     public static async List<T> parallelAtMost(int atOnce, Async<T> ...calls)
     {
         if (atOnce < 1) {
-            throw new ValueError(`Async.parallelAtMost: atOnce is ${atOnce}, and it must be 1 or more`);
+            throw new ArgumentException(`Async.parallelAtMost: atOnce is ${atOnce}, and it must be 1 or more`);
         }
 
         return Internal.fork(atOnce, calls);

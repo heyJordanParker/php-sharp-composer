@@ -38,7 +38,7 @@ internal class FakeAnswers
     private List<Map<string, Any?>> rows(string member, string sql)
     {
         if (this.answered >= this.results.count()) {
-            throw new LogicException(`${this.database}.${member}: no result is left for "${sql}"`);
+            throw new InvalidOperationException(`${this.database}.${member}: no result is left for "${sql}"`);
         }
         this.answered += 1;
 

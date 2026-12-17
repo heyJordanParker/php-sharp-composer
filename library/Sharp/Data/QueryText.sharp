@@ -19,7 +19,7 @@ internal final class QueryText
     internal string write(Dialect dialect, QueryParameters parameters)
     {
         if (dialect == Dialect.Sqlite && !this.decimals.isEmpty()) {
-            throw new RuntimeException(
+            throw new IOException(
                 `\`${this.decimals[0]}\` is a \`Decimal\`, which SQLite stores as text, so it can't be compared or ordered there. Compare it in memory after the query.`,
             );
         }
@@ -86,7 +86,7 @@ internal final class QueryText
                 const end = QueryText.find(template, "\u{6}", semicolon);
                 const items = values[global.intval(global.substr(template, at + 1, semicolon - at - 1))];
                 if (items is not List<Any?> list) {
-                    throw new UnexpectedValueException("a query lambda's `contains` takes a list");
+                    throw new FormatException("a query lambda's `contains` takes a list");
                 }
                 const column = global.substr(template, semicolon + 1, end - semicolon - 1);
                 at = end + 1;
@@ -114,6 +114,6 @@ internal final class QueryText
             return position;
         }
 
-        throw new UnexpectedValueException("a query lambda's SQL has an unfinished marker");
+        throw new FormatException("a query lambda's SQL has an unfinished marker");
     }
 }

@@ -78,14 +78,14 @@ public synchronized class FakeFiles : Files
 
     public override async void copy(string from, string to)
     {
-        this.files[to] = this.files.get(from) ?? throw new RuntimeException(
+        this.files[to] = this.files.get(from) ?? throw new IOException(
             `FakeFiles.copy: "${from}" cannot be copied to "${to}"`,
         );
     }
 
     public override async void move(string from, string to)
     {
-        this.files[to] = this.files.get(from) ?? throw new RuntimeException(
+        this.files[to] = this.files.get(from) ?? throw new IOException(
             `FakeFiles.move: "${from}" cannot be moved to "${to}"`,
         );
         this.files.remove(from);
@@ -115,7 +115,7 @@ public synchronized class FakeFiles : Files
     public override async void deleteDirectory(string path)
     {
         if (!await this.isDirectory(path) || ((await this.list(path))?.count() ?? 0) > 0) {
-            throw new RuntimeException(`FakeFiles.deleteDirectory: "${path}" cannot be deleted`);
+            throw new IOException(`FakeFiles.deleteDirectory: "${path}" cannot be deleted`);
         }
         this.directories.remove(global.rtrim(path, "/"));
     }

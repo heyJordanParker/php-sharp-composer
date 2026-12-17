@@ -1,0 +1,14 @@
+namespace Sharp;
+
+import ValueError;
+
+// An argument a call was given breaks the precondition the callee states, spec section 31, as .NET's
+// `ArgumentException`: `message` says what was wrong, and `parameter`, when given, names the parameter. It extends PHP's
+// `ValueError`, so plain PHP that catches `\ValueError` catches it.
+public class ArgumentException : ValueError
+{
+    public ArgumentException(
+        string message,
+        public string? parameter { get; } = null,
+    ) : super(message) {}
+}

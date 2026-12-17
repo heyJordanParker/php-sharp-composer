@@ -29,7 +29,7 @@ public static class Path
     {
         const current = global.getcwd();
         if (current is not string directory) {
-            throw new RuntimeException("Path.absolute: the current directory cannot be read");
+            throw new IOException("Path.absolute: the current directory cannot be read");
         }
         List<string> parts = [];
         for (const part of Path.join(directory, path).split("/")) {
