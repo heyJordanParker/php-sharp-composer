@@ -1,6 +1,5 @@
 namespace Sharp.Encoding;
 
-import JsonException;
 import Sharp.Internal;
 import Sharp.Internal.EncodedAsJson;
 import Sharp.Internal.ParsesTypeArgument;
@@ -22,7 +21,7 @@ public static class Json
         Any? value = null;
         try {
             value = Json.read(json);
-        } catch (JsonException failure) {
+        } catch (FormatException failure) {
             return Result.Err(new ParseError(["": failure.getMessage()]));
         }
         return Internal.parseAs(typeof(T), value, false);

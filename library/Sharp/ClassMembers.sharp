@@ -262,7 +262,7 @@ public static class ClassMembers
 
         // The stored form of `value` that `decode` reads back, lists, maps and scalars, spec section 10: what
         // `Json.encode` writes as text, each field `parse` reads under its key at any visibility, so a storage layer in
-        // another namespace reads a class's `internal` ones. It throws the `JsonException` `Json.encode` throws.
+        // another namespace reads a class's `internal` ones. It throws the `FormatException` `Json.encode` throws.
         public Any? encode(T value) => Internal.storedValue(value);
 
         // The class the class extends, with the type arguments it gives it, or null.
