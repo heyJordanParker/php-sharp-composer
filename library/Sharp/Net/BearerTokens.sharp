@@ -33,20 +33,20 @@ public final class BearerTokens
 
     // The user of the request's `Authorization: Bearer` access token, or null for no token, an expired one, or one whose
     // stamp is no longer the user's.
-    public string? user(HttpContext context)
+    public async string? user(HttpContext context)
     {
         const header = context.request.headers["authorization"] ?? "";
         if (!header.startsWith("Bearer ")) {
             return null;
         }
 
-        return this.held("access", header.substring(7))?.user.value;
+        return (await this.held("access", header.substring(7)))?.user.value;
     }
 
     // A new pair for a refresh token that is still valid, or null.
-    public AccessTokenResponse? refresh(string refreshToken)
+    public async AccessTokenResponse? refresh(string refreshToken)
     {
-        if (this.held("refresh", refreshToken) is not BearerTicket ticket) {
+        if (await this.held("refresh", refreshToken) is not BearerTicket ticket) {
             return null;
         }
 
@@ -55,12 +55,12 @@ public final class BearerTokens
 
     // A route group's filter that answers 401 with `WWW-Authenticate: Bearer` to a request with no user.
     public async HttpResponse required(HttpContext context, Function<Async<HttpResponse>(HttpContext)> next) =>
-        this.user(context) == null
+        await this.user(context) == null
             ? new HttpResponse(401, ["www-authenticate" : ["Bearer"]], "".toBytes())
             : await next(context);
 
     // The ticket `token` holds, when it is a ticket of `kind` that has not expired and whose stamp is still the user's.
-    private BearerTicket? held(string kind, string token)
+    private async BearerTicket? held(string kind, string token)
     {
         if (ProtectedCookie.unprotect<BearerTicket>(token) is not BearerTicket held || held.kind.value != kind) {
             return null;
@@ -68,7 +68,7 @@ public final class BearerTokens
         if (this.clock.now().until(held.expires.value).nanoseconds <= 0) {
             return null;
         }
-        if (this.stamps is SecurityStamps stamps && stamps.stamp(held.user.value) != held.stamp.value) {
+        if (this.stamps is SecurityStamps stamps && await stamps.stamp(held.user.value) != held.stamp.value) {
             return null;
         }
 

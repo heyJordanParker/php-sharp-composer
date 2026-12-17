@@ -6,5 +6,5 @@ namespace Sharp.Net;
 public effect abstract class SecurityStamps
 {
     // The user's stamp now, or null for a user that no longer exists.
-    public abstract string? stamp(string user);
+    public abstract async string? stamp(string user);
 }

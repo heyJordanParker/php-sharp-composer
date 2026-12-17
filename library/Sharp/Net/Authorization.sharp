@@ -19,7 +19,7 @@ public final class Authorization
         Function<Async<HttpResponse>(HttpContext)> next,
         Function<bool(string)> policy,
     ) {
-        if (this.authentication.user(context) is not string user) {
+        if (await this.authentication.user(context) is not string user) {
             return HttpResponse.statusCode(401);
         }
 
@@ -28,6 +28,9 @@ public final class Authorization
 
     // Whether the request has a user that `policy` lets act on `resource`. A handler returns `HttpResponse.statusCode(403)`
     // when it is false.
-    public bool allows<TResource>(HttpContext context, Function<bool(string, TResource)> policy, TResource resource) =>
-        this.authentication.user(context) is string user && policy(user, resource);
+    public async bool allows<TResource>(
+        HttpContext context,
+        Function<bool(string, TResource)> policy,
+        TResource resource,
+    ) => await this.authentication.user(context) is string user && policy(user, resource);
 }
