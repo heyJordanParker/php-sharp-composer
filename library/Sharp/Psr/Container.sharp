@@ -1,0 +1,26 @@
+namespace Sharp.Psr;
+
+import Psr.Container.ContainerInterface;
+import Sharp.Container as Modules;
+import Sharp.ContainerError;
+
+// Spec section 32: PHP#'s container as a PSR-11 container, so any framework's container can ask it for a PHP# class. It
+// throws the container's own failures as PSR-11's, and a constructor's exception unchanged.
+public class Container : ContainerInterface
+{
+    private Modules container = new Modules();
+
+    public Any? get(string id)
+    {
+        if (!this.container.has(id)) {
+            throw new NotFoundException(`No module binds ${id}`);
+        }
+        try {
+            return this.container.get(id);
+        } catch (ContainerError error) {
+            throw new ContainerException(error.getMessage(), error);
+        }
+    }
+
+    public bool has(string id) => this.container.has(id);
+}
