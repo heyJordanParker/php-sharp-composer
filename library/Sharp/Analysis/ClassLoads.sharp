@@ -5,7 +5,8 @@ import ReflectionClass;
 
 extern int Engine.class_count() uses none;
 
-// The log of the classes this worker declared from a `.sharp` file and of the classes it was asked for and never
+// The log of the classes this worker declared from a project's `.sharp` file, which leaves out the standard library's,
+// as the analysis SDK's own, since no build changes them, and of the classes it was asked for and never
 // declared, in the order it met them. A hook or provider may keep what any class its worker loaded before it ran left
 // behind, so the callbacks of a file read every entry before the end mago gets with their reads, and mago starts the
 // worker again when the compiled file of one of them changes.
@@ -63,7 +64,7 @@ internal class ClassLoads
         this.seen = declared.map(names => names.count());
         const loaded = added.map(className => className.lowercase());
         const sharp = added
-            .filter(className => ClassLoads.isSharp(className))
+            .filter(className => !className.lowercase().startsWith("sharp\\") && ClassLoads.isSharp(className))
             .map(className => className.lowercase());
         const missing = this.asked.map(className => className.lowercase()).filter(className => !loaded.contains(className));
         this.asked = [];
