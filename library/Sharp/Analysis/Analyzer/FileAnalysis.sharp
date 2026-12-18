@@ -127,7 +127,9 @@ public class FileAnalysis
         let high = this.expressionCount - 1;
         while (low <= high) {
             const middle = (low + high) >> 1;
-            const record = global.unpack("N4", this.expressionTypeRecords, middle * 16);
+            // unpack numbers what it reads from 1, so its values are listed first.
+            const unpacked = global.unpack("N4", this.expressionTypeRecords, middle * 16);
+            const record = unpacked is false ? [] : global.array_values(unpacked);
             if (record is not [int start, int end, int place, int length]) {
                 return null;
             }

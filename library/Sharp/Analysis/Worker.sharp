@@ -435,6 +435,8 @@ public class Worker
                 "A worker runs inside mago: name its file as an extension host's `file` in composer.json's extra.sharp.extension-hosts, and run mago.",
             );
         }
+        // The log starts before any hook runs, so it hears each class a hook asks the autoloaders for.
+        Hosts.classLoads();
         Hosts.register(this);
     }
 
