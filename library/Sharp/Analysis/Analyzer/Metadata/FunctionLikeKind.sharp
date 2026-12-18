@@ -1,0 +1,10 @@
+namespace Sharp.Analysis.Analyzer.Metadata;
+
+// The kind of a function-like.
+public enum FunctionLikeKind
+{
+    case Function;
+    case Method;
+    case Closure;
+    case ArrowFunction;
+}

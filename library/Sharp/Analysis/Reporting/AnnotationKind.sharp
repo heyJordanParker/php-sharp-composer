@@ -1,0 +1,8 @@
+namespace Sharp.Analysis.Reporting;
+
+// Whether an annotation marks the issue's own range or a range related to it.
+public enum AnnotationKind : int
+{
+    case Primary = 1;
+    case Secondary = 2;
+}

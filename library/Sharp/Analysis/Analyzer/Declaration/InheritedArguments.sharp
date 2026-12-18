@@ -1,0 +1,19 @@
+namespace Sharp.Analysis.Analyzer.Declaration;
+
+import Sharp.Analysis.Span;
+import Sharp.Analysis.Type;
+
+// The arguments a declaration gives a generic direct parent class or interface, in the parent's type parameter order.
+public struct InheritedArguments
+{
+    public InheritedArguments(
+        public string ancestor { get; },
+        public List<Type> arguments { get; },
+        public Span span { get; },
+    )
+    {
+        if (ancestor.isEmpty()) {
+            throw new ArgumentException("Inherited arguments must name their parent.", "ancestor");
+        }
+    }
+}

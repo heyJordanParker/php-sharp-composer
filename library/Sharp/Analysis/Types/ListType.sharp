@@ -1,0 +1,20 @@
+namespace Sharp.Analysis.Types;
+
+import Sharp.Analysis.Type;
+
+public struct ListType : AtomicType
+{
+    public ListType(
+        public Type elementType { get; },
+        public List<ListElement>? knownElements { get; },
+        public int? knownCount { get; },
+        public bool nonEmpty { get; },
+    )
+    {
+        if (knownCount is int count && count < 0) {
+            throw new ArgumentOutOfRangeException("knownCount", "A known list count cannot be negative.");
+        }
+    }
+
+    public string toString() => "list";
+}

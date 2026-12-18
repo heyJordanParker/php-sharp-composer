@@ -1,0 +1,30 @@
+namespace Sharp.Analysis.Linter;
+
+import Sharp.Analysis.Reporting.Issue;
+import Sharp.Analysis.Syntax.Node;
+import Sharp.Analysis.Syntax.ResolvedName;
+import Sharp.Analysis.Syntax.SourceFile;
+
+// The context of one run of a custom rule: the file and the node it runs on, and the issues it reports.
+public class LintContext
+{
+    public LintContext(
+        public SourceFile file { get; },
+        public Node node { get; },
+        // Receives each issue the rule reports.
+        private Function<void(Issue)> reportIssue { get; },
+    ) {}
+
+    public void report(Issue issue)
+    {
+        this.reportIssue(issue);
+    }
+
+    public Node? parent() => this.file.parent(this.node);
+
+    public List<Node> children() => this.file.children(this.node);
+
+    public string text() => this.file.text(this.node);
+
+    public ResolvedName? resolvedName() => this.file.resolvedName(this.node);
+}

@@ -1,0 +1,37 @@
+namespace Sharp.Analysis;
+
+import Sharp.Analysis.Analyzer.Metadata.MethodMetadataProjection;
+
+// The codebase answers one analysis generation keeps, so a worker asks mago each once.
+internal class MetadataCache
+{
+    internal Map<int, Map<string, Any?>> values { get; set; } = [:];
+
+    internal Map<int, List<string>> lists { get; set; } = [:];
+
+    internal Map<int, Map<string, bool>> existence { get; set; } = [:];
+
+    internal Map<int, Map<string, List<string>>> relations { get; set; } = [:];
+
+    internal Map<string, List<MethodMetadataProjection>> methodProjections { get; set; } = [:];
+
+    // Each comparison's result and the class-likes it named.
+    internal Map<string, ComparisonAnswer> typeComparisons { get; set; } = [:];
+
+    private static MetadataCache? current { get; set; } = null;
+
+    private MetadataCache(internal int generation { get; }) {}
+
+    // The answers kept for `generation`, which start empty when mago analyzes the project again under a new one.
+    internal static MetadataCache forGeneration(int generation)
+    {
+        const kept = MetadataCache.current;
+        if (kept != null && kept.generation == generation) {
+            return kept;
+        }
+        const started = new MetadataCache(generation);
+        MetadataCache.current = started;
+
+        return started;
+    }
+}

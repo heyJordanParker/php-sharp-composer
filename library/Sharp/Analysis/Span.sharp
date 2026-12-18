@@ -1,0 +1,19 @@
+namespace Sharp.Analysis;
+
+// A half-open byte range within a source file.
+public struct Span
+{
+    public Span(
+        public int start { get; },
+        public int end { get; },
+    )
+    {
+        if (start < 0 || start > 4_294_967_295 || end < 0 || end > 4_294_967_295 || end < start) {
+            throw new ArgumentException(`Invalid source span ${start}..${end}.`);
+        }
+    }
+
+    public int length => this.end - this.start;
+
+    public bool contains(Span other) => this.start <= other.start && other.end <= this.end;
+}

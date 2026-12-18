@@ -1,0 +1,14 @@
+namespace Sharp.Analysis.Analyzer;
+
+import Sharp.Analysis.Analyzer.Metadata.ClassLikeMetadata;
+import Sharp.Analysis.PHPVersion;
+
+// What a class-initializer provider gets for one class-like.
+public struct ClassInitializerProviderContext
+{
+    public ClassInitializerProviderContext(
+        public PHPVersion phpVersion { get; },
+        public Codebase codebase { get; },
+        public ClassLikeMetadata classLike { get; },
+    ) {}
+}

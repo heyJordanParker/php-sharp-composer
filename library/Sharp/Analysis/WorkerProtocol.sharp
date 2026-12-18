@@ -1,0 +1,133 @@
+namespace Sharp.Analysis;
+
+// The messages between mago and an extension worker that manage the worker itself.
+internal class WorkerProtocol
+{
+    // The name every worker management message starts with.
+    internal const string NAME = "worker";
+
+    internal const int COLLECT_REQUEST = 1;
+
+    internal const int REDUCE_REQUEST = 2;
+
+    internal const int CLASS_LOADS_REQUEST = 3;
+
+    private const int COLLECT_RESPONSE = 0x8001;
+
+    private const int REDUCE_RESPONSE = 0x8002;
+
+    private const int CLASS_LOADS_RESPONSE = 0x8003;
+
+    private const int MAXIMUM_WORKERS = 0x0001_0000;
+
+    private const int MAXIMUM_REDUCERS = 0x0000_4000;
+
+    private const int MAXIMUM_CLASSES = 0x0010_0000;
+
+    internal static [int, ValueReader] readRequest(List<Any?> payload)
+    {
+        const [kind, reader] = WorkerProtocol.readMessage(payload);
+        if (
+            kind != WorkerProtocol.COLLECT_REQUEST
+            && kind != WorkerProtocol.REDUCE_REQUEST
+            && kind != WorkerProtocol.CLASS_LOADS_REQUEST
+        ) {
+            throw new ProtocolViolationException(`Unknown worker management request kind ${kind}.`);
+        }
+
+        return [kind, reader];
+    }
+
+    // Reads the classes a class loads request asks after, each a lowercase class name.
+    internal static List<string> readClassLoadsRequest(ValueReader reader)
+    {
+        const count = reader.readCount(WorkerProtocol.MAXIMUM_CLASSES);
+        List<string> classes = [];
+        for (let index = 0; index < count; index++) {
+            classes.add(reader.readBytes());
+        }
+        reader.finish();
+
+        return classes;
+    }
+
+    // Answers whether the worker's class loads hold one of the classes asked after.
+    internal static List<Any?> writeClassLoadsResponse(bool holds)
+    {
+        const writer = WorkerProtocol.createMessage(WorkerProtocol.CLASS_LOADS_RESPONSE);
+        writer.writeBoolean(holds);
+
+        return writer.finish();
+    }
+
+    // Each payload is keyed by the index of the extension whose reducer collected it.
+    internal static List<Any?> writeCollectResponse(Map<int, string> payloadsByExtension)
+    {
+        const writer = WorkerProtocol.createMessage(WorkerProtocol.COLLECT_RESPONSE);
+        writer.writeU32(payloadsByExtension.count());
+        for (const [extensionIndex, payload] of payloadsByExtension) {
+            writer.writeU32(extensionIndex);
+            writer.writeBytes(payload);
+        }
+
+        return writer.finish();
+    }
+
+    // Each extension's payloads from every worker, by the extension's index.
+    internal static Map<int, List<string>> readReduceRequest(ValueReader reader, List<int> reducerIndices)
+    {
+        const workerCount = reader.readCount(WorkerProtocol.MAXIMUM_WORKERS);
+        if (workerCount == 0) {
+            throw new ProtocolViolationException("A worker reduction request contains no worker payloads.");
+        }
+        Map<int, List<string>> payloadsByExtension = [:];
+        for (let workerIndex = 0; workerIndex < workerCount; workerIndex++) {
+            const workerPayloads = WorkerProtocol.readCollectResponse(reader.readList(), reducerIndices);
+            for (const [extensionIndex, payload] of workerPayloads) {
+                payloadsByExtension[extensionIndex] = [...(payloadsByExtension[extensionIndex] ?? []), payload];
+            }
+        }
+        reader.finish();
+
+        return payloadsByExtension;
+    }
+
+    // Answers a reduce request with `issues`, the issues the reducers reported, as the analyzer protocol writes them.
+    internal static List<Any?> writeReduceResponse(List<Any?> issues) =>
+        new ValueWriter([WorkerProtocol.NAME, WorkerProtocol.REDUCE_RESPONSE, issues]).finish();
+
+    private static Map<int, string> readCollectResponse(List<Any?> payload, List<int> reducerIndices)
+    {
+        const [kind, reader] = WorkerProtocol.readMessage(payload);
+        if (kind != WorkerProtocol.COLLECT_RESPONSE) {
+            throw new ProtocolViolationException(`Expected worker collection response, received message kind ${kind}.`);
+        }
+        const count = reader.readCount(WorkerProtocol.MAXIMUM_REDUCERS);
+        if (count != reducerIndices.count()) {
+            throw new ProtocolViolationException("Workers advertised inconsistent reducer registrations.");
+        }
+        Map<int, string> payloads = [:];
+        for (let index = 0; index < count; index++) {
+            const extensionIndex = reader.readU32();
+            if (extensionIndex != reducerIndices[index]) {
+                throw new ProtocolViolationException("Workers advertised inconsistent reducer registrations.");
+            }
+            payloads[extensionIndex] = reader.readBytes();
+        }
+        reader.finish();
+
+        return payloads;
+    }
+
+    private static [int, ValueReader] readMessage(List<Any?> payload)
+    {
+        const reader = new ValueReader(payload);
+        if (reader.readBytes() != WorkerProtocol.NAME) {
+            throw new ProtocolViolationException("The message is no worker management message.");
+        }
+
+        return [reader.readU16(), reader];
+    }
+
+    private static ValueWriter createMessage(int kind) => new ValueWriter([WorkerProtocol.NAME, kind]);
+}

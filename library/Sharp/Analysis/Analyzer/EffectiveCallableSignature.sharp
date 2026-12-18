@@ -1,0 +1,44 @@
+namespace Sharp.Analysis.Analyzer;
+
+import Sharp.Analysis.Types.CallableParameter;
+
+// The parameters mago uses when it analyzes an invocation. Giving one also makes a magic call that would be dynamic a
+// known one.
+public struct EffectiveCallableSignature
+{
+    public EffectiveCallableSignature(
+        public List<CallableParameter> parameters { get; },
+        public bool allowsNamedArguments { get; } = true,
+        public string? displayName { get; } = null,
+    )
+    {
+        if (displayName != null && displayName.isEmpty()) {
+            throw new ArgumentException("An effective callable display name cannot be empty.", "displayName");
+        }
+        Set<string> names = [];
+        let optional = false;
+        for (let index = 0; index < parameters.count(); index++) {
+            const parameter = parameters[index];
+            const name = parameter.name;
+            if (name != null) {
+                if (names.contains(name)) {
+                    throw new ArgumentException(`Effective callable parameter \`${name}\` is duplicated.`, "parameters");
+                }
+                names.add(name);
+            }
+            if (parameter.variadic && index != parameters.count() - 1) {
+                throw new ArgumentException("An effective variadic callable parameter must be last.", "parameters");
+            }
+            if (parameter.variadic && parameter.hasDefault) {
+                throw new ArgumentException("An effective variadic callable parameter cannot have a default.", "parameters");
+            }
+            if (optional && !parameter.hasDefault && !parameter.variadic) {
+                throw new ArgumentException(
+                    "A required effective callable parameter cannot follow an optional one.",
+                    "parameters",
+                );
+            }
+            optional = optional || parameter.hasDefault || parameter.variadic;
+        }
+    }
+}

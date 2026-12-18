@@ -1,0 +1,1255 @@
+namespace Sharp.Analysis;
+
+import Sharp.Analysis.Types.AliasType;
+import Sharp.Analysis.Types.AnyObjectType;
+import Sharp.Analysis.Types.ArrayItem;
+import Sharp.Analysis.Types.ArrayKey;
+import Sharp.Analysis.Types.ArrayKeyKind;
+import Sharp.Analysis.Types.AtomicType;
+import Sharp.Analysis.Types.CallableConstraint;
+import Sharp.Analysis.Types.CallableParameter;
+import Sharp.Analysis.Types.CallableSignature;
+import Sharp.Analysis.Types.CallableType;
+import Sharp.Analysis.Types.ClassLikeStringKind;
+import Sharp.Analysis.Types.ClassLikeStringType;
+import Sharp.Analysis.Types.ClassLikeStringVariant;
+import Sharp.Analysis.Types.ConditionalType;
+import Sharp.Analysis.Types.DerivedType;
+import Sharp.Analysis.Types.DerivedTypeKind;
+import Sharp.Analysis.Types.EnumType;
+import Sharp.Analysis.Types.FloatType;
+import Sharp.Analysis.Types.FloatTypeKind;
+import Sharp.Analysis.Types.FunctionLikeIdentifier;
+import Sharp.Analysis.Types.FunctionLikeKind;
+import Sharp.Analysis.Types.GenericParameterType;
+import Sharp.Analysis.Types.GenericParent;
+import Sharp.Analysis.Types.GenericParentKind;
+import Sharp.Analysis.Types.IntegerType;
+import Sharp.Analysis.Types.IntegerTypeKind;
+import Sharp.Analysis.Types.IterableType;
+import Sharp.Analysis.Types.KeyedArrayType;
+import Sharp.Analysis.Types.ListElement;
+import Sharp.Analysis.Types.ListType;
+import Sharp.Analysis.Types.MixedTruthiness;
+import Sharp.Analysis.Types.MixedType;
+import Sharp.Analysis.Types.NamedObjectType;
+import Sharp.Analysis.Types.ObjectProperty;
+import Sharp.Analysis.Types.ObjectShapeType;
+import Sharp.Analysis.Types.ObjectWithMethodType;
+import Sharp.Analysis.Types.ObjectWithPropertyType;
+import Sharp.Analysis.Types.ReferenceSelectorKind;
+import Sharp.Analysis.Types.ReferenceType;
+import Sharp.Analysis.Types.ReferenceTypeKind;
+import Sharp.Analysis.Types.ResourceType;
+import Sharp.Analysis.Types.ScalarType;
+import Sharp.Analysis.Types.ScalarTypeKind;
+import Sharp.Analysis.Types.SimpleAtomicType;
+import Sharp.Analysis.Types.SimpleAtomicTypeKind;
+import Sharp.Analysis.Types.StringCasing;
+import Sharp.Analysis.Types.StringLiteralKind;
+import Sharp.Analysis.Types.StringType;
+import Sharp.Analysis.Types.TypeFlags;
+import Sharp.Analysis.Types.VariableType;
+import Sharp.Analysis.Types.Variance;
+import Sharp.Analysis.Types.Visibility;
+
+// Reads and writes types in the layout mago's engine reads and writes them.
+internal class TypeCodec
+{
+    private const int MAXIMUM_MEMBERS = 65_536;
+
+    // A method identifier's rule: its class is a PHP# class-like.
+    private const int SHARP_CLASS = 1;
+
+    // A method identifier's rule: its class keys its methods by their declared names.
+    private const int EXACT_NAMES = 2;
+
+    internal static Type readComplete(ValueReader reader)
+    {
+        const flags = TypeCodec.readFlags(reader);
+        const atomicTypes = TypeCodec.readUnionAtomics(reader);
+
+        return Type.fromAtomics(atomicTypes[0], ...atomicTypes.slice(1)).withFlags(flags);
+    }
+
+    internal static List<Any?> encode(Type type)
+    {
+        const writer = new ValueWriter();
+        TypeCodec.writeUnion(writer, type);
+
+        return writer.finish();
+    }
+
+    internal static void writeComplete(ValueWriter writer, Type type)
+    {
+        TypeCodec.writeUnion(writer, type);
+    }
+
+    private static int bit(bool value, int shift) => value ? 1 << shift : 0;
+
+    private static void writeUnion(ValueWriter writer, Type type)
+    {
+        const flags = type.flags;
+        writer.writeU16(
+            TypeCodec.bit(flags.hadTemplate, 0)
+            | TypeCodec.bit(flags.byReference, 1)
+            | TypeCodec.bit(flags.referenceFree, 2)
+            | TypeCodec.bit(flags.possiblyUndefinedFromTry, 3)
+            | TypeCodec.bit(flags.possiblyUndefined, 4)
+            | TypeCodec.bit(flags.ignoreNullableIssues, 5)
+            | TypeCodec.bit(flags.ignoreFalsableIssues, 6)
+            | TypeCodec.bit(flags.fromTemplateDefault, 7)
+            | TypeCodec.bit(flags.populated, 8)
+            | TypeCodec.bit(flags.nullsafeNull, 9)
+            | TypeCodec.bit(flags.fromUnspecifiedTemplate, 10),
+        );
+        writer.writeCount(type.atomicTypes);
+        for (const atomicType of type.atomicTypes) {
+            TypeCodec.writeAtomic(writer, atomicType);
+        }
+    }
+
+    private static void writeAtomic(ValueWriter writer, AtomicType atomic)
+    {
+        if (atomic is ScalarType scalar) {
+            writer.writeU8(1);
+            TypeCodec.writeScalar(writer, scalar);
+
+            return;
+        }
+        if (atomic is CallableType callable) {
+            writer.writeU8(2);
+            TypeCodec.writeCallable(writer, callable);
+
+            return;
+        }
+        if (atomic is MixedType mixed) {
+            writer.writeU8(3);
+            TypeCodec.writeMixed(writer, mixed);
+
+            return;
+        }
+        if (
+            atomic is AnyObjectType
+            || atomic is NamedObjectType
+            || atomic is EnumType
+            || atomic is ObjectShapeType
+            || atomic is ObjectWithMethodType
+            || atomic is ObjectWithPropertyType
+        ) {
+            writer.writeU8(4);
+            TypeCodec.writeObject(writer, atomic);
+
+            return;
+        }
+        if (atomic is ListType || atomic is KeyedArrayType) {
+            writer.writeU8(5);
+            TypeCodec.writeArray(writer, atomic);
+
+            return;
+        }
+        if (atomic is IterableType iterable) {
+            writer.writeU8(6);
+            TypeCodec.writeUnion(writer, iterable.keyType);
+            TypeCodec.writeUnion(writer, iterable.valueType);
+            TypeCodec.writeOptionalAtomics(writer, iterable.intersections);
+
+            return;
+        }
+        if (atomic is ResourceType resource) {
+            writer.writeU8(7);
+            const closed = resource.closed;
+            writer.writeU8(closed == null ? 0 : (closed ? 2 : 1));
+
+            return;
+        }
+        if (atomic is ReferenceType reference) {
+            writer.writeU8(8);
+            TypeCodec.writeReference(writer, reference);
+
+            return;
+        }
+        if (atomic is GenericParameterType generic) {
+            writer.writeU8(9);
+            writer.writeBytes(generic.name);
+            TypeCodec.writeUnion(writer, generic.constraint);
+            TypeCodec.writeGenericParent(writer, generic.definingEntity);
+            TypeCodec.writeOptionalAtomics(writer, generic.intersections);
+
+            return;
+        }
+        if (atomic is VariableType variable) {
+            writer.writeU8(10);
+            writer.writeBytes(variable.name);
+
+            return;
+        }
+        if (atomic is ConditionalType conditional) {
+            writer.writeU8(11);
+            TypeCodec.writeUnion(writer, conditional.subject);
+            TypeCodec.writeUnion(writer, conditional.target);
+            TypeCodec.writeUnion(writer, conditional.then);
+            TypeCodec.writeUnion(writer, conditional.otherwise);
+            writer.writeBoolean(conditional.negated);
+
+            return;
+        }
+        if (atomic is DerivedType derived) {
+            writer.writeU8(12);
+            TypeCodec.writeDerived(writer, derived);
+
+            return;
+        }
+        if (atomic is AliasType alias) {
+            writer.writeU8(13);
+            writer.writeBytes(alias.className);
+            writer.writeBytes(alias.alias);
+
+            return;
+        }
+        if (atomic is SimpleAtomicType simple) {
+            writer.writeU8(match (simple.kind) {
+                SimpleAtomicTypeKind.Never => 14,
+                SimpleAtomicTypeKind.Null => 15,
+                SimpleAtomicTypeKind.Void => 16,
+                SimpleAtomicTypeKind.Placeholder => 17,
+            });
+
+            return;
+        }
+
+        throw new ProtocolViolationException("Cannot encode an unknown analyzer atomic type.");
+    }
+
+    private static void writeScalar(ValueWriter writer, ScalarType scalar)
+    {
+        writer.writeU8(match (scalar.kind) {
+            ScalarTypeKind.Scalar => 1,
+            ScalarTypeKind.Numeric => 2,
+            ScalarTypeKind.ArrayKey => 3,
+            ScalarTypeKind.Boolean => 4,
+            ScalarTypeKind.Integer => 5,
+            ScalarTypeKind.Float => 6,
+            ScalarTypeKind.String => 7,
+            ScalarTypeKind.ClassLikeString => 8,
+        });
+        const refinement = scalar.refinement;
+        if (scalar.kind == ScalarTypeKind.Boolean) {
+            if (refinement == null) {
+                writer.writeU8(0);
+            } else if (refinement is bool value) {
+                writer.writeU8(value ? 2 : 1);
+            } else {
+                throw new ProtocolViolationException("A boolean scalar has non-boolean refinement data.");
+            }
+        } else if (scalar.kind == ScalarTypeKind.Integer) {
+            TypeCodec.writeInteger(
+                writer,
+                refinement is IntegerType integer ? integer : new IntegerType(IntegerTypeKind.General),
+            );
+        } else if (scalar.kind == ScalarTypeKind.Float) {
+            TypeCodec.writeFloat(writer, refinement is FloatType float ? float : null);
+        } else if (scalar.kind == ScalarTypeKind.String) {
+            TypeCodec.writeString(
+                writer,
+                refinement is StringType text
+                    ? text
+                    : new StringType(StringLiteralKind.General, null, false, false, false, false, StringCasing.Unspecified),
+            );
+        } else if (scalar.kind == ScalarTypeKind.ClassLikeString) {
+            TypeCodec.writeClassLikeString(
+                writer,
+                refinement is ClassLikeStringType named
+                    ? named
+                    : throw new ProtocolViolationException(
+                        "A class-like string scalar requires class-like string refinement data.",
+                    ),
+            );
+        }
+    }
+
+    private static void writeInteger(ValueWriter writer, IntegerType type)
+    {
+        writer.writeU8(match (type.kind) {
+            IntegerTypeKind.Literal => 1,
+            IntegerTypeKind.From => 2,
+            IntegerTypeKind.To => 3,
+            IntegerTypeKind.Range => 4,
+            IntegerTypeKind.General => 5,
+            IntegerTypeKind.UnspecifiedLiteral => 6,
+        });
+        if (type.kind == IntegerTypeKind.Literal || type.kind == IntegerTypeKind.From) {
+            writer.writeI64(type.minimum ?? 0);
+        } else if (type.kind == IntegerTypeKind.To) {
+            writer.writeI64(type.maximum ?? 0);
+        } else if (type.kind == IntegerTypeKind.Range) {
+            writer.writeI64(type.minimum ?? 0);
+            writer.writeI64(type.maximum ?? 0);
+        }
+    }
+
+    private static void writeFloat(ValueWriter writer, FloatType? type)
+    {
+        if (type == null) {
+            writer.writeU8(1);
+
+            return;
+        }
+        writer.writeU8(match (type.kind) {
+            FloatTypeKind.General => 1,
+            FloatTypeKind.UnspecifiedLiteral => 2,
+            FloatTypeKind.Literal => 3,
+        });
+        if (type.kind == FloatTypeKind.Literal) {
+            writer.writeF64(type.value ?? 0.0);
+        }
+    }
+
+    private static void writeString(ValueWriter writer, StringType type)
+    {
+        writer.writeU8(match (type.literalKind) {
+            StringLiteralKind.General => 0,
+            StringLiteralKind.Unspecified => 1,
+            StringLiteralKind.Value => 2,
+        });
+        if (type.literalKind == StringLiteralKind.Value) {
+            writer.writeBytes(type.literalValue ?? "");
+        }
+        writer.writeU8(
+            TypeCodec.bit(type.numeric, 0)
+            | TypeCodec.bit(type.truthy, 1)
+            | TypeCodec.bit(type.nonEmpty, 2)
+            | TypeCodec.bit(type.callable, 3),
+        );
+        writer.writeU8(match (type.casing) {
+            StringCasing.Unspecified => 0,
+            StringCasing.Lowercase => 1,
+            StringCasing.Uppercase => 2,
+        });
+    }
+
+    private static void writeClassLikeString(ValueWriter writer, ClassLikeStringType type)
+    {
+        writer.writeU8(match (type.variant) {
+            ClassLikeStringVariant.Any => 1,
+            ClassLikeStringVariant.Generic => 2,
+            ClassLikeStringVariant.Literal => 3,
+            ClassLikeStringVariant.OfType => 4,
+        });
+        if (type.variant == ClassLikeStringVariant.Literal) {
+            writer.writeBytes(type.literal ?? "");
+
+            return;
+        }
+        TypeCodec.writeClassLikeStringKind(writer, type.kind);
+        if (type.variant == ClassLikeStringVariant.Generic) {
+            writer.writeBytes(type.parameterName ?? "");
+            TypeCodec.writeGenericParent(
+                writer,
+                type.definingEntity
+                    ?? throw new ProtocolViolationException("A generic class-like string requires a defining entity."),
+            );
+        }
+        if (type.variant != ClassLikeStringVariant.Any) {
+            TypeCodec.writeAtomic(
+                writer,
+                type.constraint
+                    ?? throw new ProtocolViolationException("A constrained class-like string requires a constraint."),
+            );
+        }
+    }
+
+    private static void writeCallable(ValueWriter writer, CallableType callable)
+    {
+        const signature = callable.signature;
+        if (signature == null) {
+            writer.writeU8(2);
+            TypeCodec.writeFunctionLikeIdentifier(
+                writer,
+                callable.alias ?? throw new ProtocolViolationException("A callable alias requires an identifier."),
+            );
+
+            return;
+        }
+        writer.writeU8(1);
+        writer.writeBoolean(signature.pure);
+        writer.writeBoolean(signature.closure);
+        writer.writeCount(signature.parameters);
+        for (const parameter of signature.parameters) {
+            TypeCodec.writeOptionalBytes(writer, parameter.name);
+            TypeCodec.writeOptionalUnion(writer, parameter.type);
+            TypeCodec.writeOptionalUnion(writer, parameter.closureThisType);
+            writer.writeBoolean(parameter.byReference);
+            writer.writeBoolean(parameter.variadic);
+            writer.writeBoolean(parameter.hasDefault);
+        }
+        TypeCodec.writeOptionalUnion(writer, signature.returnType);
+        const source = signature.source;
+        writer.writeBoolean(source != null);
+        if (source != null) {
+            TypeCodec.writeFunctionLikeIdentifier(writer, source);
+        }
+        writer.writeCount(signature.constraints);
+        for (const constraint of signature.constraints) {
+            writer.writeCount(constraint.parameterNames);
+            for (const name of constraint.parameterNames) {
+                writer.writeBytes(name);
+            }
+            TypeCodec.writeUnion(writer, constraint.inputType);
+            TypeCodec.writeUnion(writer, constraint.parameterType);
+        }
+    }
+
+    private static void writeOptionalBytes(ValueWriter writer, string? value)
+    {
+        writer.writeBoolean(value != null);
+        if (value != null) {
+            writer.writeBytes(value);
+        }
+    }
+
+    private static void writeOptionalUnion(ValueWriter writer, Type? type)
+    {
+        writer.writeBoolean(type != null);
+        if (type != null) {
+            TypeCodec.writeUnion(writer, type);
+        }
+    }
+
+    private static void writeMixed(ValueWriter writer, MixedType mixed)
+    {
+        writer.writeU8(
+            TypeCodec.bit(mixed.issetFromLoop, 0) | TypeCodec.bit(mixed.nonNull, 1) | TypeCodec.bit(mixed.empty, 2),
+        );
+        writer.writeU8(match (mixed.truthiness) {
+            MixedTruthiness.Undetermined => 0,
+            MixedTruthiness.Truthy => 1,
+            MixedTruthiness.Falsy => 2,
+        });
+    }
+
+    private static void writeObject(ValueWriter writer, AtomicType object)
+    {
+        if (object is AnyObjectType) {
+            writer.writeU8(1);
+
+            return;
+        }
+        if (object is NamedObjectType named) {
+            writer.writeU8(2);
+            writer.writeBytes(named.name);
+            TypeCodec.writeOptionalTypes(writer, named.parameters);
+            TypeCodec.writeOptionalVariances(writer, named.variances);
+            writer.writeBoolean(named.isStatic);
+            writer.writeBoolean(named.isThis);
+            TypeCodec.writeOptionalAtomics(writer, named.intersections);
+            writer.writeBoolean(named.remappedParameters);
+
+            return;
+        }
+        if (object is EnumType enumeration) {
+            writer.writeU8(3);
+            writer.writeBytes(enumeration.name);
+            writer.writeOptionalString(enumeration.caseName);
+
+            return;
+        }
+        if (object is ObjectShapeType shape) {
+            writer.writeU8(4);
+            writer.writeBoolean(shape.isSealed);
+            writer.writeCount(shape.properties);
+            for (const property of shape.properties) {
+                writer.writeBytes(property.name);
+                writer.writeBoolean(property.optional);
+                TypeCodec.writeUnion(writer, property.type);
+            }
+
+            return;
+        }
+        if (object is ObjectWithMethodType withMethod) {
+            writer.writeU8(5);
+            writer.writeBytes(withMethod.method);
+            TypeCodec.writeOptionalAtomics(writer, withMethod.intersections);
+
+            return;
+        }
+        if (object is ObjectWithPropertyType withProperty) {
+            writer.writeU8(6);
+            writer.writeBytes(withProperty.property);
+            TypeCodec.writeOptionalAtomics(writer, withProperty.intersections);
+
+            return;
+        }
+
+        throw new ProtocolViolationException("Cannot encode an unknown object type.");
+    }
+
+    private static void writeArray(ValueWriter writer, AtomicType array)
+    {
+        if (array is ListType list) {
+            writer.writeU8(1);
+            TypeCodec.writeUnion(writer, list.elementType);
+            const knownElements = list.knownElements;
+            writer.writeBoolean(knownElements != null);
+            if (knownElements != null) {
+                writer.writeCount(knownElements);
+                for (const element of knownElements) {
+                    writer.writeU64(element.index);
+                    writer.writeBoolean(element.optional);
+                    TypeCodec.writeUnion(writer, element.type);
+                }
+            }
+            const knownCount = list.knownCount;
+            writer.writeBoolean(knownCount != null);
+            if (knownCount != null) {
+                writer.writeU64(knownCount);
+            }
+            writer.writeBoolean(list.nonEmpty);
+
+            return;
+        }
+        if (array is not KeyedArrayType keyed) {
+            throw new ProtocolViolationException("Cannot encode an unknown array type.");
+        }
+        writer.writeU8(2);
+        const knownItems = keyed.knownItems;
+        writer.writeBoolean(knownItems != null);
+        if (knownItems != null) {
+            writer.writeCount(knownItems);
+            for (const item of knownItems) {
+                TypeCodec.writeArrayKey(writer, item.key);
+                writer.writeBoolean(item.optional);
+                TypeCodec.writeUnion(writer, item.type);
+            }
+        }
+        const keyType = keyed.keyType;
+        const valueType = keyed.valueType;
+        writer.writeBoolean(keyType != null && valueType != null);
+        if (keyType != null && valueType != null) {
+            TypeCodec.writeUnion(writer, keyType);
+            TypeCodec.writeUnion(writer, valueType);
+        }
+        writer.writeBoolean(keyed.nonEmpty);
+    }
+
+    private static void writeArrayKey(ValueWriter writer, ArrayKey key)
+    {
+        writer.writeU8(match (key.kind) {
+            ArrayKeyKind.Integer => 1,
+            ArrayKeyKind.String => 2,
+            ArrayKeyKind.ClassLikeConstant => 3,
+        });
+        const value = key.value;
+        if (key.kind == ArrayKeyKind.Integer) {
+            writer.writeI64(value is int number ? number : 0);
+        } else {
+            writer.writeBytes(value is string text ? text : `${value ?? ""}`);
+            if (key.kind == ArrayKeyKind.ClassLikeConstant) {
+                writer.writeBytes(key.constant ?? "");
+            }
+        }
+    }
+
+    private static void writeReference(ValueWriter writer, ReferenceType reference)
+    {
+        writer.writeU8(match (reference.kind) {
+            ReferenceTypeKind.Symbol => 1,
+            ReferenceTypeKind.Member => 2,
+            ReferenceTypeKind.Global => 3,
+        });
+        if (reference.kind == ReferenceTypeKind.Symbol) {
+            writer.writeBytes(reference.name ?? "");
+            TypeCodec.writeOptionalTypes(writer, reference.parameters);
+            TypeCodec.writeOptionalVariances(writer, reference.variances);
+            TypeCodec.writeOptionalAtomics(writer, reference.intersections);
+
+            return;
+        }
+        if (reference.kind == ReferenceTypeKind.Member) {
+            writer.writeBytes(reference.name ?? "");
+        }
+        const selector = reference.selector
+            ?? throw new ProtocolViolationException("A member or global reference requires a selector.");
+        writer.writeU8(match (selector) {
+            ReferenceSelectorKind.Wildcard => 1,
+            ReferenceSelectorKind.Identifier => 2,
+            ReferenceSelectorKind.StartsWith => 3,
+            ReferenceSelectorKind.EndsWith => 4,
+        });
+        if (selector != ReferenceSelectorKind.Wildcard) {
+            writer.writeBytes(reference.member ?? "");
+        }
+    }
+
+    private static void writeDerived(ValueWriter writer, DerivedType derived)
+    {
+        writer.writeU8(match (derived.kind) {
+            DerivedTypeKind.KeyOf => 1,
+            DerivedTypeKind.ValueOf => 2,
+            DerivedTypeKind.IntMask => 3,
+            DerivedTypeKind.IntMaskOf => 4,
+            DerivedTypeKind.PropertiesOf => 5,
+            DerivedTypeKind.IndexAccess => 6,
+            DerivedTypeKind.New => 7,
+            DerivedTypeKind.TemplateType => 8,
+            DerivedTypeKind.Intersection => 9,
+        });
+        if (derived.kind == DerivedTypeKind.PropertiesOf) {
+            const visibility = derived.visibility;
+            writer.writeU8(visibility == null ? 0 : match (visibility) {
+                Visibility.Public => 1,
+                Visibility.Protected => 2,
+                Visibility.Private => 3,
+            });
+        }
+        if (derived.kind == DerivedTypeKind.IntMask) {
+            writer.writeCount(derived.operands);
+        }
+        for (const operand of derived.operands) {
+            TypeCodec.writeUnion(writer, operand);
+        }
+        if (derived.kind == DerivedTypeKind.Intersection) {
+            writer.writeCount(derived.intersections);
+            for (const intersection of derived.intersections) {
+                TypeCodec.writeAtomic(writer, intersection);
+            }
+        }
+    }
+
+    private static void writeClassLikeStringKind(ValueWriter writer, ClassLikeStringKind? kind)
+    {
+        if (kind == null) {
+            throw new ProtocolViolationException("A non-literal class-like string requires a kind.");
+        }
+        writer.writeU8(match (kind) {
+            ClassLikeStringKind.ClassString => 1,
+            ClassLikeStringKind.Interface => 2,
+            ClassLikeStringKind.Enum => 3,
+            ClassLikeStringKind.Trait => 4,
+        });
+    }
+
+    private static void writeGenericParent(ValueWriter writer, GenericParent parent)
+    {
+        writer.writeU8(match (parent.kind) {
+            GenericParentKind.ClassLike => 1,
+            GenericParentKind.FunctionLike => 2,
+        });
+        writer.writeBytes(parent.name);
+        if (parent.kind == GenericParentKind.FunctionLike) {
+            writer.writeBytes(parent.member ?? "");
+        }
+    }
+
+    internal static void writeFunctionLikeIdentifier(ValueWriter writer, FunctionLikeIdentifier identifier)
+    {
+        writer.writeU8(match (identifier.kind) {
+            FunctionLikeKind.Function => 1,
+            FunctionLikeKind.Method => 2,
+            FunctionLikeKind.Closure => 3,
+        });
+        if (identifier.kind == FunctionLikeKind.Method) {
+            writer.writeBytes(identifier.className ?? "");
+        }
+        writer.writeBytes(identifier.name);
+        if (identifier.kind == FunctionLikeKind.Method) {
+            writer.writeU8(
+                (identifier.sharp ? TypeCodec.SHARP_CLASS : 0) | (identifier.exactNames ? TypeCodec.EXACT_NAMES : 0),
+            );
+        }
+    }
+
+    private static void writeOptionalTypes(ValueWriter writer, List<Type>? types)
+    {
+        writer.writeBoolean(types != null);
+        if (types == null) {
+            return;
+        }
+        writer.writeCount(types);
+        for (const type of types) {
+            TypeCodec.writeUnion(writer, type);
+        }
+    }
+
+    private static void writeOptionalAtomics(ValueWriter writer, List<AtomicType>? atomics)
+    {
+        writer.writeBoolean(atomics != null);
+        if (atomics == null) {
+            return;
+        }
+        writer.writeCount(atomics);
+        for (const atomic of atomics) {
+            TypeCodec.writeAtomic(writer, atomic);
+        }
+    }
+
+    private static void writeOptionalVariances(ValueWriter writer, List<Variance>? variances)
+    {
+        writer.writeBoolean(variances != null);
+        if (variances == null) {
+            return;
+        }
+        writer.writeCount(variances);
+        for (const variance of variances) {
+            writer.writeU8(match (variance) {
+                Variance.Invariant => 1,
+                Variance.Covariant => 2,
+                Variance.Contravariant => 3,
+                Variance.Bivariant => 4,
+            });
+        }
+    }
+
+    // A union's flags, after the place mago keeps it at.
+    private static TypeFlags readFlags(ValueReader reader)
+    {
+        reader.readU32();
+        const bits = reader.readU16();
+
+        return new TypeFlags(
+            hadTemplate: (bits & 1) != 0,
+            byReference: (bits & (1 << 1)) != 0,
+            referenceFree: (bits & (1 << 2)) != 0,
+            possiblyUndefinedFromTry: (bits & (1 << 3)) != 0,
+            possiblyUndefined: (bits & (1 << 4)) != 0,
+            ignoreNullableIssues: (bits & (1 << 5)) != 0,
+            ignoreFalsableIssues: (bits & (1 << 6)) != 0,
+            fromTemplateDefault: (bits & (1 << 7)) != 0,
+            populated: (bits & (1 << 8)) != 0,
+            nullsafeNull: (bits & (1 << 9)) != 0,
+            fromUnspecifiedTemplate: (bits & (1 << 10)) != 0,
+        );
+    }
+
+    // A union's atomic types, after its flags.
+    private static List<AtomicType> readUnionAtomics(ValueReader reader)
+    {
+        const count = reader.readCount(TypeCodec.MAXIMUM_MEMBERS);
+        if (count == 0) {
+            throw new ProtocolViolationException("An analyzer union snapshot contains no atomic types.");
+        }
+        List<AtomicType> atomicTypes = [];
+        for (let index = 0; index < count; index++) {
+            atomicTypes.add(TypeCodec.readAtomic(reader));
+        }
+
+        return atomicTypes;
+    }
+
+    private static Type readUnion(ValueReader reader)
+    {
+        const flags = TypeCodec.readFlags(reader);
+        const atomicTypes = TypeCodec.readUnionAtomics(reader);
+
+        return Type.fromAtomics(atomicTypes[0], ...atomicTypes.slice(1)).withFlags(flags);
+    }
+
+    private static AtomicType readAtomic(ValueReader reader)
+    {
+        const tag = reader.readU8();
+
+        return match (tag) {
+            1 => TypeCodec.readScalar(reader),
+            2 => TypeCodec.readCallable(reader),
+            3 => TypeCodec.readMixed(reader),
+            4 => TypeCodec.readObject(reader),
+            5 => TypeCodec.readArray(reader),
+            6 => new IterableType(
+                TypeCodec.readUnion(reader),
+                TypeCodec.readUnion(reader),
+                TypeCodec.readOptionalAtomics(reader),
+            ),
+            7 => new ResourceType(TypeCodec.readOptionalBoolean(reader, "resource state")),
+            8 => TypeCodec.readReference(reader),
+            9 => new GenericParameterType(
+                reader.readBytes(),
+                TypeCodec.readUnion(reader),
+                TypeCodec.readGenericParent(reader),
+                TypeCodec.readOptionalAtomics(reader),
+            ),
+            10 => new VariableType(reader.readBytes()),
+            11 => new ConditionalType(
+                TypeCodec.readUnion(reader),
+                TypeCodec.readUnion(reader),
+                TypeCodec.readUnion(reader),
+                TypeCodec.readUnion(reader),
+                reader.readBoolean(),
+            ),
+            12 => TypeCodec.readDerived(reader),
+            13 => new AliasType(reader.readBytes(), reader.readBytes()),
+            14 => new SimpleAtomicType(SimpleAtomicTypeKind.Never),
+            15 => new SimpleAtomicType(SimpleAtomicTypeKind.Null),
+            16 => new SimpleAtomicType(SimpleAtomicTypeKind.Void),
+            17 => new SimpleAtomicType(SimpleAtomicTypeKind.Placeholder),
+            default => throw new ProtocolViolationException(`Unknown analyzer atomic type tag ${tag}.`),
+        };
+    }
+
+    // A byte that holds null as 0, false as 1 and true as 2.
+    private static bool? readOptionalBoolean(ValueReader reader, string what)
+    {
+        const value = reader.readU8();
+
+        return match (value) {
+            0 => null,
+            1 => false,
+            2 => true,
+            default => throw new ProtocolViolationException(`Unknown ${what} ${value}.`),
+        };
+    }
+
+    private static ScalarType readScalar(ValueReader reader)
+    {
+        const kind = reader.readU8();
+
+        return match (kind) {
+            1 => new ScalarType(ScalarTypeKind.Scalar),
+            2 => new ScalarType(ScalarTypeKind.Numeric),
+            3 => new ScalarType(ScalarTypeKind.ArrayKey),
+            4 => new ScalarType(ScalarTypeKind.Boolean, TypeCodec.readOptionalBoolean(reader, "boolean refinement")),
+            5 => new ScalarType(ScalarTypeKind.Integer, TypeCodec.readInteger(reader)),
+            6 => new ScalarType(ScalarTypeKind.Float, TypeCodec.readFloat(reader)),
+            7 => new ScalarType(ScalarTypeKind.String, TypeCodec.readString(reader)),
+            8 => new ScalarType(ScalarTypeKind.ClassLikeString, TypeCodec.readClassLikeString(reader)),
+            default => throw new ProtocolViolationException(`Unknown analyzer scalar type kind ${kind}.`),
+        };
+    }
+
+    private static IntegerType readInteger(ValueReader reader)
+    {
+        const kind = reader.readU8();
+        if (kind == 1) {
+            const value = reader.readI64();
+
+            return new IntegerType(IntegerTypeKind.Literal, value, value);
+        }
+
+        return match (kind) {
+            2 => new IntegerType(IntegerTypeKind.From, reader.readI64()),
+            3 => new IntegerType(IntegerTypeKind.To, null, reader.readI64()),
+            4 => new IntegerType(IntegerTypeKind.Range, reader.readI64(), reader.readI64()),
+            5 => new IntegerType(IntegerTypeKind.General),
+            6 => new IntegerType(IntegerTypeKind.UnspecifiedLiteral),
+            default => throw new ProtocolViolationException(`Unknown analyzer integer type kind ${kind}.`),
+        };
+    }
+
+    private static FloatType readFloat(ValueReader reader)
+    {
+        const kind = reader.readU8();
+
+        return match (kind) {
+            1 => new FloatType(FloatTypeKind.General),
+            2 => new FloatType(FloatTypeKind.UnspecifiedLiteral),
+            3 => new FloatType(FloatTypeKind.Literal, reader.readF64()),
+            default => throw new ProtocolViolationException(`Unknown analyzer float type kind ${kind}.`),
+        };
+    }
+
+    private static StringType readString(ValueReader reader)
+    {
+        const literalKind = reader.readU8();
+        const literalValue = literalKind == 2 ? reader.readBytes() : null;
+        const bits = reader.readU8();
+        const kind = match (literalKind) {
+            0 => StringLiteralKind.General,
+            1 => StringLiteralKind.Unspecified,
+            2 => StringLiteralKind.Value,
+            default => throw new ProtocolViolationException(`Unknown string literal kind ${literalKind}.`),
+        };
+        const casing = reader.readU8();
+
+        return new StringType(
+            kind,
+            literalValue,
+            (bits & 1) != 0,
+            (bits & (1 << 1)) != 0,
+            (bits & (1 << 2)) != 0,
+            (bits & (1 << 3)) != 0,
+            match (casing) {
+                0 => StringCasing.Unspecified,
+                1 => StringCasing.Lowercase,
+                2 => StringCasing.Uppercase,
+                default => throw new ProtocolViolationException(`Unknown string casing ${casing}.`),
+            },
+        );
+    }
+
+    private static ClassLikeStringType readClassLikeString(ValueReader reader)
+    {
+        const variant = reader.readU8();
+        if (variant == 1) {
+            return new ClassLikeStringType(ClassLikeStringVariant.Any, TypeCodec.readClassLikeStringKind(reader));
+        }
+        if (variant == 2) {
+            const kind = TypeCodec.readClassLikeStringKind(reader);
+            const parameterName = reader.readBytes();
+            const definingEntity = TypeCodec.readGenericParent(reader);
+
+            return new ClassLikeStringType(
+                ClassLikeStringVariant.Generic,
+                kind,
+                parameterName: parameterName,
+                definingEntity: definingEntity,
+                constraint: TypeCodec.readAtomic(reader),
+            );
+        }
+        if (variant == 3) {
+            return new ClassLikeStringType(ClassLikeStringVariant.Literal, literal: reader.readBytes());
+        }
+        if (variant == 4) {
+            const kind = TypeCodec.readClassLikeStringKind(reader);
+
+            return new ClassLikeStringType(ClassLikeStringVariant.OfType, kind, constraint: TypeCodec.readAtomic(reader));
+        }
+
+        throw new ProtocolViolationException(`Unknown class-like string variant ${variant}.`);
+    }
+
+    private static CallableType readCallable(ValueReader reader)
+    {
+        const kind = reader.readU8();
+        if (kind == 2) {
+            return new CallableType(null, TypeCodec.readFunctionLikeIdentifier(reader));
+        }
+        if (kind != 1) {
+            throw new ProtocolViolationException(`Unknown callable type kind ${kind}.`);
+        }
+        const pure = reader.readBoolean();
+        const closure = reader.readBoolean();
+        const parameterCount = reader.readCount(TypeCodec.MAXIMUM_MEMBERS);
+        List<CallableParameter> parameters = [];
+        for (let index = 0; index < parameterCount; index++) {
+            const name = reader.readBoolean() ? reader.readBytes() : null;
+            const type = reader.readBoolean() ? TypeCodec.readUnion(reader) : null;
+            const closureThisType = reader.readBoolean() ? TypeCodec.readUnion(reader) : null;
+            const byReference = reader.readBoolean();
+            const variadic = reader.readBoolean();
+            parameters.add(new CallableParameter(name, type, closureThisType, byReference, variadic, reader.readBoolean()));
+        }
+        const returnType = reader.readBoolean() ? TypeCodec.readUnion(reader) : null;
+        const source = reader.readBoolean() ? TypeCodec.readFunctionLikeIdentifier(reader) : null;
+        const constraintCount = reader.readCount(TypeCodec.MAXIMUM_MEMBERS);
+        List<CallableConstraint> constraints = [];
+        for (let index = 0; index < constraintCount; index++) {
+            const nameCount = reader.readCount(TypeCodec.MAXIMUM_MEMBERS);
+            List<string> names = [];
+            for (let nameIndex = 0; nameIndex < nameCount; nameIndex++) {
+                names.add(reader.readBytes());
+            }
+            const inputType = TypeCodec.readUnion(reader);
+            constraints.add(new CallableConstraint(names, inputType, TypeCodec.readUnion(reader)));
+        }
+
+        return new CallableType(new CallableSignature(pure, closure, parameters, returnType, source, constraints), null);
+    }
+
+    private static MixedType readMixed(ValueReader reader)
+    {
+        const bits = reader.readU8();
+        const truthiness = reader.readU8();
+
+        return new MixedType((bits & 1) != 0, (bits & (1 << 1)) != 0, (bits & (1 << 2)) != 0, match (truthiness) {
+            0 => MixedTruthiness.Undetermined,
+            1 => MixedTruthiness.Truthy,
+            2 => MixedTruthiness.Falsy,
+            default => throw new ProtocolViolationException(`Unknown mixed truthiness ${truthiness}.`),
+        });
+    }
+
+    private static AtomicType readObject(ValueReader reader)
+    {
+        const kind = reader.readU8();
+
+        return match (kind) {
+            1 => new AnyObjectType(),
+            2 => new NamedObjectType(
+                reader.readBytes(),
+                TypeCodec.readOptionalTypes(reader),
+                TypeCodec.readOptionalVariances(reader),
+                reader.readBoolean(),
+                reader.readBoolean(),
+                TypeCodec.readOptionalAtomics(reader),
+                reader.readBoolean(),
+            ),
+            3 => new EnumType(reader.readBytes(), reader.readOptionalString()),
+            4 => TypeCodec.readObjectShape(reader),
+            5 => new ObjectWithMethodType(reader.readBytes(), TypeCodec.readOptionalAtomics(reader)),
+            6 => new ObjectWithPropertyType(reader.readBytes(), TypeCodec.readOptionalAtomics(reader)),
+            default => throw new ProtocolViolationException(`Unknown object type kind ${kind}.`),
+        };
+    }
+
+    private static ObjectShapeType readObjectShape(ValueReader reader)
+    {
+        const isSealed = reader.readBoolean();
+        const count = reader.readCount(TypeCodec.MAXIMUM_MEMBERS);
+        List<ObjectProperty> properties = [];
+        for (let index = 0; index < count; index++) {
+            const name = reader.readBytes();
+            const optional = reader.readBoolean();
+            properties.add(new ObjectProperty(name, optional, TypeCodec.readUnion(reader)));
+        }
+
+        return new ObjectShapeType(properties, isSealed);
+    }
+
+    private static AtomicType readArray(ValueReader reader)
+    {
+        const kind = reader.readU8();
+
+        return match (kind) {
+            1 => TypeCodec.readList(reader),
+            2 => TypeCodec.readKeyedArray(reader),
+            default => throw new ProtocolViolationException(`Unknown array type kind ${kind}.`),
+        };
+    }
+
+    private static ListType readList(ValueReader reader)
+    {
+        const elementType = TypeCodec.readUnion(reader);
+        List<ListElement>? elements = null;
+        if (reader.readBoolean()) {
+            const count = reader.readCount(TypeCodec.MAXIMUM_MEMBERS);
+            List<ListElement> read = [];
+            for (let index = 0; index < count; index++) {
+                const position = reader.readU64();
+                const optional = reader.readBoolean();
+                read.add(new ListElement(position, optional, TypeCodec.readUnion(reader)));
+            }
+            elements = read;
+        }
+        const knownCount = reader.readBoolean() ? reader.readU64() : null;
+
+        return new ListType(elementType, elements, knownCount, reader.readBoolean());
+    }
+
+    private static KeyedArrayType readKeyedArray(ValueReader reader)
+    {
+        List<ArrayItem>? items = null;
+        if (reader.readBoolean()) {
+            const count = reader.readCount(TypeCodec.MAXIMUM_MEMBERS);
+            List<ArrayItem> read = [];
+            for (let index = 0; index < count; index++) {
+                const key = TypeCodec.readArrayKey(reader);
+                const optional = reader.readBoolean();
+                read.add(new ArrayItem(key, optional, TypeCodec.readUnion(reader)));
+            }
+            items = read;
+        }
+        Type? keyType = null;
+        Type? valueType = null;
+        if (reader.readBoolean()) {
+            keyType = TypeCodec.readUnion(reader);
+            valueType = TypeCodec.readUnion(reader);
+        }
+
+        return new KeyedArrayType(items, keyType, valueType, reader.readBoolean());
+    }
+
+    private static ArrayKey readArrayKey(ValueReader reader)
+    {
+        const kind = reader.readU8();
+
+        return match (kind) {
+            1 => new ArrayKey(ArrayKeyKind.Integer, reader.readI64()),
+            2 => new ArrayKey(ArrayKeyKind.String, reader.readBytes()),
+            3 => new ArrayKey(ArrayKeyKind.ClassLikeConstant, reader.readBytes(), reader.readBytes()),
+            default => throw new ProtocolViolationException(`Unknown array key kind ${kind}.`),
+        };
+    }
+
+    private static ReferenceType readReference(ValueReader reader)
+    {
+        const kind = reader.readU8();
+        if (kind == 1) {
+            const name = reader.readBytes();
+            const parameters = TypeCodec.readOptionalTypes(reader);
+            const variances = TypeCodec.readOptionalVariances(reader);
+
+            return new ReferenceType(
+                ReferenceTypeKind.Symbol,
+                name,
+                parameters,
+                variances,
+                TypeCodec.readOptionalAtomics(reader),
+                null,
+                null,
+            );
+        }
+        if (kind != 2 && kind != 3) {
+            throw new ProtocolViolationException(`Unknown reference type kind ${kind}.`);
+        }
+        const name = kind == 2 ? reader.readBytes() : null;
+        const selector = reader.readU8();
+        const member = selector == 1 ? null : reader.readBytes();
+
+        return new ReferenceType(
+            kind == 2 ? ReferenceTypeKind.Member : ReferenceTypeKind.Global,
+            name,
+            null,
+            null,
+            null,
+            member,
+            match (selector) {
+                1 => ReferenceSelectorKind.Wildcard,
+                2 => ReferenceSelectorKind.Identifier,
+                3 => ReferenceSelectorKind.StartsWith,
+                4 => ReferenceSelectorKind.EndsWith,
+                default => throw new ProtocolViolationException(`Unknown reference selector kind ${selector}.`),
+            },
+        );
+    }
+
+    private static DerivedType readDerived(ValueReader reader)
+    {
+        const kind = reader.readU8();
+        if (kind == 5) {
+            const visibility = reader.readU8();
+            const known = match (visibility) {
+                0 => null,
+                1 => Visibility.Public,
+                2 => Visibility.Protected,
+                3 => Visibility.Private,
+                default => throw new ProtocolViolationException(`Unknown properties-of visibility ${visibility}.`),
+            };
+
+            return new DerivedType(DerivedTypeKind.PropertiesOf, [TypeCodec.readUnion(reader)], visibility: known);
+        }
+        if (kind == 9) {
+            const operand = TypeCodec.readUnion(reader);
+
+            return new DerivedType(DerivedTypeKind.Intersection, [operand], TypeCodec.readAtomics(reader));
+        }
+        const derivedKind = match (kind) {
+            1 => DerivedTypeKind.KeyOf,
+            2 => DerivedTypeKind.ValueOf,
+            3 => DerivedTypeKind.IntMask,
+            4 => DerivedTypeKind.IntMaskOf,
+            6 => DerivedTypeKind.IndexAccess,
+            7 => DerivedTypeKind.New,
+            8 => DerivedTypeKind.TemplateType,
+            default => throw new ProtocolViolationException(`Unknown derived type kind ${kind}.`),
+        };
+        const operandCount = match (kind) {
+            3 => -1,
+            6 => 2,
+            8 => 3,
+            default => 1,
+        };
+        if (operandCount < 0) {
+            return new DerivedType(derivedKind, TypeCodec.readTypes(reader));
+        }
+        List<Type> operands = [];
+        for (let index = 0; index < operandCount; index++) {
+            operands.add(TypeCodec.readUnion(reader));
+        }
+
+        return new DerivedType(derivedKind, operands);
+    }
+
+    private static ClassLikeStringKind readClassLikeStringKind(ValueReader reader)
+    {
+        const kind = reader.readU8();
+
+        return match (kind) {
+            1 => ClassLikeStringKind.ClassString,
+            2 => ClassLikeStringKind.Interface,
+            3 => ClassLikeStringKind.Enum,
+            4 => ClassLikeStringKind.Trait,
+            default => throw new ProtocolViolationException(`Unknown class-like string kind ${kind}.`),
+        };
+    }
+
+    private static GenericParent readGenericParent(ValueReader reader)
+    {
+        const kind = reader.readU8();
+        if (kind == 1) {
+            return new GenericParent(GenericParentKind.ClassLike, reader.readBytes());
+        }
+        if (kind == 2) {
+            const name = reader.readBytes();
+
+            return new GenericParent(GenericParentKind.FunctionLike, name, reader.readBytes());
+        }
+
+        throw new ProtocolViolationException(`Unknown generic parent kind ${kind}.`);
+    }
+
+    internal static FunctionLikeIdentifier readFunctionLikeIdentifier(ValueReader reader)
+    {
+        const kind = reader.readU8();
+        if (kind == 1) {
+            return new FunctionLikeIdentifier(FunctionLikeKind.Function, reader.readBytes());
+        }
+        if (kind == 3) {
+            return new FunctionLikeIdentifier(FunctionLikeKind.Closure, reader.readBytes());
+        }
+        if (kind != 2) {
+            throw new ProtocolViolationException(`Unknown function-like identifier kind ${kind}.`);
+        }
+        const className = reader.readBytes();
+        const name = reader.readBytes();
+        const rule = reader.readU8();
+        if ((rule & ~(TypeCodec.SHARP_CLASS | TypeCodec.EXACT_NAMES)) != 0) {
+            throw new ProtocolViolationException(`Unknown method identifier rule ${rule}.`);
+        }
+
+        return new FunctionLikeIdentifier(
+            FunctionLikeKind.Method,
+            name,
+            className,
+            (rule & TypeCodec.SHARP_CLASS) != 0,
+            (rule & TypeCodec.EXACT_NAMES) != 0,
+        );
+    }
+
+    private static List<Type>? readOptionalTypes(ValueReader reader) =>
+        reader.readBoolean() ? TypeCodec.readTypes(reader) : null;
+
+    private static List<Type> readTypes(ValueReader reader)
+    {
+        const count = reader.readCount(TypeCodec.MAXIMUM_MEMBERS);
+        List<Type> types = [];
+        for (let index = 0; index < count; index++) {
+            types.add(TypeCodec.readUnion(reader));
+        }
+
+        return types;
+    }
+
+    private static List<AtomicType>? readOptionalAtomics(ValueReader reader) =>
+        reader.readBoolean() ? TypeCodec.readAtomics(reader) : null;
+
+    private static List<AtomicType> readAtomics(ValueReader reader)
+    {
+        const count = reader.readCount(TypeCodec.MAXIMUM_MEMBERS);
+        List<AtomicType> types = [];
+        for (let index = 0; index < count; index++) {
+            types.add(TypeCodec.readAtomic(reader));
+        }
+
+        return types;
+    }
+
+    private static List<Variance>? readOptionalVariances(ValueReader reader)
+    {
+        if (!reader.readBoolean()) {
+            return null;
+        }
+        const count = reader.readCount(TypeCodec.MAXIMUM_MEMBERS);
+        List<Variance> variances = [];
+        for (let index = 0; index < count; index++) {
+            const variance = reader.readU8();
+            variances.add(match (variance) {
+                1 => Variance.Invariant,
+                2 => Variance.Covariant,
+                3 => Variance.Contravariant,
+                4 => Variance.Bivariant,
+                default => throw new ProtocolViolationException(`Unknown type variance ${variance}.`),
+            });
+        }
+
+        return variances;
+    }
+}

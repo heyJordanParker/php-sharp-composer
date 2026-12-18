@@ -1,0 +1,25 @@
+namespace Sharp.Analysis.Analyzer.Declaration;
+
+// What one function, closure or arrow function declaration states beyond its native signature. A named function is
+// found by its fully qualified name, and a closure or arrow function, whose `function` is empty, by the byte offset its
+// declaration starts at, as the scanner names it.
+public struct FunctionLikeRefinement
+{
+    public FunctionLikeRefinement(
+        public string file { get; },
+        public string function { get; },
+        public SignatureRefinement signature { get; },
+        public List<RefinementIssue> issues { get; } = [],
+        public int? declaredAt { get; } = null,
+    )
+    {
+        if (file.isEmpty() || function.isEmpty() == (declaredAt == null)) {
+            throw new ArgumentException(
+                "A function-like refinement must name its file and either its function or where a closure starts.",
+            );
+        }
+        if (signature.receiver != null && declaredAt == null) {
+            throw new ArgumentException("Only a closure or arrow function declares the `$this` it runs with.", "signature");
+        }
+    }
+}

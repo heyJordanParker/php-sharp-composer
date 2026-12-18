@@ -1,0 +1,15 @@
+namespace Sharp.Analysis.Types;
+
+// The form of a type derived from other types.
+public enum DerivedTypeKind
+{
+    case KeyOf;
+    case ValueOf;
+    case IntMask;
+    case IntMaskOf;
+    case PropertiesOf;
+    case IndexAccess;
+    case New;
+    case TemplateType;
+    case Intersection;
+}

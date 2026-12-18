@@ -1,0 +1,94 @@
+namespace Sharp.Analysis.Reporting;
+
+import Sharp.Analysis.SourceLocation;
+import Sharp.Analysis.Span;
+
+// A diagnostic reported by an extension.
+public struct Issue
+{
+    private Issue(
+        public string message { get; },
+        public List<string> notes { get; },
+        public string? help { get; },
+        public string? link { get; },
+        public List<Annotation> annotations { get; },
+        public List<TextEdit> edits { get; },
+    ) {}
+
+    public static Issue new(string message, Span primarySpan, string? annotationMessage = null) =>
+        new Issue(
+            Issue.filled(message, "An issue message cannot be empty."),
+            [],
+            null,
+            null,
+            [new Annotation(AnnotationKind.Primary, primarySpan, annotationMessage)],
+            [],
+        );
+
+    public static Issue at(string message, SourceLocation location, string? annotationMessage = null) =>
+        new Issue(
+            Issue.filled(message, "An issue message cannot be empty."),
+            [],
+            null,
+            null,
+            [new Annotation(AnnotationKind.Primary, location.span, annotationMessage, location.file)],
+            [],
+        );
+
+    public Issue withNote(string note) =>
+        new Issue(
+            this.message,
+            [...this.notes, Issue.filled(note, "An issue note cannot be empty.")],
+            this.help,
+            this.link,
+            this.annotations,
+            this.edits,
+        );
+
+    public Issue withHelp(string help) =>
+        new Issue(
+            this.message,
+            this.notes,
+            Issue.filled(help, "Issue help cannot be empty."),
+            this.link,
+            this.annotations,
+            this.edits,
+        );
+
+    public Issue withLink(string link) =>
+        new Issue(
+            this.message,
+            this.notes,
+            this.help,
+            Issue.filled(link, "An issue link cannot be empty."),
+            this.annotations,
+            this.edits,
+        );
+
+    public Issue withSecondaryAnnotation(Span span, string? message = null) =>
+        new Issue(
+            this.message,
+            this.notes,
+            this.help,
+            this.link,
+            [...this.annotations, new Annotation(AnnotationKind.Secondary, span, message)],
+            this.edits,
+        );
+
+    public Issue withSecondaryLocation(SourceLocation location, string? message = null) =>
+        new Issue(
+            this.message,
+            this.notes,
+            this.help,
+            this.link,
+            [...this.annotations, new Annotation(AnnotationKind.Secondary, location.span, message, location.file)],
+            this.edits,
+        );
+
+    public Issue withEdit(TextEdit edit) =>
+        new Issue(this.message, this.notes, this.help, this.link, this.annotations, [...this.edits, edit]);
+
+    // `text`, refused with `refusal` when it is empty.
+    private static string filled(string text, string refusal) =>
+        text.isEmpty() ? throw new ArgumentException(refusal) : text;
+}

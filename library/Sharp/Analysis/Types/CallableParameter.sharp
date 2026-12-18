@@ -1,0 +1,22 @@
+namespace Sharp.Analysis.Types;
+
+import Sharp.Analysis.DefinitionName;
+import Sharp.Analysis.Type;
+
+// A parameter of a callable signature.
+public struct CallableParameter
+{
+    public CallableParameter(
+        public string? name { get; } = null,
+        public Type? type { get; } = null,
+        public Type? closureThisType { get; } = null,
+        public bool byReference { get; } = false,
+        public bool variadic { get; } = false,
+        public bool hasDefault { get; } = false,
+    )
+    {
+        if (name != null) {
+            DefinitionName.assertVariable(name, "A callable parameter name");
+        }
+    }
+}

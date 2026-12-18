@@ -1,0 +1,10 @@
+namespace Sharp.Analysis.Types;
+
+public struct ResourceType : AtomicType
+{
+    public ResourceType(
+        public bool? closed { get; },
+    ) {}
+
+    public string toString() => "resource";
+}

@@ -1,0 +1,9 @@
+namespace Sharp.Analysis.Analyzer;
+
+// The source form of an invocation a provider is asked about.
+public enum InvocationKind
+{
+    case Function;
+    case InstanceMethod;
+    case StaticMethod;
+}

@@ -1,0 +1,1145 @@
+namespace Sharp.Analysis;
+
+import Sharp.Analysis.Analyzer.AfterAnalysisContext;
+import Sharp.Analysis.Analyzer.AfterFileAnalysisContext;
+import Sharp.Analysis.Analyzer.AssertionProviderContext;
+import Sharp.Analysis.Analyzer.BeforeAnalysisContext;
+import Sharp.Analysis.Analyzer.CallForwardingProvider;
+import Sharp.Analysis.Analyzer.CallForwardingProviderContext;
+import Sharp.Analysis.Analyzer.CallableSignatureProvider;
+import Sharp.Analysis.Analyzer.CallableSignatureProviderContext;
+import Sharp.Analysis.Analyzer.ClassInitializerProvider;
+import Sharp.Analysis.Analyzer.ClassInitializerProviderContext;
+import Sharp.Analysis.Analyzer.ClassLikeAnalysisHook;
+import Sharp.Analysis.Analyzer.ClassLikeTarget;
+import Sharp.Analysis.Analyzer.Codebase;
+import Sharp.Analysis.Analyzer.CodebaseScanContext;
+import Sharp.Analysis.Analyzer.CodebaseScanHook;
+import Sharp.Analysis.Analyzer.EffectiveCallableSignature;
+import Sharp.Analysis.Analyzer.FileAnalysis;
+import Sharp.Analysis.Analyzer.FileAnalysisRequirement;
+import Sharp.Analysis.Analyzer.ForwardedCall;
+import Sharp.Analysis.Analyzer.FunctionAssertionProvider;
+import Sharp.Analysis.Analyzer.FunctionReturnTypeProvider;
+import Sharp.Analysis.Analyzer.InitializationContext;
+import Sharp.Analysis.Analyzer.InvocationAssertions;
+import Sharp.Analysis.Analyzer.InvocationKind;
+import Sharp.Analysis.Analyzer.IssueFilterContext;
+import Sharp.Analysis.Analyzer.IssueFilterDecision;
+import Sharp.Analysis.Analyzer.IssueFilterHook;
+import Sharp.Analysis.Analyzer.Metadata.MemberIdentifier;
+import Sharp.Analysis.Analyzer.MethodAssertionProvider;
+import Sharp.Analysis.Analyzer.MethodCallAnalysisHook;
+import Sharp.Analysis.Analyzer.MethodReturnTypeProvider;
+import Sharp.Analysis.Analyzer.MethodTarget;
+import Sharp.Analysis.Analyzer.NodeAnalysisContext;
+import Sharp.Analysis.Analyzer.NodeAnalysisHook;
+import Sharp.Analysis.Analyzer.ProjectAnalysis;
+import Sharp.Analysis.Analyzer.PropertyInitializationProvider;
+import Sharp.Analysis.Analyzer.PropertyInitializationProviderContext;
+import Sharp.Analysis.Analyzer.PropertyType;
+import Sharp.Analysis.Analyzer.PropertyTypeProvider;
+import Sharp.Analysis.Analyzer.PropertyTypeProviderContext;
+import Sharp.Analysis.Analyzer.ReferenceKind;
+import Sharp.Analysis.Analyzer.ReferenceOrigin;
+import Sharp.Analysis.Analyzer.ReferenceRegistry;
+import Sharp.Analysis.Analyzer.ReturnTypeProviderContext;
+import Sharp.Analysis.Analyzer.TargetedAnalysisHook;
+import Sharp.Analysis.Analyzer.TargetedProvider;
+import Sharp.Analysis.Analyzer.TypeComparator;
+import Sharp.Analysis.Linter.LintContext;
+import Sharp.Analysis.Reporting.Issue;
+import Sharp.Analysis.Reporting.Level;
+import Sharp.Analysis.Syntax.NodeKind;
+
+// Serves one or more mago extensions from the file of an extension host, which mago runs in the interpreter of each
+// analysis thread.
+public class Worker
+{
+    private List<Extension> extensions;
+
+    private List<RegisteredRule> rules;
+
+    private List<RegisteredPlugin> analyzerPlugins;
+
+    private List<int> workerReducerIndices;
+
+    private List<RegisteredTargetedCallback> functionReturnTypeProviders;
+
+    private List<RegisteredTargetedCallback> methodReturnTypeProviders;
+
+    private List<RegisteredTargetedCallback> functionAssertionProviders;
+
+    private List<RegisteredTargetedCallback> methodAssertionProviders;
+
+    private List<RegisteredTargetedCallback> propertyTypeProviders;
+
+    private List<RegisteredTargetedCallback> propertyInitializationProviders;
+
+    private List<RegisteredTargetedCallback> classInitializerProviders;
+
+    private List<RegisteredTargetedCallback> callForwardingProviders;
+
+    private List<RegisteredTargetedCallback> issueFilterHooks;
+
+    private List<RegisteredTargetedCallback> codebaseScanHooks;
+
+    // The identifiers of the plugins that register a provider. A provider may answer from anything its plugin read, in
+    // any callback, so what such a plugin reads can change the analyzed code.
+    private List<string> pluginsWithProviders;
+
+    private List<int> activeRuleIndices = [];
+
+    private Map<string, List<RegisteredRule>> activeRulesByNodeKind = [:];
+
+    private List<NodeKind> nodeKinds = [];
+
+    private PHPVersion phpVersion = new PHPVersion(0);
+
+    // The analysis generation of the request mago sent last.
+    private int generation = 0;
+
+    // What the callbacks of the request being served report, each with the index of its rule or plugin, and for a
+    // plugin the file whose hooks reported it.
+    private List<[int, Issue]> lintIssues = [];
+
+    private List<[int, ReportedPluginIssue, string?]> pluginIssues = [];
+
+    private List<[int, string|MemberIdentifier|ReferenceOrigin, string|MemberIdentifier, ReferenceKind, string?]> references = [];
+
+    public Worker(Extension extension, Extension ...additionalExtensions)
+    {
+        const extensions = [extension, ...additionalExtensions];
+        Map<string, bool> extensionIdentifiers = [:];
+        Map<string, bool> ruleCodes = [:];
+        List<RegisteredRule> rules = [];
+        Map<string, string> pluginSelectors = [:];
+        List<RegisteredPlugin> registeredPlugins = [];
+        List<RegisteredTargetedCallback> functionProviders = [];
+        List<RegisteredTargetedCallback> methodProviders = [];
+        List<RegisteredTargetedCallback> functionAssertionProviders = [];
+        List<RegisteredTargetedCallback> methodAssertionProviders = [];
+        List<RegisteredTargetedCallback> propertyProviders = [];
+        List<RegisteredTargetedCallback> propertyInitializationProviders = [];
+        List<RegisteredTargetedCallback> classInitializerProviders = [];
+        List<RegisteredTargetedCallback> callForwardingProviders = [];
+        List<RegisteredTargetedCallback> issueFilterHooks = [];
+        List<RegisteredTargetedCallback> codebaseScanHooks = [];
+        List<RegisteredTargetedCallback> nodeAnalysisHooks = [];
+        List<RegisteredTargetedCallback> methodCallAnalysisHooks = [];
+        List<RegisteredTargetedCallback> classLikeAnalysisHooks = [];
+        List<string> pluginsWithProviders = [];
+        List<int> workerReducerIndices = [];
+        for (let extensionIndex = 0; extensionIndex < extensions.count(); extensionIndex++) {
+            const registeredExtension = extensions[extensionIndex];
+            const normalizedExtensionIdentifier = registeredExtension.identifier.lowercase();
+            if (extensionIdentifiers.has(normalizedExtensionIdentifier)) {
+                throw new ArgumentException(`Extension \`${registeredExtension.identifier}\` is registered more than once.`);
+            }
+            extensionIdentifiers[normalizedExtensionIdentifier] = true;
+            if (registeredExtension.workerReducer != null) {
+                workerReducerIndices.add(extensionIndex);
+            }
+            for (const rule of registeredExtension.linterRules) {
+                const definition = rule.definition;
+                if (ruleCodes.has(definition.code)) {
+                    throw new ArgumentException(
+                        `Linter rule \`${definition.code}\` is registered by more than one extension.`,
+                    );
+                }
+                ruleCodes[definition.code] = true;
+                const ruleIndex = rules.count();
+                if (ruleIndex > 65_535) {
+                    throw new ArgumentException("A worker cannot register more than 65,536 linter rules.");
+                }
+                rules.add(new RegisteredRule(ruleIndex, rule, definition));
+            }
+            for (const plugin of registeredExtension.analyzerPlugins) {
+                const definition = plugin.definition;
+                const pluginIdentifier = definition.identifier;
+                for (const selector of [pluginIdentifier, ...definition.aliases]) {
+                    const normalizedSelector = selector.lowercase();
+                    const first = pluginSelectors[normalizedSelector] ?? null;
+                    if (first != null) {
+                        throw new ArgumentException(
+                            `Analyzer plugin selector \`${selector}\` is shared by plugins \`${first}\` and \`${pluginIdentifier}\`.`,
+                        );
+                    }
+                    pluginSelectors[normalizedSelector] = pluginIdentifier;
+                }
+                const registry = new RecordingPluginRegistry();
+                plugin.register(registry);
+                const registeredFunctionProviders = Worker.registerTargetedCallbacks(
+                    registry.functionReturnTypeProviders,
+                    functionProviders.count(),
+                    pluginIdentifier,
+                    "function return-type provider",
+                );
+                functionProviders = [...functionProviders, ...registeredFunctionProviders];
+                const registeredMethodProviders = Worker.registerTargetedCallbacks(
+                    registry.methodReturnTypeProviders,
+                    methodProviders.count(),
+                    pluginIdentifier,
+                    "method return-type provider",
+                );
+                methodProviders = [...methodProviders, ...registeredMethodProviders];
+                const registeredFunctionAssertionProviders = Worker.registerTargetedCallbacks(
+                    registry.functionAssertionProviders,
+                    functionAssertionProviders.count(),
+                    pluginIdentifier,
+                    "function assertion provider",
+                );
+                functionAssertionProviders = [...functionAssertionProviders, ...registeredFunctionAssertionProviders];
+                const registeredMethodAssertionProviders = Worker.registerTargetedCallbacks(
+                    registry.methodAssertionProviders,
+                    methodAssertionProviders.count(),
+                    pluginIdentifier,
+                    "method assertion provider",
+                );
+                methodAssertionProviders = [...methodAssertionProviders, ...registeredMethodAssertionProviders];
+                const registeredPropertyProviders = Worker.registerTargetedCallbacks(
+                    registry.propertyTypeProviders,
+                    propertyProviders.count(),
+                    pluginIdentifier,
+                    "property type provider",
+                );
+                propertyProviders = [...propertyProviders, ...registeredPropertyProviders];
+                const registeredPropertyInitializationProviders = Worker.registerTargetedCallbacks(
+                    registry.propertyInitializationProviders,
+                    propertyInitializationProviders.count(),
+                    pluginIdentifier,
+                    "property initialization provider",
+                );
+                propertyInitializationProviders = [
+                    ...propertyInitializationProviders,
+                    ...registeredPropertyInitializationProviders,
+                ];
+                const registeredClassInitializerProviders = Worker.registerTargetedCallbacks(
+                    registry.classInitializerProviders,
+                    classInitializerProviders.count(),
+                    pluginIdentifier,
+                    "class initializer provider",
+                );
+                classInitializerProviders = [...classInitializerProviders, ...registeredClassInitializerProviders];
+                const registeredCallForwardingProviders = Worker.registerTargetedCallbacks(
+                    registry.callForwardingProviders,
+                    callForwardingProviders.count(),
+                    pluginIdentifier,
+                    "call forwarding provider",
+                );
+                callForwardingProviders = [...callForwardingProviders, ...registeredCallForwardingProviders];
+                List<RegisteredTargetedCallback> registeredIssueFilterHooks = [];
+                for (const hook of registry.issueFilterHooks) {
+                    const codes = hook.codes;
+                    if (codes.isEmpty()) {
+                        throw new ArgumentException(`An issue-filter hook in \`${pluginIdentifier}\` has no target codes.`);
+                    }
+                    Map<string, bool> seenCodes = [:];
+                    for (const code of codes) {
+                        if (seenCodes.has(code)) {
+                            throw new ArgumentException(
+                                `An issue-filter hook in \`${pluginIdentifier}\` targets issue code \`${code}\` more than once.`,
+                            );
+                        }
+                        seenCodes[code] = true;
+                    }
+                    const hookIndex = issueFilterHooks.count();
+                    if (hookIndex > 65_535) {
+                        throw new ArgumentException("A worker cannot register more than 65,536 analyzer issue-filter hooks.");
+                    }
+                    const registeredHook = new RegisteredTargetedCallback(hookIndex, pluginIdentifier, hook, codes);
+                    issueFilterHooks.add(registeredHook);
+                    registeredIssueFilterHooks.add(registeredHook);
+                }
+                const registeredCodebaseScanHooks = Worker.registerTargetedCallbacks(
+                    registry.codebaseScanHooks,
+                    codebaseScanHooks.count(),
+                    pluginIdentifier,
+                    "codebase-scan hook",
+                    target => {
+                        const pattern = target as string ?? "";
+                        if (pattern.isEmpty() || pattern.contains("\0")) {
+                            throw new ArgumentException("A codebase-scan target must be non-empty and cannot contain NUL.");
+                        }
+
+                        return pattern;
+                    },
+                );
+                codebaseScanHooks = [...codebaseScanHooks, ...registeredCodebaseScanHooks];
+                const registeredNodeAnalysisHooks = Worker.registerTargetedCallbacks(
+                    registry.nodeAnalysisHooks,
+                    nodeAnalysisHooks.count(),
+                    pluginIdentifier,
+                    "analyzer node-analysis hook",
+                    target => (target as NodeKind)?.value ?? "",
+                );
+                nodeAnalysisHooks = [...nodeAnalysisHooks, ...registeredNodeAnalysisHooks];
+                Map<string, List<RegisteredTargetedCallback>> registeredNodeAnalysisHooksByNodeKind = [:];
+                for (const registeredHook of registeredNodeAnalysisHooks) {
+                    for (const target of registeredHook.targets) {
+                        const kind = (target as NodeKind)?.value ?? "";
+                        registeredNodeAnalysisHooksByNodeKind[kind] = [
+                            ...(registeredNodeAnalysisHooksByNodeKind[kind] ?? []),
+                            registeredHook,
+                        ];
+                    }
+                }
+                // A hook's targets name class-likes and methods as written, since the worker knows no class's rule:
+                // `Box::open` and `Box::Open` are two methods of a class with exact names, and the PHP# `Demo\Order`
+                // and `Demo\ORDER` two class-likes, spec section 24. mago matches each by the codebase's keys.
+                const registeredMethodCallAnalysisHooks = Worker.registerTargetedCallbacks(
+                    registry.methodCallAnalysisHooks,
+                    methodCallAnalysisHooks.count(),
+                    pluginIdentifier,
+                    "analyzer method-call analysis hook",
+                    target => target is MethodTarget method ? `${method.className}::${method.method}` : "",
+                );
+                methodCallAnalysisHooks = [...methodCallAnalysisHooks, ...registeredMethodCallAnalysisHooks];
+                Map<int, RegisteredTargetedCallback> registeredMethodCallAnalysisHooksByIndex = [:];
+                for (const registeredHook of registeredMethodCallAnalysisHooks) {
+                    registeredMethodCallAnalysisHooksByIndex[registeredHook.index] = registeredHook;
+                }
+                const registeredClassLikeAnalysisHooks = Worker.registerTargetedCallbacks(
+                    registry.classLikeAnalysisHooks,
+                    classLikeAnalysisHooks.count(),
+                    pluginIdentifier,
+                    "analyzer class-like analysis hook",
+                    target => target is ClassLikeTarget classLike ? classLike.ancestor : "",
+                );
+                classLikeAnalysisHooks = [...classLikeAnalysisHooks, ...registeredClassLikeAnalysisHooks];
+                Map<int, RegisteredTargetedCallback> registeredClassLikeAnalysisHooksByIndex = [:];
+                for (const registeredHook of registeredClassLikeAnalysisHooks) {
+                    registeredClassLikeAnalysisHooksByIndex[registeredHook.index] = registeredHook;
+                }
+                registeredPlugins.add(new RegisteredPlugin(
+                    registeredPlugins.count(),
+                    registeredExtension.identifier,
+                    plugin,
+                    definition,
+                    registeredFunctionProviders,
+                    registeredMethodProviders,
+                    registeredFunctionAssertionProviders,
+                    registeredMethodAssertionProviders,
+                    registeredPropertyProviders,
+                    registeredPropertyInitializationProviders,
+                    registeredClassInitializerProviders,
+                    registry.entryPoints,
+                    registry.attributedEntryPoints,
+                    registeredIssueFilterHooks,
+                    registry.initializationHooks,
+                    registeredCodebaseScanHooks,
+                    registry.beforeAnalysisHooks,
+                    registry.afterFileAnalysisHooks,
+                    registeredNodeAnalysisHooks,
+                    registeredNodeAnalysisHooksByNodeKind,
+                    registeredMethodCallAnalysisHooks,
+                    registeredMethodCallAnalysisHooksByIndex,
+                    registeredClassLikeAnalysisHooks,
+                    registeredClassLikeAnalysisHooksByIndex,
+                    registry.afterAnalysisHooks,
+                    registeredCallForwardingProviders,
+                ));
+                const providers = [
+                    ...registeredFunctionProviders,
+                    ...registeredMethodProviders,
+                    ...registeredFunctionAssertionProviders,
+                    ...registeredMethodAssertionProviders,
+                    ...registeredPropertyProviders,
+                    ...registeredPropertyInitializationProviders,
+                    ...registeredClassInitializerProviders,
+                    ...registeredCallForwardingProviders,
+                ];
+                if (!providers.isEmpty() && !pluginsWithProviders.contains(pluginIdentifier)) {
+                    pluginsWithProviders.add(pluginIdentifier);
+                }
+            }
+        }
+        this.extensions = extensions;
+        this.rules = rules;
+        this.analyzerPlugins = registeredPlugins;
+        this.workerReducerIndices = workerReducerIndices;
+        this.functionReturnTypeProviders = functionProviders;
+        this.methodReturnTypeProviders = methodProviders;
+        this.functionAssertionProviders = functionAssertionProviders;
+        this.methodAssertionProviders = methodAssertionProviders;
+        this.propertyTypeProviders = propertyProviders;
+        this.propertyInitializationProviders = propertyInitializationProviders;
+        this.classInitializerProviders = classInitializerProviders;
+        this.callForwardingProviders = callForwardingProviders;
+        this.issueFilterHooks = issueFilterHooks;
+        this.codebaseScanHooks = codebaseScanHooks;
+        this.pluginsWithProviders = pluginsWithProviders;
+    }
+
+    // Registers each of `callbacks`, a `kind` of `plugin`, at the indices from `start`. `targetKey` names a target, so
+    // a callback that names one twice is refused.
+    private static List<RegisteredTargetedCallback> registerTargetedCallbacks(
+        List<Object> callbacks,
+        int start,
+        string plugin,
+        string kind,
+        Function<string(Any?)>? targetKey = null,
+    )
+    {
+        List<RegisteredTargetedCallback> registered = [];
+        for (const callback of callbacks) {
+            List<FileAnalysisRequirement> requirements = [];
+            if (callback is NodeAnalysisHook nodeHook) {
+                requirements = nodeHook.requirements;
+            } else if (callback is MethodCallAnalysisHook methodCallHook) {
+                requirements = methodCallHook.requirements;
+            } else if (callback is ClassLikeAnalysisHook classLikeHook) {
+                requirements = classLikeHook.requirements;
+            }
+            List<Any?> targets = callback is TargetedProvider<Object> provider
+                ? provider.targets
+                : (callback is TargetedAnalysisHook<Object> analysisHook
+                    ? analysisHook.targets
+                    : (callback is CodebaseScanHook scanHook ? scanHook.targets : []));
+            if (targets.isEmpty()) {
+                throw new ArgumentException(`A ${kind} in \`${plugin}\` has no targets.`);
+            }
+            if (targetKey != null) {
+                Map<string, bool> seen = [:];
+                for (const target of targets) {
+                    const key = targetKey(target);
+                    if (seen.has(key)) {
+                        throw new ArgumentException(`A ${kind} in \`${plugin}\` targets \`${key}\` more than once.`);
+                    }
+                    seen[key] = true;
+                }
+            }
+            Map<string, bool> seenRequirements = [:];
+            for (const requirement of requirements) {
+                if (seenRequirements.has(requirement.name)) {
+                    throw new ArgumentException(`A ${kind} in \`${plugin}\` requests \`${requirement.name}\` more than once.`);
+                }
+                seenRequirements[requirement.name] = true;
+            }
+            const index = start + registered.count();
+            if (index > 65_535) {
+                throw new ArgumentException(`A worker cannot register more than 65,536 ${kind}s.`);
+            }
+            registered.add(new RegisteredTargetedCallback(index, plugin, callback, targets, requirements));
+        }
+
+        return registered;
+    }
+
+    // Registers this worker with mago, which runs the host's file in each analysis thread's interpreter and calls the
+    // worker there, one request at a time. Throws `ProtocolViolationException` when the file runs outside mago.
+    public void run()
+    {
+        if (!global.function_exists("Mago\\Engine\\ask")) {
+            throw new ProtocolViolationException(
+                "A worker runs inside mago: name its file as an extension host's `file` in composer.json's extra.sharp.extension-hosts, and run mago.",
+            );
+        }
+        Hosts.register(this);
+    }
+
+    // Serves one request of mago's, a list of values, and gives the response, a list of values too.
+    internal List<Any?> handleRequest(List<Any?> payload)
+    {
+        const name = payload.getOrNull(0);
+        if (name != AnalyzerProtocol.NAME && name != LinterProtocol.NAME && name != WorkerProtocol.NAME) {
+            throw new ProtocolViolationException("Unknown mago extension capability protocol.");
+        }
+        try {
+            if (name == AnalyzerProtocol.NAME) {
+                const [kind, reader] = AnalyzerProtocol.readRequest(payload);
+
+                return this.handleAnalyzerRequest(kind, reader);
+            }
+            if (name == LinterProtocol.NAME) {
+                const [kind, reader] = LinterProtocol.readRequest(payload);
+
+                return this.handleLinterRequest(kind, reader);
+            }
+            const [kind, reader] = WorkerProtocol.readRequest(payload);
+
+            return this.handleWorkerRequest(kind, reader);
+        } catch (ProtocolViolationException exception) {
+            throw this.unreadable(exception);
+        }
+    }
+
+    // The error for a request of mago's that `exception` says this worker can't read, which names its extensions.
+    private ProtocolViolationException unreadable(ProtocolViolationException exception)
+    {
+        const extensions = this.extensions.map(extension => `\`${extension.identifier}\``).join(", ");
+
+        return new ProtocolViolationException(
+            `The worker of ${extensions} can't read mago's request: ${exception.getMessage()}`,
+            exception,
+        );
+    }
+
+    private List<Any?> handleWorkerRequest(int kind, ValueReader reader)
+    {
+        if (kind == WorkerProtocol.CLASS_LOADS_REQUEST) {
+            return WorkerProtocol.writeClassLoadsResponse(Hosts.classLoads().holdsAny(WorkerProtocol.readClassLoadsRequest(reader)));
+        }
+        if (kind == WorkerProtocol.COLLECT_REQUEST) {
+            reader.finish();
+            Map<int, string> payloads = [:];
+            for (const extensionIndex of this.workerReducerIndices) {
+                const extension = this.extensions[extensionIndex];
+                HostClient.progress(`the worker reducer of extension \`${extension.identifier}\``);
+                try {
+                    payloads[extensionIndex] = extension.workerReducer?.collect() ?? "";
+                } catch (Exception exception) {
+                    throw new ProtocolViolationException(
+                        `Worker reducer for extension \`${extension.identifier}\` failed to collect: ${exception.getMessage()}`,
+                        exception,
+                    );
+                }
+            }
+
+            return WorkerProtocol.writeCollectResponse(payloads);
+        }
+        const payloadsByExtension = WorkerProtocol.readReduceRequest(reader, this.workerReducerIndices);
+        List<[int, ReportedPluginIssue]> reported = [];
+        for (const extensionIndex of this.workerReducerIndices) {
+            const extension = this.extensions[extensionIndex];
+            HostClient.progress(`the worker reducer of extension \`${extension.identifier}\``);
+            const context = new WorkerReductionContext(
+                payloadsByExtension[extensionIndex] ?? [],
+                (level, code, issue) => { this.pluginIssues.add([extensionIndex, new ReportedPluginIssue(level, code, issue), null]); },
+            );
+            try {
+                extension.workerReducer?.reduce(context);
+            } catch (Exception exception) {
+                throw new ProtocolViolationException(
+                    `Worker reducer for extension \`${extension.identifier}\` failed to reduce: ${exception.getMessage()}`,
+                    exception,
+                );
+            }
+        }
+        for (const entry of this.takePluginIssues()) {
+            const [extensionIndex, issue, file] = entry;
+            reported.add([extensionIndex, issue]);
+        }
+
+        return WorkerProtocol.writeReduceResponse(AnalyzerProtocol.writeReducedIssues(reported));
+    }
+
+    private List<[int, ReportedPluginIssue, string?]> takePluginIssues()
+    {
+        const taken = this.pluginIssues;
+        this.pluginIssues = [];
+
+        return taken;
+    }
+
+    private List<Any?> handleLinterRequest(int kind, ValueReader reader)
+    {
+        if (kind == LinterProtocol.DESCRIBE_REQUEST) {
+            const [phpVersion, nodeKinds] = LinterProtocol.readDescribeRequest(reader);
+            this.phpVersion = phpVersion;
+            this.nodeKinds = nodeKinds;
+
+            return LinterProtocol.writeDescribeResponse(this.extensions);
+        }
+        if (kind != LinterProtocol.LINT_FILE_REQUEST) {
+            throw new ProtocolViolationException(`Unknown linter request kind ${kind}.`);
+        }
+        const ruleTimes = reader.readBoolean() ? new RuleTimes() : null;
+        const request = LinterProtocol.readLintRequest(reader, this.phpVersion, this.nodeKinds);
+        if (request.activeRules != this.activeRuleIndices) {
+            Map<string, List<RegisteredRule>> activeRulesByNodeKind = [:];
+            for (const ruleIndex of request.activeRules) {
+                const registeredRule = this.rules.getOrNull(ruleIndex)
+                    ?? throw new ProtocolViolationException(`mago requested unregistered linter rule index ${ruleIndex}.`);
+                for (const target of registeredRule.definition.targets) {
+                    activeRulesByNodeKind[target.value] = [...(activeRulesByNodeKind[target.value] ?? []), registeredRule];
+                }
+            }
+            this.activeRuleIndices = request.activeRules;
+            this.activeRulesByNodeKind = activeRulesByNodeKind;
+        }
+        this.lintIssues = [];
+        for (const node of request.file.targetNodes()) {
+            for (const registeredRule of this.activeRulesByNodeKind[node.kind.value] ?? []) {
+                const context = new LintContext(
+                    request.file,
+                    node,
+                    issue => { this.lintIssues.add([registeredRule.index, issue]); },
+                );
+                try {
+                    ruleTimes?.start();
+                    registeredRule.rule.lint(context);
+                    ruleTimes?.stop(registeredRule.rule, "lint", null);
+                } catch (Exception exception) {
+                    throw new ProtocolViolationException(
+                        `Linter rule \`${registeredRule.definition.code}\` failed: ${exception.getMessage()}`,
+                        exception,
+                    );
+                }
+            }
+        }
+        const issues = this.lintIssues;
+        this.lintIssues = [];
+
+        return LinterProtocol.writeLintResponse(issues, ruleTimes);
+    }
+
+    private List<Any?> handleAnalyzerRequest(int kind, ValueReader reader)
+    {
+        if (kind == AnalyzerProtocol.DESCRIBE_REQUEST) {
+            const [phpVersion, nodeKinds] = AnalyzerProtocol.readDescribeRequest(reader);
+            this.phpVersion = phpVersion;
+            this.nodeKinds = nodeKinds;
+
+            return AnalyzerProtocol.writeDescribeResponse(this.extensions, this.analyzerPlugins);
+        }
+        if (kind == AnalyzerProtocol.INITIALIZE_REQUEST) {
+            return this.handleAnalyzerInitialization(reader);
+        }
+        if (kind == AnalyzerProtocol.CODEBASE_SCAN_REQUEST) {
+            return this.handleCodebaseScanRequest(reader);
+        }
+        const ruleTimes = reader.readBoolean() ? new RuleTimes() : null;
+        if (
+            kind == AnalyzerProtocol.BEFORE_ANALYSIS_REQUEST
+            || kind == AnalyzerProtocol.AFTER_FILE_ANALYSIS_REQUEST
+            || kind == AnalyzerProtocol.AFTER_ANALYSIS_REQUEST
+            || kind == AnalyzerProtocol.AFTER_FILE_ANALYSIS_BATCH_REQUEST
+        ) {
+            return this.handleAnalyzerLifecycleRequest(kind, reader, ruleTimes);
+        }
+        const issueReads = new CodebaseReads();
+        const codeReads = new CodebaseReads();
+        const response = this.handleProviderRequest(kind, reader, issueReads, codeReads, ruleTimes);
+        const classLoads = Hosts.classLoads();
+
+        return AnalyzerProtocol.withCodebaseReads(
+            response,
+            Hosts.sentReads(),
+            this.generation,
+            issueReads,
+            codeReads,
+            classLoads,
+            ruleTimes,
+        );
+    }
+
+    // Answers a provider or issue-filter request, recording every codebase read it makes for the file mago is
+    // analyzing: in `codeReads` when the plugin that made it registers a provider, as every provider's plugin does, and
+    // in `issueReads` otherwise.
+    private List<Any?> handleProviderRequest(
+        int kind,
+        ValueReader reader,
+        CodebaseReads issueReads,
+        CodebaseReads codeReads,
+        RuleTimes? ruleTimes,
+    )
+    {
+        const recordCode = (int operation, int argument, List<string> names) => codeReads.recordAll(operation, argument, names);
+        const recordIssue = (int operation, int argument, List<string> names) => issueReads.recordAll(operation, argument, names);
+        if (kind == AnalyzerProtocol.PROPERTY_TYPE_REQUEST) {
+            const request = AnalyzerProtocol.readPropertyTypeRequest(reader);
+            this.generation = request.generation;
+            const codebase = new Codebase(request.generation, this.phpVersion, this.nodeKinds, recordCode);
+            const types = new TypeComparator(request.generation, recordCode);
+            for (const providerIndex of request.providerIndices) {
+                const registered = Worker.registered(this.propertyTypeProviders, providerIndex, "property type provider");
+                const provider = registered.callback as PropertyTypeProvider ?? throw Worker.misregistered(registered);
+                PropertyType? type = null;
+                try {
+                    ruleTimes?.start();
+                    type = provider.propertyType(
+                        new PropertyTypeProviderContext(this.phpVersion, codebase, request.access, types),
+                    );
+                    ruleTimes?.stop(provider, "propertyType", null);
+                } catch (Exception exception) {
+                    throw Worker.failed("Property type provider", registered.plugin, exception);
+                }
+                if (type != null) {
+                    return AnalyzerProtocol.writePropertyTypeResponse(type);
+                }
+            }
+
+            return AnalyzerProtocol.writePropertyTypeResponse(null);
+        }
+        if (kind == AnalyzerProtocol.CALL_FORWARDING_REQUEST) {
+            const request = AnalyzerProtocol.readCallForwardingRequest(reader);
+            this.generation = request.generation;
+            const context = new CallForwardingProviderContext(
+                this.phpVersion,
+                new Codebase(request.generation, this.phpVersion, this.nodeKinds, recordCode),
+                request.className,
+                request.member,
+                request.property,
+                request.receiverType,
+                new TypeComparator(request.generation, recordCode),
+            );
+            for (const providerIndex of request.providerIndices) {
+                const registered = Worker.registered(this.callForwardingProviders, providerIndex, "call forwarding provider");
+                const provider = registered.callback as CallForwardingProvider ?? throw Worker.misregistered(registered);
+                ForwardedCall? forwarded = null;
+                try {
+                    ruleTimes?.start();
+                    forwarded = provider.forwardedCall(context);
+                    ruleTimes?.stop(provider, "forwardedCall", null);
+                } catch (Exception exception) {
+                    throw Worker.failed("Call forwarding provider", registered.plugin, exception);
+                }
+                if (forwarded != null) {
+                    return AnalyzerProtocol.writeCallForwardingResponse(forwarded);
+                }
+            }
+
+            return AnalyzerProtocol.writeCallForwardingResponse(null);
+        }
+        if (kind == AnalyzerProtocol.PROPERTY_INITIALIZATION_REQUEST) {
+            const request = AnalyzerProtocol.readPropertyInitializationRequest(reader);
+            this.generation = request.generation;
+            const codebase = new Codebase(request.generation, this.phpVersion, this.nodeKinds, recordCode);
+            const types = new TypeComparator(request.generation, recordCode);
+            for (const providerIndex of request.providerIndices) {
+                const registered = Worker.registered(
+                    this.propertyInitializationProviders,
+                    providerIndex,
+                    "property initialization provider",
+                );
+                const provider = registered.callback as PropertyInitializationProvider ?? throw Worker.misregistered(registered);
+                let initialized = false;
+                try {
+                    ruleTimes?.start();
+                    initialized = provider.isPropertyInitialized(
+                        new PropertyInitializationProviderContext(
+                            this.phpVersion,
+                            codebase,
+                            request.declaringClass,
+                            request.property,
+                            types,
+                        ),
+                    );
+                    ruleTimes?.stop(provider, "isPropertyInitialized", null);
+                } catch (Exception exception) {
+                    throw Worker.failed("Property initialization provider", registered.plugin, exception);
+                }
+                if (initialized) {
+                    return AnalyzerProtocol.writePropertyInitializationResponse(true);
+                }
+            }
+
+            return AnalyzerProtocol.writePropertyInitializationResponse(false);
+        }
+        if (kind == AnalyzerProtocol.CLASS_INITIALIZER_REQUEST) {
+            const request = AnalyzerProtocol.readClassInitializerRequest(reader);
+            this.generation = request.generation;
+            const codebase = new Codebase(request.generation, this.phpVersion, this.nodeKinds, recordCode);
+            List<string> initializers = [];
+            for (const providerIndex of request.providerIndices) {
+                const registered = Worker.registered(this.classInitializerProviders, providerIndex, "class initializer provider");
+                const provider = registered.callback as ClassInitializerProvider ?? throw Worker.misregistered(registered);
+                try {
+                    ruleTimes?.start();
+                    const provided = provider.classInitializers(
+                        new ClassInitializerProviderContext(this.phpVersion, codebase, request.classLike),
+                    );
+                    ruleTimes?.stop(provider, "classInitializers", null);
+                    for (const initializer of provided) {
+                        DefinitionName.assertIdentifier(initializer, "A class initializer method name");
+                        if (!initializers.contains(initializer)) {
+                            initializers.add(initializer);
+                        }
+                    }
+                } catch (Exception exception) {
+                    throw Worker.failed("Class initializer provider", registered.plugin, exception);
+                }
+            }
+
+            return AnalyzerProtocol.writeClassInitializerResponse(initializers);
+        }
+        if (kind == AnalyzerProtocol.ISSUE_FILTER_REQUEST) {
+            const request = AnalyzerProtocol.readIssueFilterRequest(reader);
+            this.generation = request.generation;
+            const issueCodebase = new Codebase(request.generation, this.phpVersion, this.nodeKinds, recordIssue);
+            const issueTypes = new TypeComparator(request.generation, recordIssue);
+            const codeCodebase = new Codebase(request.generation, this.phpVersion, this.nodeKinds, recordCode);
+            const codeTypes = new TypeComparator(request.generation, recordCode);
+            List<int> removed = [];
+            for (let issueIndex = 0; issueIndex < request.issues.count(); issueIndex++) {
+                const issue = request.issues[issueIndex];
+                for (const hookIndex of request.hookIndices) {
+                    const registered = Worker.registered(this.issueFilterHooks, hookIndex, "analyzer issue-filter hook");
+                    const code = issue.code;
+                    if (code == null || !registered.targets.contains(code)) {
+                        continue;
+                    }
+                    const hook = registered.callback as IssueFilterHook ?? throw Worker.misregistered(registered);
+                    const providing = this.pluginsWithProviders.contains(registered.plugin);
+                    const context = new IssueFilterContext(
+                        this.phpVersion,
+                        providing ? codeCodebase : issueCodebase,
+                        providing ? codeTypes : issueTypes,
+                        request.file,
+                        request.contents,
+                        issue,
+                    );
+                    IssueFilterDecision decision = IssueFilterDecision.Keep;
+                    try {
+                        ruleTimes?.start();
+                        decision = hook.filterIssue(context);
+                        ruleTimes?.stop(hook, "filterIssue", null);
+                    } catch (Exception exception) {
+                        throw Worker.failed("Analyzer issue-filter hook", registered.plugin, exception);
+                    }
+                    if (decision == IssueFilterDecision.Remove) {
+                        removed.add(issueIndex);
+                        break;
+                    }
+                }
+            }
+
+            return AnalyzerProtocol.writeIssueFilterResponse(request.issues.count(), removed);
+        }
+        if (
+            kind != AnalyzerProtocol.RETURN_TYPE_REQUEST
+            && kind != AnalyzerProtocol.CALLABLE_SIGNATURE_REQUEST
+            && kind != AnalyzerProtocol.ASSERTION_REQUEST
+        ) {
+            throw new ProtocolViolationException(`Unknown analyzer request kind ${kind}.`);
+        }
+        const request = AnalyzerProtocol.readReturnTypeRequest(reader);
+        this.generation = request.generation;
+        const codebase = new Codebase(request.generation, this.phpVersion, this.nodeKinds, recordCode);
+        const types = new TypeComparator(request.generation, recordCode);
+        const isFunction = request.invocation.kind == InvocationKind.Function;
+        if (kind == AnalyzerProtocol.ASSERTION_REQUEST) {
+            const providers = isFunction ? this.functionAssertionProviders : this.methodAssertionProviders;
+            const context = new AssertionProviderContext(this.phpVersion, codebase, request.invocation, types);
+            for (const providerIndex of request.providerIndices) {
+                const registered = Worker.registered(providers, providerIndex, "analyzer assertion provider");
+                InvocationAssertions? assertions = null;
+                try {
+                    ruleTimes?.start();
+                    const callback = registered.callback;
+                    assertions = callback is FunctionAssertionProvider functionProvider
+                        ? functionProvider.assertions(context)
+                        : (callback as MethodAssertionProvider ?? throw Worker.misregistered(registered)).assertions(context);
+                    ruleTimes?.stop(callback, "assertions", null);
+                } catch (Exception exception) {
+                    throw Worker.failed("Analyzer assertion provider", registered.plugin, exception);
+                }
+                if (assertions != null && !assertions.isEmpty()) {
+                    return AnalyzerProtocol.writeAssertionResponse(assertions);
+                }
+            }
+
+            return AnalyzerProtocol.writeAssertionResponse(null);
+        }
+        const providers = isFunction ? this.functionReturnTypeProviders : this.methodReturnTypeProviders;
+        if (kind == AnalyzerProtocol.CALLABLE_SIGNATURE_REQUEST) {
+            const context = new CallableSignatureProviderContext(this.phpVersion, codebase, request.invocation, types);
+            for (const providerIndex of request.providerIndices) {
+                const registered = Worker.registered(providers, providerIndex, "analyzer provider");
+                EffectiveCallableSignature? signature = null;
+                try {
+                    const provider = registered.callback as CallableSignatureProvider
+                        ?? throw new ProtocolViolationException(
+                            `mago asked analyzer provider ${providerIndex} for a callable signature, and it gives none.`,
+                        );
+                    ruleTimes?.start();
+                    signature = provider.callableSignature(context);
+                    ruleTimes?.stop(provider, "callableSignature", null);
+                } catch (Exception exception) {
+                    throw Worker.failed("Analyzer provider", registered.plugin, exception);
+                }
+                if (signature != null) {
+                    return AnalyzerProtocol.writeCallableSignatureResponse(signature);
+                }
+            }
+
+            return AnalyzerProtocol.writeCallableSignatureResponse(null);
+        }
+        const context = new ReturnTypeProviderContext(this.phpVersion, codebase, request.invocation, types);
+        for (const providerIndex of request.providerIndices) {
+            const registered = Worker.registered(providers, providerIndex, "analyzer provider");
+            Type? type = null;
+            try {
+                ruleTimes?.start();
+                const callback = registered.callback;
+                type = callback is FunctionReturnTypeProvider functionProvider
+                    ? functionProvider.returnType(context)
+                    : (callback as MethodReturnTypeProvider ?? throw Worker.misregistered(registered)).returnType(context);
+                ruleTimes?.stop(callback, "returnType", null);
+            } catch (Exception exception) {
+                throw Worker.failed("Analyzer provider", registered.plugin, exception);
+            }
+            if (type != null) {
+                return AnalyzerProtocol.writeReturnTypeResponse(type);
+            }
+        }
+
+        return AnalyzerProtocol.writeReturnTypeResponse(null);
+    }
+
+    // The callback registered at `index`, which mago names a `what` by.
+    private static RegisteredTargetedCallback registered(List<RegisteredTargetedCallback> callbacks, int index, string what) =>
+        callbacks.getOrNull(index) ?? throw new ProtocolViolationException(`mago requested unregistered ${what} index ${index}.`);
+
+    // The error for a callback whose object no longer implements the hook it was registered as.
+    private static ProtocolViolationException misregistered(RegisteredTargetedCallback registered) =>
+        new ProtocolViolationException(`A callback registered by \`${registered.plugin}\` is not the hook it was registered as.`);
+
+    // The error for a callback of `plugin`, a `what`, that threw `exception`.
+    private static ProtocolViolationException failed(string what, string plugin, Exception exception) =>
+        new ProtocolViolationException(`${what} in \`${plugin}\` failed: ${exception.getMessage()}`, exception);
+
+    private List<Any?> handleAnalyzerInitialization(ValueReader reader)
+    {
+        const pluginIndices = AnalyzerProtocol.readInitializationRequest(reader);
+        Map<int, Map<string, string>> stubs = [:];
+        for (const pluginIndex of pluginIndices) {
+            const registered = this.analyzerPlugins.getOrNull(pluginIndex)
+                ?? throw new ProtocolViolationException(`mago initialized unregistered analyzer plugin index ${pluginIndex}.`);
+            const identifier = registered.definition.identifier;
+            HostClient.progress(`the initialization hooks of plugin \`${identifier}\``);
+            const added = new StubCollector();
+            const context = new InitializationContext(this.phpVersion, (filename, bytes) => added.add(filename, bytes));
+            try {
+                for (const hook of registered.initializationHooks) {
+                    hook.initialize(context);
+                }
+            } catch (Exception exception) {
+                throw new ProtocolViolationException(
+                    `Analyzer plugin \`${identifier}\` failed to initialize: ${exception.getMessage()}`,
+                    exception,
+                );
+            }
+            stubs[pluginIndex] = added.stubs;
+        }
+
+        return AnalyzerProtocol.writeInitializationResponse(stubs);
+    }
+
+    private List<Any?> handleCodebaseScanRequest(ValueReader reader)
+    {
+        const [firstBatch, lastBatch, activeHooks, filesByHook] = AnalyzerProtocol.readCodebaseScanRequest(reader);
+        const refinements = new RefinementCollector();
+        for (const hookIndex of activeHooks) {
+            const registered = this.codebaseScanHooks.getOrNull(hookIndex)
+                ?? throw new ProtocolViolationException(`Codebase-scan request targets unknown hook ${hookIndex}.`);
+            const hook = registered.callback as CodebaseScanHook ?? throw Worker.misregistered(registered);
+            HostClient.progress(`a codebase-scan hook of plugin \`${registered.plugin}\``);
+            const context = new CodebaseScanContext(
+                this.phpVersion,
+                filesByHook[registered.index] ?? [],
+                firstBatch,
+                lastBatch,
+                refinement => refinements.add(registered.index, refinement),
+            );
+            try {
+                hook.scan(context);
+            } catch (Exception exception) {
+                throw Worker.failed("Codebase-scan hook", registered.plugin, exception);
+            }
+        }
+
+        return AnalyzerProtocol.writeCodebaseScanResponse(refinements.refinements);
+    }
+
+    private List<Any?> handleAnalyzerLifecycleRequest(int kind, ValueReader reader, RuleTimes? ruleTimes)
+    {
+        const request = AnalyzerProtocol.readLifecycleRequest(kind, reader, this.phpVersion, this.nodeKinds);
+        this.generation = request.generation;
+        const codebase = new Codebase(request.generation, this.phpVersion, this.nodeKinds);
+        const types = new TypeComparator(request.generation);
+        this.pluginIssues = [];
+        this.references = [];
+        List<[string?, CodebaseReads, CodebaseReads, int]> recordedReads = [];
+        const requestAnalysis = request.analysis;
+        List<(FileAnalysis|ProjectAnalysis)?> analyses = [];
+        if (requestAnalysis is List<FileAnalysis> batch) {
+            for (const fileAnalysis of batch) {
+                analyses.add(fileAnalysis);
+            }
+        } else if (requestAnalysis is FileAnalysis single) {
+            analyses.add(single);
+        } else if (requestAnalysis is ProjectAnalysis project) {
+            analyses.add(project);
+        } else {
+            analyses.add(null);
+        }
+        const projectHooks = kind == AnalyzerProtocol.BEFORE_ANALYSIS_REQUEST
+            ? "before-analysis"
+            : (kind == AnalyzerProtocol.AFTER_ANALYSIS_REQUEST ? "after-analysis" : null);
+        const recording = kind != AnalyzerProtocol.AFTER_ANALYSIS_REQUEST;
+        for (const analysis of analyses) {
+            const file = analysis is FileAnalysis fileAnalysis ? fileAnalysis.file : null;
+            // A batch runs several files' hooks, so each file's start is progress of its own. mago names the one file
+            // of an after-file request itself.
+            if (file != null && kind == AnalyzerProtocol.AFTER_FILE_ANALYSIS_BATCH_REQUEST) {
+                HostClient.progress(`the hooks of ${file}`);
+            }
+            // A file's hooks read for it, and the before-analysis hooks for every file, since a rule may keep what it
+            // read there and answer each file from it. What a plugin with a provider reads can change the code.
+            const issueReads = new CodebaseReads();
+            const codeReads = new CodebaseReads();
+            const recordIssue = (int operation, int argument, List<string> names) => issueReads.recordAll(operation, argument, names);
+            const recordCode = (int operation, int argument, List<string> names) => codeReads.recordAll(operation, argument, names);
+            const issueCodebase = new Codebase(request.generation, this.phpVersion, this.nodeKinds, recordIssue);
+            const issueTypes = new TypeComparator(request.generation, recordIssue);
+            const codeCodebase = new Codebase(request.generation, this.phpVersion, this.nodeKinds, recordCode);
+            const codeTypes = new TypeComparator(request.generation, recordCode);
+            for (const pluginIndex of request.pluginIndices) {
+                const registered = this.analyzerPlugins.getOrNull(pluginIndex)
+                    ?? throw new ProtocolViolationException(`mago requested unregistered analyzer plugin index ${pluginIndex}.`);
+                const identifier = registered.definition.identifier;
+                // One request runs every plugin's project-level hooks, so each plugin's start is progress of its own.
+                if (projectHooks != null) {
+                    HostClient.progress(`the ${projectHooks} hooks of plugin \`${identifier}\``);
+                }
+                const providing = this.pluginsWithProviders.contains(identifier);
+                const fileCodebase = !recording ? codebase : (providing ? codeCodebase : issueCodebase);
+                const fileTypes = !recording ? types : (providing ? codeTypes : issueTypes);
+                const report = (Level level, string code, Issue issue) => {
+                    this.pluginIssues.add([pluginIndex, new ReportedPluginIssue(level, code, issue), file]);
+                };
+                const references = new ReferenceRegistry((source, target, referenceKind) => {
+                    this.references.add([pluginIndex, source, target, referenceKind, file]);
+                });
+                try {
+                    if (kind == AnalyzerProtocol.BEFORE_ANALYSIS_REQUEST) {
+                        const context = new BeforeAnalysisContext(this.phpVersion, fileCodebase, fileTypes, report, references);
+                        for (const hook of registered.beforeAnalysisHooks) {
+                            ruleTimes?.start();
+                            hook.beforeAnalysis(context);
+                            ruleTimes?.stop(hook, "beforeAnalysis", null);
+                        }
+                    } else if (kind == AnalyzerProtocol.AFTER_ANALYSIS_REQUEST) {
+                        const context = new AfterAnalysisContext(
+                            this.phpVersion,
+                            codebase,
+                            types,
+                            report,
+                            analysis as ProjectAnalysis
+                                ?? throw new ProtocolViolationException("An after-analysis request has no project analysis."),
+                        );
+                        for (const hook of registered.afterAnalysisHooks) {
+                            ruleTimes?.start();
+                            hook.afterAnalysis(context);
+                            ruleTimes?.stop(hook, "afterAnalysis", null);
+                        }
+                    } else {
+                        const fileAnalysis = analysis as FileAnalysis
+                            ?? throw new ProtocolViolationException("An after-file request has no file analysis.");
+                        const context = new AfterFileAnalysisContext(
+                            this.phpVersion,
+                            fileCodebase,
+                            fileTypes,
+                            report,
+                            references,
+                            fileAnalysis,
+                        );
+                        for (const hook of registered.afterFileAnalysisHooks) {
+                            ruleTimes?.start();
+                            hook.afterFileAnalysis(context);
+                            ruleTimes?.stop(hook, "afterFileAnalysis", fileAnalysis.file);
+                        }
+                        const targets = request.nodeTargets[fileAnalysis.file] ?? null;
+                        if (targets != null) {
+                            this.runNodeAnalysisHooks(registered, context, targets, ruleTimes);
+                        }
+                    }
+                } catch (Exception exception) {
+                    throw Worker.failed("Analyzer lifecycle hook", identifier, exception);
+                }
+            }
+            // A file's hooks read every class their worker had loaded when they finished, so each file names its end.
+            if (recording) {
+                recordedReads.add([file, issueReads, codeReads, Hosts.classLoads().end()]);
+            }
+        }
+        const reportedIssues = this.takePluginIssues();
+        const contributedReferences = this.references;
+        this.references = [];
+
+        return AnalyzerProtocol.writeLifecycleResponse(
+            kind,
+            Hosts.classLoads(),
+            Hosts.sentReads(),
+            request.generation,
+            reportedIssues,
+            contributedReferences,
+            recordedReads,
+            ruleTimes,
+        );
+    }
+
+    private void runNodeAnalysisHooks(
+        RegisteredPlugin registered,
+        AfterFileAnalysisContext context,
+        NodeTargets targets,
+        RuleTimes? ruleTimes,
+    )
+    {
+        if (
+            registered.nodeAnalysisHooks.isEmpty()
+            && registered.methodCallAnalysisHooks.isEmpty()
+            && registered.classLikeAnalysisHooks.isEmpty()
+        ) {
+            return;
+        }
+        const file = context.analysis.file;
+        const nodes = targets.source.targetNodes();
+        for (let targetIndex = 0; targetIndex < nodes.count(); targetIndex++) {
+            const node = nodes[targetIndex];
+            const data = targets.data.getOrNull(targetIndex)
+                ?? throw new ProtocolViolationException(`This file analysis contains no target data at index ${targetIndex}.`);
+            // A PHP# method call reaches the hooks of the node it means, as mago reads it: a hook that targets function
+            // calls receives `global.max()`, as it receives `max()` in PHP, one that targets static calls receives
+            // `Calc.make()`, whose receiver mago bound to a class, as it receives `Calc::make()`, and one that targets
+            // instantiations receives `PaymentResult.Declined(…)`, as it receives `new PaymentResult\Declined(…)`.
+            const meaning = data.meaning;
+            const hooks = meaning == null
+                ? registered.nodeAnalysisHooksByNodeKind[node.kind.value] ?? []
+                : (meaning == NodeKind.StaticMethodCall
+                    ? Worker.nodeAnalysisHooksTargeting(registered, [NodeKind.MethodCall, NodeKind.StaticMethodCall])
+                    : registered.nodeAnalysisHooksByNodeKind[meaning.value] ?? []);
+            if (hooks.isEmpty() && data.targetedHookIndices.isEmpty()) {
+                continue;
+            }
+            const nodeContext = new NodeAnalysisContext(context, targets.source, node, data);
+            for (const hook of hooks) {
+                const analysisHook = hook.callback as NodeAnalysisHook ?? throw Worker.misregistered(hook);
+                ruleTimes?.start();
+                analysisHook.analyze(nodeContext);
+                ruleTimes?.stop(analysisHook, "analyze", file);
+            }
+            const kind = node.kind;
+            const isClassLike = kind == NodeKind.ClassDeclaration
+                || kind == NodeKind.EnumDeclaration
+                || kind == NodeKind.InterfaceDeclaration
+                || kind == NodeKind.TraitDeclaration;
+            const isMethodCall = kind == NodeKind.MethodCall
+                || kind == NodeKind.NullSafeMethodCall
+                || kind == NodeKind.StaticMethodCall;
+            Map<int, RegisteredTargetedCallback> targetedHooks = isClassLike
+                ? registered.classLikeAnalysisHooksByIndex
+                : (isMethodCall ? registered.methodCallAnalysisHooksByIndex : [:]);
+            for (const hookIndex of data.targetedHookIndices) {
+                const hook = targetedHooks[hookIndex] ?? null;
+                if (hook == null) {
+                    continue;
+                }
+                const callback = hook.callback;
+                ruleTimes?.start();
+                if (callback is ClassLikeAnalysisHook classLikeHook) {
+                    classLikeHook.analyze(nodeContext);
+                } else {
+                    (callback as MethodCallAnalysisHook ?? throw Worker.misregistered(hook)).analyze(nodeContext);
+                }
+                ruleTimes?.stop(callback, "analyze", file);
+            }
+        }
+    }
+
+    // The node analysis hooks that target any of `kinds`, each once, in registration order.
+    private static List<RegisteredTargetedCallback> nodeAnalysisHooksTargeting(RegisteredPlugin registered, List<NodeKind> kinds) =>
+        registered.nodeAnalysisHooks.filter(hook => kinds.any(kind => hook.targets.contains(kind)));
+}

@@ -1,0 +1,10 @@
+namespace Sharp.Analysis.Analyzer.Assertion;
+
+// The ordering relationship between an asserted expression and another variable.
+public enum VariableAssertionKind
+{
+    case IsLessThan;
+    case IsLessThanOrEqual;
+    case IsGreaterThan;
+    case IsGreaterThanOrEqual;
+}

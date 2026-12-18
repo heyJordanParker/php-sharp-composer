@@ -1,0 +1,14 @@
+namespace Sharp.Analysis;
+
+// A call-forwarding request, which mago's engine builds whole.
+internal struct CallForwardingRequest
+{
+    internal CallForwardingRequest(
+        internal int generation { get; },
+        internal List<int> providerIndices { get; },
+        internal string className { get; },
+        internal string member { get; },
+        internal bool property { get; },
+        internal Type receiverType { get; },
+    ) {}
+}

@@ -1,0 +1,13 @@
+namespace Sharp.Analysis.Analyzer;
+
+import Sharp.Analysis.Span;
+import Sharp.Analysis.Type;
+
+// An inferred type and the range of its expression.
+public struct ExpressionType
+{
+    public ExpressionType(
+        public Span span { get; },
+        public Type type { get; },
+    ) {}
+}

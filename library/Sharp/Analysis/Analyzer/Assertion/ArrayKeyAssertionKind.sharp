@@ -1,0 +1,10 @@
+namespace Sharp.Analysis.Analyzer.Assertion;
+
+// The relationship between an asserted array and a particular key.
+public enum ArrayKeyAssertionKind
+{
+    case HasKey;
+    case DoesNotHaveKey;
+    case HasNonnullEntryForKey;
+    case DoesNotHaveNonnullEntryForKey;
+}

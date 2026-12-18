@@ -1,0 +1,15 @@
+namespace Sharp.Analysis.Types;
+
+import Sharp.Analysis.Type;
+
+public struct GenericParameterType : AtomicType
+{
+    public GenericParameterType(
+        public string name { get; },
+        public Type constraint { get; },
+        public GenericParent definingEntity { get; },
+        public List<AtomicType>? intersections { get; },
+    ) {}
+
+    public string toString() => this.name;
+}

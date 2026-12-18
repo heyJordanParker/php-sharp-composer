@@ -1,0 +1,189 @@
+namespace Sharp.Analysis.Syntax;
+
+// A structured view over a function, method or static method call.
+public struct CallExpression
+{
+    private CallExpression(
+        public Node node { get; },
+        public Node callee { get; },
+        public Node? receiver { get; },
+        public Node? member { get; },
+        // The PHP# type arguments the call passes, as the `<Order>` of `Json.decode<Order>(body)`, or null for a call
+        // that passes none, which every PHP call is.
+        public Node? typeArguments { get; },
+        public List<CallArgument> arguments { get; },
+        private bool staticCall { get; },
+        private bool functionCall { get; },
+    ) {}
+
+    public static CallExpression fromNode(SourceFile source, Node node)
+    {
+        if (
+            node.kind != NodeKind.FunctionCall
+            && node.kind != NodeKind.NullSafeFunctionCall
+            && node.kind != NodeKind.MethodCall
+            && node.kind != NodeKind.NullSafeMethodCall
+            && node.kind != NodeKind.StaticMethodCall
+        ) {
+            throw new ArgumentException("A call-expression view requires a call node.", "node");
+        }
+        const children = source.children(node);
+        const function = node.kind == NodeKind.FunctionCall || node.kind == NodeKind.NullSafeFunctionCall;
+        const callee = CallExpression.unwrapExpression(
+            source,
+            children.getOrNull(0) ?? throw new ArgumentException("A call node has no callee.", "node"),
+        );
+        const member = function ? null : children.getOrNull(1);
+        // A PHP# method call's type arguments come before its argument list, as `attributes<Action>()`.
+        let next = function ? 1 : 2;
+        let typeArguments = children.getOrNull(next);
+        if (typeArguments != null && typeArguments.kind == NodeKind.TypeArgumentList) {
+            next++;
+        } else {
+            typeArguments = null;
+        }
+        const argumentList = children.getOrNull(next);
+        if (argumentList == null || argumentList.kind != NodeKind.ArgumentList) {
+            throw new ArgumentException("A call node has no argument list.", "node");
+        }
+        const arguments = CallExpression.argumentsOf(source, argumentList);
+        // Mago names a class at the member of `PaymentResult.Declined(…)`, which builds that enum case, spec section 20,
+        // as `new PaymentResult\Declined(…)` does: no call of a function or a method.
+        const memberName = member == null ? null : source.resolvedName(member);
+        const builds = memberName?.binding == Binding.ClassName;
+        // A PHP# static call is a method call whose receiver is a bare name Mago bound to a class, `Calc.make()`, the
+        // enclosing class, `Self.cap()`, as PHP's `static::cap()`, or its parent, `super.save()` or
+        // `super<HasLabel>.label()`, as PHP's `parent::save()`.
+        const staticCall =
+            node.kind == NodeKind.StaticMethodCall
+            || node.kind == NodeKind.MethodCall
+            && !builds
+            && (
+                callee.kind == NodeKind.ConstantAccess
+                && source.resolvedName(callee)?.binding == Binding.ClassName
+                || callee.kind == NodeKind.Keyword
+                && ["Self", "super"].contains(source.text(callee))
+                || callee.kind == NodeKind.SuperOf
+            );
+        // A PHP# call of a plain PHP function, `global.max()` or `Pdf.render()`, is a method call whose member Mago
+        // names as the function.
+        if (member != null && memberName != null && !builds) {
+            return new CallExpression(node, member, null, member, typeArguments, arguments, false, true);
+        }
+
+        return new CallExpression(
+            node,
+            callee,
+            function || builds ? null : callee,
+            member,
+            typeArguments,
+            arguments,
+            staticCall,
+            function,
+        );
+    }
+
+    public static CallExpression? fromExpression(SourceFile source, Node node)
+    {
+        let current = CallExpression.unwrapExpression(source, node);
+        while (current.kind == NodeKind.Call) {
+            const next = source.children(current).getOrNull(0);
+            if (next == null) {
+                break;
+            }
+            current = CallExpression.unwrapExpression(source, next);
+        }
+
+        return [
+            NodeKind.FunctionCall,
+            NodeKind.NullSafeFunctionCall,
+            NodeKind.MethodCall,
+            NodeKind.NullSafeMethodCall,
+            NodeKind.StaticMethodCall,
+        ].contains(current.kind)
+            ? CallExpression.fromNode(source, current)
+            : null;
+    }
+
+    public bool isFunction() => this.functionCall;
+
+    public bool isStaticMethod() => this.staticCall;
+
+    public bool isMethod() =>
+        (this.node.kind == NodeKind.MethodCall || this.node.kind == NodeKind.NullSafeMethodCall)
+        && !this.staticCall
+        && !this.functionCall
+        && this.receiver != null;
+
+    public string? name(SourceFile source)
+    {
+        const member = this.member;
+        if (member == null) {
+            let callee = this.callee;
+            while (callee.kind == NodeKind.ConstantAccess || callee.kind == NodeKind.Expression) {
+                const next = source.children(callee).getOrNull(0);
+                if (next == null) {
+                    break;
+                }
+                callee = next;
+            }
+
+            // A PHP# call of a local, `twice(1)`, calls the function value it holds, which has no name, as `$twice(1)`
+            // has none: Mago names no function there.
+            const named = [
+                NodeKind.Identifier,
+                NodeKind.LocalIdentifier,
+                NodeKind.QualifiedIdentifier,
+                NodeKind.FullyQualifiedIdentifier,
+            ].contains(callee.kind);
+
+            return named && source.resolvedName(callee) != null ? source.text(callee) : null;
+        }
+        const selector = source.children(member).getOrNull(0);
+
+        return selector == null || selector.kind != NodeKind.LocalIdentifier ? null : source.text(selector);
+    }
+
+    // Each argument of `argumentList`, positional, named or spread, in order.
+    private static List<CallArgument> argumentsOf(SourceFile source, Node argumentList)
+    {
+        List<CallArgument> found = [];
+        for (const argument of source.children(argumentList)) {
+            const variant = source.children(argument).getOrNull(0);
+            if (variant == null) {
+                continue;
+            }
+            const parts = source.children(variant);
+            const named = variant.kind == NodeKind.NamedArgument;
+            const value = parts.getOrNull(named ? 1 : 0);
+            if (value == null) {
+                continue;
+            }
+            found.add(
+                new CallArgument(
+                    found.count(),
+                    argument,
+                    CallExpression.unwrapExpression(source, value),
+                    named ? source.text(parts[0]) : null,
+                    source.text(variant).startsWith("..."),
+                ),
+            );
+        }
+
+        return found;
+    }
+
+    private static Node unwrapExpression(SourceFile source, Node node)
+    {
+        let current = node;
+        while (current.kind == NodeKind.Expression) {
+            const next = source.children(current).getOrNull(0);
+            if (next == null) {
+                break;
+            }
+            current = next;
+        }
+
+        return current;
+    }
+}

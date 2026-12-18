@@ -1,0 +1,35 @@
+namespace Sharp.Analysis.Analyzer;
+
+import Sharp.Analysis.PHPVersion;
+
+// What an analyzer plugin gets while it initializes. The stubs it adds live only in memory: mago scans them for symbols
+// before it parses the project, and never analyzes, lints, formats or fixes them as source files.
+public class InitializationContext
+{
+    private Map<string, bool> added = [:];
+
+    public InitializationContext(
+        public PHPVersion phpVersion { get; },
+        // Receives each stub's filename and bytes, in the order they are added.
+        private Function<void(string, string)> receiveStub { get; },
+    ) {}
+
+    public void addStub(string filename, string bytes)
+    {
+        if (filename.isEmpty() || filename.contains("\0")) {
+            throw new ArgumentException("An external stub filename must be non-empty and cannot contain NUL.", "filename");
+        }
+        if (this.added.has(filename)) {
+            throw new ArgumentException(`External stub \`${filename}\` was added more than once.`, "filename");
+        }
+        this.added[filename] = true;
+        this.receiveStub(filename, bytes);
+    }
+
+    public void addMultipleStubs(Map<string, string> stubs)
+    {
+        for (const [filename, bytes] of stubs) {
+            this.addStub(filename, bytes);
+        }
+    }
+}

@@ -1,0 +1,13 @@
+namespace Sharp.Analysis.Analyzer.Metadata;
+
+// The form of a constant expression.
+public enum ConstantExpressionKind
+{
+    case Literal;
+    case Array;
+    case ClassName;
+    case ClassConstant;
+    case Constant;
+    case New;
+    case Unsupported;
+}

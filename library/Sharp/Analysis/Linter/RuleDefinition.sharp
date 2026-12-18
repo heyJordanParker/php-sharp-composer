@@ -1,0 +1,36 @@
+namespace Sharp.Analysis.Linter;
+
+import Sharp.Analysis.Reporting.Level;
+import Sharp.Analysis.Syntax.NodeKind;
+
+// What a custom linter rule is: its globally unique issue code, its name, its description, its default level, whether
+// it runs by default, and the node kinds it runs on.
+public struct RuleDefinition
+{
+    public RuleDefinition(
+        public string code { get; },
+        public string name { get; },
+        public string description { get; },
+        public Level defaultLevel { get; },
+        public bool defaultEnabled { get; },
+        public List<NodeKind> targets { get; },
+    )
+    {
+        if (code.isEmpty() || name.isEmpty() || description.isEmpty()) {
+            throw new ArgumentException("Rule code, name, and description cannot be empty.");
+        }
+        if (targets.isEmpty()) {
+            throw new ArgumentException(`Linter rule \`${code}\` must subscribe to at least one node kind.`, "targets");
+        }
+        Set<NodeKind> seen = [];
+        for (const target of targets) {
+            if (seen.contains(target)) {
+                throw new ArgumentException(
+                    `Linter rule \`${code}\` subscribes to \`${target.value}\` more than once.`,
+                    "targets",
+                );
+            }
+            seen.add(target);
+        }
+    }
+}

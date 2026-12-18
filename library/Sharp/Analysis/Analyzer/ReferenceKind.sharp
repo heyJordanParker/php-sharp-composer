@@ -1,0 +1,12 @@
+namespace Sharp.Analysis.Analyzer;
+
+// What a symbol reference does.
+public enum ReferenceKind : int
+{
+    case Body = 1;
+    case Signature = 2;
+    case OverriddenMember = 3;
+    case FunctionLikeReturn = 4;
+    case PropertyRead = 5;
+    case PropertyWrite = 6;
+}

@@ -1,0 +1,10 @@
+namespace Sharp.Analysis.Syntax;
+
+// The kinds of comment a source file holds.
+public enum TriviaKind : string
+{
+    case SingleLineComment = "SingleLineComment";
+    case MultiLineComment = "MultiLineComment";
+    case HashComment = "HashComment";
+    case DocBlockComment = "DocBlockComment";
+}

@@ -1,0 +1,17 @@
+namespace Sharp.Analysis.Analyzer.Declaration;
+
+// What one method, function or closure declaration states beyond its native signature: its own type parameters in
+// order, its parameters' types by name without `$`, its return type, the `$this` a closure passed to each parameter runs
+// with, the `$this` a closure or arrow function itself runs with, and whether a method's return comes from what its body
+// returns once the codebase is populated, keeping its native return when that can't be resolved.
+public struct SignatureRefinement
+{
+    public SignatureRefinement(
+        public List<TypeParameter> typeParameters { get; } = [],
+        public Map<string, RefinedType> parameters { get; } = [:],
+        public RefinedType? returnType { get; } = null,
+        public Map<string, RefinedType> closureThis { get; } = [:],
+        public RefinedType? receiver { get; } = null,
+        public bool returnFromBody { get; } = false,
+    ) {}
+}

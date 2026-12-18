@@ -1,0 +1,15 @@
+namespace Sharp.Analysis.Analyzer.Metadata;
+
+// One class-like member, for batched metadata queries.
+public struct MemberIdentifier
+{
+    public MemberIdentifier(
+        public string className { get; },
+        public string member { get; },
+    )
+    {
+        if (className.isEmpty() || member.isEmpty()) {
+            throw new ArgumentException("A member identifier requires non-empty class and member names.");
+        }
+    }
+}

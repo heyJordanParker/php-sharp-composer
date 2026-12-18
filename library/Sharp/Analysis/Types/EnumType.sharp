@@ -1,0 +1,12 @@
+namespace Sharp.Analysis.Types;
+
+// An enum, or one of its cases.
+public struct EnumType : AtomicType
+{
+    public EnumType(
+        public string name { get; },
+        public string? caseName { get; } = null,
+    ) {}
+
+    public string toString() => this.caseName is string caseName ? `${this.name}::${caseName}` : this.name;
+}

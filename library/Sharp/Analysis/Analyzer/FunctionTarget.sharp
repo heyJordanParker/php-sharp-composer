@@ -1,0 +1,19 @@
+namespace Sharp.Analysis.Analyzer;
+
+// Selects the functions a function-oriented provider handles: one name, the names that start with a prefix, or the
+// names in a namespace.
+public struct FunctionTarget
+{
+    private FunctionTarget(public FunctionTargetKind kind { get; }, public string value { get; })
+    {
+        if (value.isEmpty()) {
+            throw new ArgumentException("An analyzer function target cannot be empty.", "value");
+        }
+    }
+
+    public static FunctionTarget exact(string function) => new FunctionTarget(FunctionTargetKind.Exact, function);
+
+    public static FunctionTarget prefix(string prefix) => new FunctionTarget(FunctionTargetKind.Prefix, prefix);
+
+    public static FunctionTarget namespace(string name) => new FunctionTarget(FunctionTargetKind.Namespace, name);
+}

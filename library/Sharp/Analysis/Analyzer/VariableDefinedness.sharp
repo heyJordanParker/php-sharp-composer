@@ -1,0 +1,9 @@
+namespace Sharp.Analysis.Analyzer;
+
+// Whether a local variable exists just before a targeted node runs.
+public enum VariableDefinedness
+{
+    case Undefined;
+    case PossiblyDefined;
+    case Defined;
+}

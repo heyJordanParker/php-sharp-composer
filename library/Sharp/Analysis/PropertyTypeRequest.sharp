@@ -1,0 +1,13 @@
+namespace Sharp.Analysis;
+
+import Sharp.Analysis.Analyzer.PropertyAccess;
+
+// A property type request, which mago's engine builds whole.
+internal struct PropertyTypeRequest
+{
+    internal PropertyTypeRequest(
+        internal int generation { get; },
+        internal List<int> providerIndices { get; },
+        internal PropertyAccess access { get; },
+    ) {}
+}

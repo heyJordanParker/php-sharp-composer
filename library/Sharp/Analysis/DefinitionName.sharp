@@ -1,0 +1,138 @@
+namespace Sharp.Analysis;
+
+// Checks the names a direct codebase definition carries.
+internal class DefinitionName
+{
+    private const string IDENTIFIER_PATTERN = "/\\A[A-Z_a-z\\x80-\\xff][0-9A-Z_a-z\\x80-\\xff]*\\z/D";
+
+    private const string VARIABLE_PATTERN = "/\\A\\$[A-Z_a-z\\x80-\\xff][0-9A-Z_a-z\\x80-\\xff]*\\z/D";
+
+    private const string SYMBOL_PATTERN = "/\\A[A-Z_a-z\\x80-\\xff][0-9A-Z_a-z\\x80-\\xff]*(?:\\\\[A-Z_a-z\\x80-\\xff][0-9A-Z_a-z\\x80-\\xff]*)*\\z/D";
+
+    private static Set<string> reserved = [
+        "static",
+        "abstract",
+        "final",
+        "for",
+        "private",
+        "protected",
+        "public",
+        "include",
+        "include_once",
+        "eval",
+        "require",
+        "require_once",
+        "or",
+        "xor",
+        "and",
+        "instanceof",
+        "new",
+        "clone",
+        "exit",
+        "die",
+        "if",
+        "elseif",
+        "else",
+        "endif",
+        "echo",
+        "do",
+        "while",
+        "endwhile",
+        "endfor",
+        "foreach",
+        "endforeach",
+        "declare",
+        "enddeclare",
+        "as",
+        "try",
+        "catch",
+        "finally",
+        "throw",
+        "use",
+        "insteadof",
+        "global",
+        "var",
+        "unset",
+        "isset",
+        "empty",
+        "continue",
+        "goto",
+        "function",
+        "const",
+        "return",
+        "print",
+        "yield",
+        "list",
+        "switch",
+        "endswitch",
+        "case",
+        "default",
+        "break",
+        "array",
+        "callable",
+        "extends",
+        "implements",
+        "namespace",
+        "trait",
+        "interface",
+        "class",
+        "__class__",
+        "__trait__",
+        "__function__",
+        "__method__",
+        "__line__",
+        "__file__",
+        "__dir__",
+        "__namespace__",
+        "__property__",
+        "__halt_compiler",
+        "fn",
+        "match",
+        "parent",
+        "self",
+        "true",
+        "false",
+        "null",
+        "readonly",
+    ];
+
+    internal static void assertVariable(string name, string description)
+    {
+        if (global.preg_match(DefinitionName.VARIABLE_PATTERN, name) != 1) {
+            throw new ArgumentException(`${description} must be a valid PHP variable name.`);
+        }
+    }
+
+    internal static void assertIdentifier(string name, string description)
+    {
+        if (global.preg_match(DefinitionName.IDENTIFIER_PATTERN, name) != 1) {
+            throw new ArgumentException(`${description} must be a valid PHP identifier.`);
+        }
+    }
+
+    internal static void assertClassConstant(string name, string description)
+    {
+        DefinitionName.assertIdentifier(name, description);
+        if (name.lowercase() == "class") {
+            throw new ArgumentException(`${description} cannot use the reserved name \`class\`.`);
+        }
+    }
+
+    internal static void assertSymbol(string name, string description)
+    {
+        if (global.preg_match(DefinitionName.SYMBOL_PATTERN, name) != 1) {
+            throw new ArgumentException(`${description} must be a valid PHP symbol name.`);
+        }
+        const parts = name.split("\\");
+        const symbol = parts[parts.count() - 1];
+        for (const part of parts.slice(0, parts.count() - 1)) {
+            const lowered = part.lowercase();
+            if (lowered == "enum" || lowered == "from" || DefinitionName.reserved.contains(lowered)) {
+                throw new ArgumentException(`${description} contains the reserved namespace segment \`${part}\`.`);
+            }
+        }
+        if (DefinitionName.reserved.contains(symbol.lowercase())) {
+            throw new ArgumentException(`${description} cannot use the reserved name \`${symbol}\`.`);
+        }
+    }
+}

@@ -1,0 +1,24 @@
+namespace Sharp.Analysis.Analyzer;
+
+import Sharp.Analysis.Span;
+import Sharp.Analysis.Type;
+
+// One instance property access a property type provider is asked about.
+public struct PropertyAccess
+{
+    public PropertyAccess(
+        public string className { get; },
+        public string property { get; },
+        public PropertyAccessKind kind { get; },
+        public Type receiverType { get; },
+        public Span span { get; },
+    )
+    {
+        if (className.isEmpty() || property.isEmpty()) {
+            throw new ArgumentException("Analyzer property access class and property cannot be empty.");
+        }
+        if (property.startsWith("$")) {
+            throw new ArgumentException("Analyzer property access names must not begin with `$`.", "property");
+        }
+    }
+}

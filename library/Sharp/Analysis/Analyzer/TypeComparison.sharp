@@ -1,0 +1,22 @@
+namespace Sharp.Analysis.Analyzer;
+
+import Sharp.Analysis.Type;
+
+// One type comparison mago evaluates, in a batch with others.
+public class TypeComparison
+{
+    public TypeComparison(
+        public TypeComparisonKind kind { get; },
+        public Type left { get; },
+        public Type right { get; },
+    ) {}
+
+    public static TypeComparison equal(Type left, Type right) =>
+        new TypeComparison(TypeComparisonKind.Equal, left, right);
+
+    public static TypeComparison containedBy(Type input, Type container) =>
+        new TypeComparison(TypeComparisonKind.ContainedBy, input, container);
+
+    public static TypeComparison canBeIdentical(Type left, Type right) =>
+        new TypeComparison(TypeComparisonKind.CanBeIdentical, left, right);
+}

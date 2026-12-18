@@ -1,0 +1,23 @@
+namespace Sharp.Analysis.Types;
+
+// A refined string: its literal value and what is known of its contents.
+public struct StringType
+{
+    public StringType(
+        public StringLiteralKind literalKind { get; },
+        public string? literalValue { get; },
+        public bool numeric { get; },
+        public bool truthy { get; },
+        public bool nonEmpty { get; },
+        public bool callable { get; },
+        public StringCasing casing { get; },
+    )
+    {
+        if ((literalKind == StringLiteralKind.Value) != (literalValue != null)) {
+            throw new ArgumentException(
+                "Only a literal string type may carry a value, and it must carry one.",
+                "literalValue",
+            );
+        }
+    }
+}

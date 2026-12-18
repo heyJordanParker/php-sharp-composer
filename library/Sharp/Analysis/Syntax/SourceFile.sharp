@@ -1,0 +1,114 @@
+namespace Sharp.Analysis.Syntax;
+
+import Sharp.Analysis.PHPVersion;
+import Sharp.Analysis.Span;
+
+// An immutable syntax view of the exact source mago analyzed.
+public class SourceFile
+{
+    // The tree is read through functions, which decode each record the first time a rule asks for it.
+    public SourceFile(
+        public PHPVersion phpVersion { get; },
+        public string path { get; },
+        public string contents { get; },
+        private List<int> targetNodeIds { get; },
+        // The node with an id.
+        private Function<Node(int)> readNode { get; },
+        // Every node, or each of a kind.
+        private Function<List<Node>(NodeKind?)> readNodes { get; },
+        private Function<List<Node>(Node)> readChildren { get; },
+        // The name resolved at an offset.
+        private Function<ResolvedName?(int)> readResolvedName { get; },
+        // Each resolved name, or each within a span.
+        private Function<List<ResolvedName>(Span?)> readResolvedNames { get; },
+        private Function<List<Trivia>()> readTrivia { get; },
+    ) {}
+
+    // The nodes the active rules target.
+    public List<Node> targetNodes() => this.targetNodeIds.map(id => this.readNode(id));
+
+    // Every available node, or only those of `kind`. A linter snapshot holds only the subtrees the active rules select;
+    // an analyzer snapshot holds the whole tree.
+    public List<Node> nodes(NodeKind? kind = null) => this.readNodes(kind);
+
+    public Node node(int id) => this.readNode(id);
+
+    public Node? parent(Node node) => node.parentId is int id ? this.node(id) : null;
+
+    public List<Node> children(Node node) => this.readChildren(node);
+
+    public List<Node> ancestors(Node node)
+    {
+        List<Node> found = [];
+        let current = this.parent(node);
+        while (current != null) {
+            found.add(current);
+            current = this.parent(current);
+        }
+
+        return found;
+    }
+
+    // The descendants of `node` in source order, or only those of `kind`.
+    public List<Node> descendants(Node node, NodeKind? kind = null)
+    {
+        List<Node> found = [];
+        List<Node> stack = [node];
+        while (stack.count() > 0) {
+            const current = stack.removeLast();
+            const children = this.children(current);
+            for (let index = children.count() - 1; index >= 0; index--) {
+                stack.add(children[index]);
+            }
+            if (current != node && (kind == null || current.kind == kind)) {
+                found.add(current);
+            }
+        }
+
+        return found;
+    }
+
+    // The first descendant of `node` of `kind`, depth first.
+    public Node? firstDescendant(Node node, NodeKind kind)
+    {
+        List<Node> stack = [];
+        const children = this.children(node);
+        for (let index = children.count() - 1; index >= 0; index--) {
+            stack.add(children[index]);
+        }
+        while (stack.count() > 0) {
+            const current = stack.removeLast();
+            if (current.kind == kind) {
+                return current;
+            }
+            const below = this.children(current);
+            for (let index = below.count() - 1; index >= 0; index--) {
+                stack.add(below[index]);
+            }
+        }
+
+        return null;
+    }
+
+    public string text(Node|Span selection)
+    {
+        const span = selection is Node node ? node.span : selection as Span;
+        if (span.end > global.strlen(this.contents)) {
+            throw new ArgumentOutOfRangeException("selection", "The requested span lies outside the source file.");
+        }
+
+        return global.substr(this.contents, span.start, span.length);
+    }
+
+    public ResolvedName? resolvedName(Node|Span selection)
+    {
+        const span = selection is Node node ? node.span : selection as Span;
+
+        return this.readResolvedName(span.start);
+    }
+
+    public List<ResolvedName> resolvedNames((Node|Span)? within = null) =>
+        this.readResolvedNames(within is Node node ? node.span : within is Span span ? span : null);
+
+    public List<Trivia> trivia() => this.readTrivia();
+}

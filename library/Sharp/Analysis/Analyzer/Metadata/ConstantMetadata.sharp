@@ -1,0 +1,18 @@
+namespace Sharp.Analysis.Analyzer.Metadata;
+
+import Sharp.Analysis.SourceLocation;
+import Sharp.Analysis.Type;
+
+// A global constant.
+public struct ConstantMetadata
+{
+    public ConstantMetadata(
+        public string name { get; },
+        public SourceLocation location { get; },
+        public TypeMetadata? type { get; },
+        public Type? inferredType { get; },
+        public List<AttributeMetadata> attributes { get; },
+        public MetadataFlags flags { get; },
+        public List<VersionRange> availableVersions { get; },
+    ) {}
+}

@@ -1,0 +1,11 @@
+namespace Sharp.Analysis.Analyzer;
+
+// An after-file hook registered for selected semantic or syntax targets.
+public interface TargetedAnalysisHook<out TTarget>
+{
+    List<TTarget> targets { get; }
+
+    List<FileAnalysisRequirement> requirements { get; }
+
+    void analyze(NodeAnalysisContext context);
+}

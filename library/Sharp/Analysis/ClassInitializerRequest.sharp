@@ -1,0 +1,13 @@
+namespace Sharp.Analysis;
+
+import Sharp.Analysis.Analyzer.Metadata.ClassLikeMetadata;
+
+// A class-initializer request.
+internal struct ClassInitializerRequest
+{
+    internal ClassInitializerRequest(
+        internal int generation { get; },
+        internal List<int> providerIndices { get; },
+        internal ClassLikeMetadata classLike { get; },
+    ) {}
+}

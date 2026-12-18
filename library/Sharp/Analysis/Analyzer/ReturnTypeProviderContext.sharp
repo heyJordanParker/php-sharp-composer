@@ -1,0 +1,14 @@
+namespace Sharp.Analysis.Analyzer;
+
+import Sharp.Analysis.PHPVersion;
+
+// What a return-type provider gets for one invocation.
+public struct ReturnTypeProviderContext
+{
+    public ReturnTypeProviderContext(
+        public PHPVersion phpVersion { get; },
+        public Codebase codebase { get; },
+        public Invocation invocation { get; },
+        public TypeComparator types { get; },
+    ) {}
+}

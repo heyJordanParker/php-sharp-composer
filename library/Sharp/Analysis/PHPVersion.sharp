@@ -1,0 +1,28 @@
+namespace Sharp.Analysis;
+
+// The PHP version an analysis targets, as mago's id: the major version in the high 16 bits, then the minor and the patch
+// in 8 bits each.
+public struct PHPVersion
+{
+    public PHPVersion(public int id { get; })
+    {
+        if (id < 0 || id > 4_294_967_295) {
+            throw new ArgumentException("A PHP version identifier must fit in an unsigned 32-bit integer.");
+        }
+    }
+
+    public static PHPVersion fromParts(int major, int minor, int patch = 0) =>
+        major < 0 || major > 65_535 || minor < 0 || minor > 255 || patch < 0 || patch > 255
+            ? throw new ArgumentException("PHP version parts are outside their supported ranges.")
+            : new PHPVersion((major << 16) | (minor << 8) | patch);
+
+    public int major() => this.id >> 16;
+
+    public int minor() => (this.id >> 8) & 0xff;
+
+    public int patch() => this.id & 0xff;
+
+    public bool isAtLeast(PHPVersion other) => this.id >= other.id;
+
+    public string toString() => `${this.major()}.${this.minor()}.${this.patch()}`;
+}

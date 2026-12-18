@@ -1,0 +1,52 @@
+namespace Sharp.Analysis.Analyzer.Metadata;
+
+import ReflectionClass;
+import Sharp.Analysis.SourceLocation;
+
+extern ReflectionClass uses none;
+
+// An attribute on a declaration: its class name, where it is written, and its arguments.
+public class AttributeMetadata
+{
+    public AttributeMetadata(
+        public string name { get; },
+        public SourceLocation location { get; },
+        public List<AttributeArgumentMetadata> arguments { get; },
+    ) {}
+
+    // The argument named one of `names`, or else the positional argument at `position`.
+    public AttributeArgumentMetadata? argument(int position, string ...names)
+    {
+        const named = this.arguments.firstOrNull(argument => argument.name is string name && names.contains(name));
+        if (named != null) {
+            return named;
+        }
+
+        return this.arguments.filter(argument => argument.name == null).getOrNull(position);
+    }
+
+    // Evaluates the arguments as PHP's `ReflectionAttribute::getArguments()` does.
+    public Map<int|string, Any?> evaluateArguments()
+    {
+        List<[string?, ConstantExpression]> arguments = [];
+        for (const argument of this.arguments) {
+            const value = argument.value;
+            if (value == null) {
+                throw new InvalidOperationException(`An argument of \`${this.name}\` is a placeholder.`);
+            }
+            arguments.add([argument.name, value]);
+        }
+
+        return ConstantExpression.evaluateArguments(arguments);
+    }
+
+    // Creates the attribute as PHP's `ReflectionAttribute::newInstance()` does.
+    public Object newInstance()
+    {
+        const named = this.name as Class<Object>
+            ?? throw new InvalidOperationException(`The attribute class \`${this.name}\` does not exist.`);
+
+        return new ReflectionClass(named).newInstanceArgs(this.evaluateArguments())
+            ?? throw new InvalidOperationException(`The attribute class \`${this.name}\` was not created.`);
+    }
+}

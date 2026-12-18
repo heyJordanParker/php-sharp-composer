@@ -1,0 +1,14 @@
+namespace Sharp.Analysis;
+
+import Sharp.Analysis.Analyzer.Metadata.PropertyMetadata;
+
+// A property-initialization request.
+internal struct PropertyInitializationRequest
+{
+    internal PropertyInitializationRequest(
+        internal int generation { get; },
+        internal List<int> providerIndices { get; },
+        internal string declaringClass { get; },
+        internal PropertyMetadata property { get; },
+    ) {}
+}

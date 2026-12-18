@@ -1,0 +1,15 @@
+namespace Sharp.Analysis;
+
+// A source span paired with its logical file name.
+public struct SourceLocation
+{
+    public SourceLocation(
+        public string? file { get; },
+        public Span span { get; },
+    )
+    {
+        if (file != null && file.isEmpty()) {
+            throw new ArgumentException("A source location file name cannot be empty.");
+        }
+    }
+}

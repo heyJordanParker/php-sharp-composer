@@ -1,0 +1,96 @@
+namespace Sharp.Analysis;
+
+import Sharp.Analysis.Syntax.Node;
+import Sharp.Analysis.Syntax.NodeKind;
+
+// The nodes of a source snapshot, read on demand from the records mago sends: 22 bytes a node, its kind's index in
+// two bytes, then its start, end, parent, first child and next sibling in four bytes each, big-endian.
+internal class NodeStore
+{
+    internal const int RECORD_SIZE = 22;
+
+    private const int NO_NODE = 4_294_967_295;
+
+    private Map<int, Node> nodes = [:];
+
+    private Map<string, List<int>>? idsByKind = null;
+
+    internal NodeStore(
+        private List<NodeKind> kinds { get; },
+        private string records { get; },
+        private int nodeCount { get; },
+    ) {}
+
+    internal Node node(int id)
+    {
+        if (id < 0 || id >= this.nodeCount) {
+            throw new ArgumentOutOfRangeException("id", `The source snapshot has no node with identifier ${id}.`);
+        }
+        const known = this.nodes[id] ?? null;
+        if (known != null) {
+            return known;
+        }
+        const made = this.materialize(id);
+        this.nodes[id] = made;
+
+        return made;
+    }
+
+    internal List<Node> many(List<int> ids) => ids.map(id => this.node(id));
+
+    internal List<Node> all(NodeKind? kind = null)
+    {
+        if (kind == null) {
+            List<Node> every = [];
+            for (let id = 0; id < this.nodeCount; id++) {
+                every.add(this.node(id));
+            }
+
+            return every;
+        }
+        Map<string, List<int>> byKind = this.idsByKind ?? [:];
+        if (this.idsByKind == null) {
+            for (let id = 0; id < this.nodeCount; id++) {
+                const name = this.readKind(id * NodeStore.RECORD_SIZE).value;
+                byKind[name] = [...(byKind[name] ?? []), id];
+            }
+            this.idsByKind = byKind;
+        }
+
+        return this.many(byKind[kind.value] ?? []);
+    }
+
+    internal List<Node> children(Node node)
+    {
+        let child = this.word(node.id * NodeStore.RECORD_SIZE + 14);
+        List<Node> children = [];
+        while (child != NodeStore.NO_NODE) {
+            children.add(this.node(child));
+            child = this.word(child * NodeStore.RECORD_SIZE + 18);
+        }
+
+        return children;
+    }
+
+    private Node materialize(int id)
+    {
+        const offset = id * NodeStore.RECORD_SIZE;
+        const parent = this.word(offset + 10);
+
+        return new Node(
+            id,
+            this.readKind(offset),
+            new Span(this.word(offset + 2), this.word(offset + 6)),
+            parent == NodeStore.NO_NODE ? null : parent,
+        );
+    }
+
+    private NodeKind readKind(int offset) =>
+        this.kinds[(global.ord(this.records[offset]) << 8) | global.ord(this.records[offset + 1])];
+
+    // The big-endian four-byte number at `offset` of the records.
+    private int word(int offset) =>
+        global.unpack("N", this.records, offset) is [int value]
+            ? value
+            : throw new FormatException(`The node records end before offset ${offset}.`);
+}

@@ -1,0 +1,121 @@
+namespace Sharp.Analysis.Analyzer;
+
+import Sharp.Analysis.AnalyzerProtocol;
+import Sharp.Analysis.ComparisonAnswer;
+import Sharp.Analysis.HostClient;
+import Sharp.Analysis.MetadataCache;
+import Sharp.Analysis.Type;
+
+// Compares types with mago's own type system, knowing the codebase.
+public class TypeComparator
+{
+    private const int MAXIMUM_COMPARISONS = 65_536;
+
+    private Map<string, ComparisonAnswer> answers = [:];
+
+    // `recordRead` records a class-level read of every class-like a comparison names, cached or not, when the comparator
+    // serves one file's hooks or providers.
+    public TypeComparator(
+        // The analysis generation whose cache keeps each answer, or none when nothing keeps them.
+        private int? cacheGeneration { get; } = null,
+        private Function<void(int, int, List<string>)>? recordRead { get; } = null,
+    ) {}
+
+    public bool equals(Type left, Type right) => this.compareMultiple([TypeComparison.equal(left, right)])[0];
+
+    public bool isContainedBy(Type input, Type container) =>
+        this.compareMultiple([TypeComparison.containedBy(input, container)])[0];
+
+    public bool canBeIdentical(Type left, Type right) =>
+        this.compareMultiple([TypeComparison.canBeIdentical(left, right)])[0];
+
+    // Evaluates several type relationships, of any kinds, in one request to mago.
+    public List<bool> compareMultiple(List<TypeComparison> comparisons)
+    {
+        if (comparisons.isEmpty()) {
+            return [];
+        }
+        if (comparisons.count() > TypeComparator.MAXIMUM_COMPARISONS) {
+            throw new ArgumentException(
+                "A type-comparison batch cannot contain more than 65,536 comparisons.",
+                "comparisons",
+            );
+        }
+        List<bool> results = [];
+        Map<string, TypeComparison> pending = [:];
+        Map<string, List<int>> positions = [:];
+        for (const comparison of comparisons) {
+            const key = global.serialize([comparison.kind.value, comparison.left.encode(), comparison.right.encode()]);
+            const cached = this.cached(comparison, key);
+            if (cached != null) {
+                this.recordClassLikes(cached.classLikes);
+                results.add(cached.result);
+                continue;
+            }
+            if (!pending.has(key)) {
+                pending[key] = comparison;
+            }
+            positions[key] = [...(positions[key] ?? []), results.count()];
+            results.add(false);
+        }
+        if (pending.isEmpty()) {
+            return results;
+        }
+        const requests = pending.values();
+        const first = requests[0];
+        const payload = requests.count() == 1
+            ? AnalyzerProtocol.writeTypeComparisonRequest(first.kind.value, first.left.encode(), first.right.encode())
+            : AnalyzerProtocol.writeTypeComparisonBatchRequest(requests);
+        const response = HostClient.request(payload);
+        const found = requests.count() == 1
+            ? [AnalyzerProtocol.readTypeComparisonResponse(response)]
+            : AnalyzerProtocol.readTypeComparisonBatchResponse(response, requests.count());
+        const keys = pending.keys();
+        for (let index = 0; index < keys.count(); index++) {
+            const key = keys[index];
+            const answer = found[index];
+            this.remember(pending[key] ?? first, key, answer);
+            this.recordClassLikes(answer.classLikes);
+            for (const position of positions[key] ?? []) {
+                results[position] = answer.result;
+            }
+        }
+
+        return results;
+    }
+
+    private ComparisonAnswer? cached(TypeComparison comparison, string key)
+    {
+        const cache = this.cacheGeneration is int generation ? MetadataCache.forGeneration(generation) : null;
+        if (!comparison.left.isRequestReference() && !comparison.right.isRequestReference() && cache != null) {
+            return cache.typeComparisons[key] ?? null;
+        }
+
+        return this.answers[key] ?? null;
+    }
+
+    private void remember(TypeComparison comparison, string key, ComparisonAnswer answer)
+    {
+        const cache = this.cacheGeneration is int generation ? MetadataCache.forGeneration(generation) : null;
+        if (!comparison.left.isRequestReference() && !comparison.right.isRequestReference() && cache != null) {
+            cache.typeComparisons[key] = answer;
+
+            return;
+        }
+        this.answers[key] = answer;
+    }
+
+    // Records the class-likes one answered comparison named.
+    private void recordClassLikes(List<string> classLikes)
+    {
+        this.record(AnalyzerProtocol.GET_CLASS_LIKES, 0, classLikes);
+    }
+
+    private void record(int operation, int argument, List<string> names)
+    {
+        const recordRead = this.recordRead;
+        if (recordRead != null) {
+            recordRead(operation, argument, names);
+        }
+    }
+}

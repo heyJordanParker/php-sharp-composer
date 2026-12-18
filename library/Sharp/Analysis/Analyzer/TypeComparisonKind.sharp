@@ -1,0 +1,9 @@
+namespace Sharp.Analysis.Analyzer;
+
+// A relationship mago evaluates between two types.
+public enum TypeComparisonKind : int
+{
+    case Equal = 1;
+    case ContainedBy = 2;
+    case CanBeIdentical = 3;
+}

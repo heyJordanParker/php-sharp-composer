@@ -1,0 +1,45 @@
+namespace Sharp.Analysis;
+
+// How long each rule's own calls took in one request, by the rule's class and method, then by the file they ran on.
+// mago asks for them when it logs at the DEBUG level, and logs each rule's time in the round.
+internal class RuleTimes
+{
+    // Nanoseconds by rule, then by file, "" for a call on the project.
+    private Map<string, Map<string, int>> nanoseconds = [:];
+
+    private int started = 0;
+
+    // Starts the clock of the call that follows.
+    internal void start()
+    {
+        this.started = global.hrtime(true) as int ?? 0;
+    }
+
+    // Adds the time since `start()` to `method` of `rule`, on `file`, or on the project when there is none.
+    internal void stop(Object rule, string method, string? file)
+    {
+        const took = (global.hrtime(true) as int ?? 0) - this.started;
+        const name = `${global.get_class(rule)}::${method}`;
+        let files = this.nanoseconds[name] ?? [:];
+        const key = file ?? "";
+        files[key] = (files[key] ?? 0) + took;
+        this.nanoseconds[name] = files;
+    }
+
+    // Writes a count, then each rule's time on each file: the rule, the file or none, and the nanoseconds.
+    internal void write(ValueWriter writer)
+    {
+        let count = 0;
+        for (const [rule, files] of this.nanoseconds) {
+            count = count + files.count();
+        }
+        writer.writeLength(count);
+        for (const [rule, files] of this.nanoseconds) {
+            for (const [file, took] of files) {
+                writer.writeString(rule);
+                writer.writeOptionalString(file.isEmpty() ? null : file);
+                writer.writeU64(took);
+            }
+        }
+    }
+}

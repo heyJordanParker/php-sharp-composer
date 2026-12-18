@@ -1,0 +1,12 @@
+namespace Sharp.Analysis;
+
+// Collects the stubs one plugin's initialization hooks add, in the order they add them.
+internal class StubCollector
+{
+    internal Map<string, string> stubs { get; set; } = [:];
+
+    internal void add(string filename, string bytes)
+    {
+        this.stubs[filename] = bytes;
+    }
+}

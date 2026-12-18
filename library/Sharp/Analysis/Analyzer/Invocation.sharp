@@ -1,0 +1,46 @@
+namespace Sharp.Analysis.Analyzer;
+
+import Sharp.Analysis.Span;
+import Sharp.Analysis.Type;
+import Sharp.Analysis.Types.FunctionLikeIdentifier;
+
+// A call a provider is asked about: its kind, the function or method name, the class that declares the method, the
+// receiver's type, its span, its arguments, and the function-like whose body makes the call, which is null outside any
+// function-like and for a callable-signature request, which mago settles before it analyzes any body.
+public struct Invocation
+{
+    public Invocation(
+        public InvocationKind kind { get; },
+        public string name { get; },
+        public string? declaringClass { get; },
+        public Type? receiverType { get; },
+        public Span span { get; },
+        public List<Argument> arguments { get; },
+        public FunctionLikeIdentifier? callingFunctionLike { get; } = null,
+    )
+    {
+        if (name.isEmpty()) {
+            throw new ArgumentException("An analyzer invocation name cannot be empty.", "name");
+        }
+        if (declaringClass != null && declaringClass.isEmpty()) {
+            throw new ArgumentException("An analyzer declaring class cannot be empty.", "declaringClass");
+        }
+        if (kind == InvocationKind.Function && (declaringClass != null || receiverType != null)) {
+            throw new ArgumentException("A function invocation cannot have a declaring class or receiver type.");
+        }
+        if (kind != InvocationKind.Function && (declaringClass == null || receiverType == null)) {
+            throw new ArgumentException("A method invocation requires a declaring class and receiver type.");
+        }
+    }
+
+    // The positional argument at `index`, or else the named argument whose name is one of `names`.
+    public Argument? argument(int index, string ...names)
+    {
+        const positional = this.arguments.getOrNull(index);
+        if (positional != null && positional.name == null) {
+            return positional;
+        }
+
+        return this.arguments.firstOrNull(candidate => candidate.name is string name && names.contains(name));
+    }
+}

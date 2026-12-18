@@ -1,0 +1,35 @@
+namespace Sharp.Analysis.Analyzer;
+
+import Sharp.Analysis.Analyzer.Assertion.Assertion;
+import Sharp.Analysis.DefinitionName;
+
+// The assertions one invocation makes, by the parameter name they assert on, such as `$actual`. A method provider may
+// use `InvocationAssertions.RECEIVER` to assert on the called object.
+public struct InvocationAssertions
+{
+    public const string RECEIVER = "$this";
+
+    public InvocationAssertions(
+        public Map<string, List<Assertion>> assertions { get; } = [:],
+        public Map<string, List<Assertion>> ifTrueAssertions { get; } = [:],
+        public Map<string, List<Assertion>> ifFalseAssertions { get; } = [:],
+    )
+    {
+        InvocationAssertions.validate(assertions);
+        InvocationAssertions.validate(ifTrueAssertions);
+        InvocationAssertions.validate(ifFalseAssertions);
+    }
+
+    public bool isEmpty() =>
+        this.assertions.isEmpty() && this.ifTrueAssertions.isEmpty() && this.ifFalseAssertions.isEmpty();
+
+    private static void validate(Map<string, List<Assertion>> assertions)
+    {
+        for (const [target, facts] of assertions) {
+            DefinitionName.assertVariable(target, "An invocation assertion target");
+            if (facts.isEmpty()) {
+                throw new ArgumentException("Invocation assertion facts must be a non-empty list.", "assertions");
+            }
+        }
+    }
+}

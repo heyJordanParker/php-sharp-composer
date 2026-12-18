@@ -1,0 +1,16 @@
+namespace Sharp.Analysis.Types;
+
+import Sharp.Analysis.Type;
+
+// A type derived from its operands, in the order its kind gives them.
+public struct DerivedType : AtomicType
+{
+    public DerivedType(
+        public DerivedTypeKind kind { get; },
+        public List<Type> operands { get; },
+        public List<AtomicType> intersections { get; } = [],
+        public Visibility? visibility { get; } = null,
+    ) {}
+
+    public string toString() => this.kind.name;
+}

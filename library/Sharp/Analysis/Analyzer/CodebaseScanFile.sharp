@@ -1,0 +1,21 @@
+namespace Sharp.Analysis.Analyzer;
+
+import Sharp.Analysis.Analyzer.Metadata.ClassLikeMetadata;
+import Sharp.Analysis.Analyzer.Metadata.FunctionLikeMetadata;
+import Sharp.Analysis.Analyzer.Metadata.PropertyMetadata;
+
+// The declarations mago scanned from one selected source file, before it resolves inheritance.
+public struct CodebaseScanFile
+{
+    public CodebaseScanFile(
+        public string path { get; },
+        public List<ClassLikeMetadata> classLikes { get; },
+        // Each class-like's declared properties, by its name.
+        private Map<string, List<PropertyMetadata>> declaredProperties { get; },
+        // Every function, method, closure and arrow function.
+        public List<FunctionLikeMetadata> functionLikes { get; },
+    ) {}
+
+    public List<PropertyMetadata> properties(ClassLikeMetadata classLike) =>
+        this.declaredProperties[classLike.name] ?? [];
+}

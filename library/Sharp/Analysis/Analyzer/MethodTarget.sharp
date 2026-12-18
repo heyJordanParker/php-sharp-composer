@@ -1,0 +1,25 @@
+namespace Sharp.Analysis.Analyzer;
+
+// Selects the method calls a return-type or callable-signature provider handles. An exact class also matches its
+// subclasses and implementations, and a trailing `*` matches every name that starts with what comes before it.
+public struct MethodTarget
+{
+    public MethodTarget(public string className { get; }, public string method { get; })
+    {
+        if (className.isEmpty() || method.isEmpty()) {
+            throw new ArgumentException("Analyzer method target class and method cannot be empty.");
+        }
+        for (const pattern of [className, method]) {
+            const wildcard = pattern.indexOf("*");
+            if (wildcard != null && wildcard != pattern.length() - 1) {
+                throw new ArgumentException("Analyzer method target wildcards are only allowed at the end.");
+            }
+        }
+    }
+
+    public static MethodTarget exact(string className, string method) => new MethodTarget(className, method);
+
+    public static MethodTarget allMethods(string className) => new MethodTarget(className, "*");
+
+    public static MethodTarget anyClass(string method) => new MethodTarget("*", method);
+}

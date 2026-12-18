@@ -1,0 +1,51 @@
+namespace Sharp.Analysis.Types;
+
+// A function, method or closure. A method carries its class's rule as the host answers it, spec section 24:
+// `sharp` when the class is a PHP# class-like, found only by its exact name, and `exactNames` when the class keys its
+// methods by their declared names, as a PHP# class-like and a plain PHP class below a PHP# parent or interface do. An
+// identifier a plugin builds has neither, and compares by the rule of the identifier it is compared with.
+public struct FunctionLikeIdentifier
+{
+    public FunctionLikeIdentifier(
+        public FunctionLikeKind kind { get; },
+        public string name { get; },
+        public string? className { get; } = null,
+        public bool sharp { get; } = false,
+        public bool exactNames { get; } = false,
+    )
+    {
+        if (name.isEmpty()) {
+            throw new ArgumentException("A function-like identifier name cannot be empty.", "name");
+        }
+        const named = className != null && !className.isEmpty();
+        if (kind == FunctionLikeKind.Method ? !named : className != null) {
+            throw new ArgumentException("Only a method identifier requires a non-empty class name.", "className");
+        }
+        if (kind != FunctionLikeKind.Method && (sharp || exactNames)) {
+            throw new ArgumentException("Only a method identifier carries its class's rule.");
+        }
+        if (sharp && !exactNames) {
+            throw new ArgumentException("A PHP# class-like keys its methods by their declared names.", "exactNames");
+        }
+    }
+
+    // Whether both name one function-like: a function in any case, a closure by its name, and a method by its class's
+    // rule, so `Box::total` and `Box::Total` of a class with exact names are two methods.
+    public bool equals(FunctionLikeIdentifier other)
+    {
+        if (this.kind != other.kind) {
+            return false;
+        }
+        if (this.kind == FunctionLikeKind.Closure) {
+            return this.name == other.name;
+        }
+        const name = this.exactNames || other.exactNames
+            ? this.name == other.name
+            : this.name.lowercase() == other.name.lowercase();
+        const className = this.sharp || other.sharp
+            ? this.className == other.className
+            : (this.className ?? "").lowercase() == (other.className ?? "").lowercase();
+
+        return name && className;
+    }
+}

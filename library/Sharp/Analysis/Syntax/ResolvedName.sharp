@@ -1,0 +1,14 @@
+namespace Sharp.Analysis.Syntax;
+
+import Sharp.Analysis.Span;
+
+// A name of a source file as the resolver resolved it.
+public struct ResolvedName
+{
+    public ResolvedName(
+        public Span span { get; },
+        public string name { get; },
+        public bool imported { get; },
+        public Binding? binding { get; } = null,
+    ) {}
+}

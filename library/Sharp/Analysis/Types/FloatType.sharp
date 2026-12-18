@@ -1,0 +1,15 @@
+namespace Sharp.Analysis.Types;
+
+// A refined float: any, an unspecified literal, or one literal value.
+public struct FloatType
+{
+    public FloatType(
+        public FloatTypeKind kind { get; },
+        public float? value { get; } = null,
+    )
+    {
+        if ((kind == FloatTypeKind.Literal) != (value != null)) {
+            throw new ArgumentException("Only a literal float type may carry a value, and it must carry one.", "value");
+        }
+    }
+}

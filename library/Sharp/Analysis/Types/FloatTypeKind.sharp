@@ -1,0 +1,8 @@
+namespace Sharp.Analysis.Types;
+
+public enum FloatTypeKind
+{
+    case General;
+    case UnspecifiedLiteral;
+    case Literal;
+}

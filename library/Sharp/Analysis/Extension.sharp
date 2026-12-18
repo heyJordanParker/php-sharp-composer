@@ -1,0 +1,51 @@
+namespace Sharp.Analysis;
+
+import Sharp.Analysis.Analyzer.Plugin;
+import Sharp.Analysis.Linter.Rule;
+
+// A mago extension and the capabilities it contributes.
+public class Extension
+{
+    // `identifier` is stable and globally unique, `name` is for people, and `version` is the extension package's.
+    public Extension(
+        public string identifier { get; },
+        public string name { get; },
+        public string version { get; },
+        public List<Rule> linterRules { get; } = [],
+        public List<Plugin> analyzerPlugins { get; } = [],
+        public WorkerReducer? workerReducer { get; } = null,
+    )
+    {
+        if (identifier.isEmpty()) {
+            throw new ArgumentException("An extension identifier cannot be empty.", "identifier");
+        }
+        if (name.isEmpty()) {
+            throw new ArgumentException("An extension name cannot be empty.", "name");
+        }
+        if (version.isEmpty()) {
+            throw new ArgumentException("An extension version cannot be empty.", "version");
+        }
+        Map<string, bool> codes = [:];
+        for (const rule of linterRules) {
+            const code = rule.definition.code;
+            if (codes.has(code)) {
+                throw new ArgumentException(
+                    `Extension \`${identifier}\` registers linter rule \`${code}\` more than once.`,
+                    "linterRules",
+                );
+            }
+            codes[code] = true;
+        }
+        Map<string, bool> pluginIdentifiers = [:];
+        for (const plugin of analyzerPlugins) {
+            const pluginIdentifier = plugin.definition.identifier.lowercase();
+            if (pluginIdentifiers.has(pluginIdentifier)) {
+                throw new ArgumentException(
+                    `Extension \`${identifier}\` registers analyzer plugin \`${pluginIdentifier}\` more than once.`,
+                    "analyzerPlugins",
+                );
+            }
+            pluginIdentifiers[pluginIdentifier] = true;
+        }
+    }
+}

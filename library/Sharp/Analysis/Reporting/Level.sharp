@@ -1,0 +1,10 @@
+namespace Sharp.Analysis.Reporting;
+
+// Severity assigned to a reported issue.
+public enum Level : int
+{
+    case Note = 1;
+    case Help = 2;
+    case Warning = 3;
+    case Error = 4;
+}

@@ -1,0 +1,16 @@
+namespace Sharp.Analysis.Types;
+
+import Sharp.Analysis.Type;
+
+// The parameters and return type of a callable type.
+public struct CallableSignature
+{
+    public CallableSignature(
+        public bool pure { get; },
+        public bool closure { get; },
+        public List<CallableParameter> parameters { get; },
+        public Type? returnType { get; },
+        public FunctionLikeIdentifier? source { get; },
+        public List<CallableConstraint> constraints { get; },
+    ) {}
+}

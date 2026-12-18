@@ -1,0 +1,42 @@
+namespace Sharp.Analysis.Analyzer.Metadata;
+
+import Sharp.Analysis.Analyzer.Assertion.Assertion;
+import Sharp.Analysis.SourceLocation;
+import Sharp.Analysis.Types.FunctionLikeIdentifier;
+import Sharp.Analysis.Types.Visibility;
+
+// The selected field groups of one visible method and its declaration. `method` names the method as visible on the matched class, and `identifier` names its declaration; both are always there. Every other property is null when its group was not selected, and `has` tells an omitted group from a selected null.
+public struct MethodMetadataProjection
+{
+    public MethodMetadataProjection(
+        public MemberIdentifier method { get; },
+        public FunctionLikeIdentifier identifier { get; },
+        public int fields { get; },
+        public string? name { get; },
+        public string? originalName { get; },
+        public SourceLocation? location { get; },
+        public SourceLocation? nameLocation { get; },
+        public List<ParameterMetadata>? parameters { get; },
+        public TypeMetadata? declaredReturnType { get; },
+        public TypeMetadata? returnType { get; },
+        public List<TemplateMetadata>? templates { get; },
+        public List<AttributeMetadata>? attributes { get; },
+        public List<TypeMetadata>? thrownTypes { get; },
+        public Map<string, List<Assertion>>? assertions { get; },
+        public Map<string, List<Assertion>>? ifTrueAssertions { get; },
+        public Map<string, List<Assertion>>? ifFalseAssertions { get; },
+        public bool? assertionsInferred { get; },
+        public List<string>? globalsAccessed { get; },
+        public bool? hasDocblock { get; },
+        public MetadataFlags? flags { get; },
+        public List<VersionRange>? availableVersions { get; },
+        public Visibility? visibility { get; },
+        public bool? isFinal { get; },
+        public bool? isAbstract { get; },
+        public bool? isStatic { get; },
+        public bool? constructor { get; },
+        public Map<string, TypeMetadata>? whereConstraints { get; },
+    ) {}
+
+    public bool has(int fields) => (this.fields & fields) == fields;
+}

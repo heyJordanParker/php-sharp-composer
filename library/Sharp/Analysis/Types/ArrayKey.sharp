@@ -1,0 +1,24 @@
+namespace Sharp.Analysis.Types;
+
+// The key of a known array item: an integer, a string, or a class-like constant.
+public struct ArrayKey
+{
+    public ArrayKey(
+        public ArrayKeyKind kind { get; },
+        public (int|string)? value { get; },
+        public string? constant { get; } = null,
+    )
+    {
+        const valid = match (kind) {
+            ArrayKeyKind.Integer => value is int && constant == null,
+            ArrayKeyKind.String => value is string && constant == null,
+            ArrayKeyKind.ClassLikeConstant => value is string name
+                && !name.isEmpty()
+                && constant is string member
+                && !member.isEmpty(),
+        };
+        if (!valid) {
+            throw new ArgumentException(`Invalid value for array key kind \`${kind.name}\`.`, "value");
+        }
+    }
+}

@@ -1,0 +1,20 @@
+namespace Sharp.Analysis;
+
+// Packs the fields of one string mago reads whole, such as a method search, in the byte layout mago's PayloadReader
+// reads: big-endian integers, a byte for a boolean, and a string after its 32-bit length.
+internal class PayloadWriter
+{
+    private string payload = "";
+
+    internal void writeU8(int value) { this.payload = this.payload + global.chr(value); }
+
+    internal void writeU32(int value) { this.payload = this.payload + global.pack("N", value); }
+
+    internal void writeBoolean(bool value) { this.payload = this.payload + (value ? "\x01" : "\x00"); }
+
+    internal void writeCount<T>(List<T> values) { this.writeU32(values.count()); }
+
+    internal void writeBytes(string value) { this.payload = this.payload + global.pack("N", global.strlen(value)) + value; }
+
+    internal string finish() => this.payload;
+}

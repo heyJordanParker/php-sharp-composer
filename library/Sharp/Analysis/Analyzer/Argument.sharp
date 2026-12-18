@@ -1,0 +1,18 @@
+namespace Sharp.Analysis.Analyzer;
+
+import Sharp.Analysis.Span;
+import Sharp.Analysis.Type;
+
+// An argument of an invocation: its name, whether it unpacks, whether it is a placeholder, its span, its source text,
+// and its type once mago analyzed it.
+public struct Argument
+{
+    public Argument(
+        public string? name { get; },
+        public bool unpacked { get; },
+        public bool placeholder { get; },
+        public Span span { get; },
+        public string expression { get; },
+        public Type? type { get; },
+    ) {}
+}

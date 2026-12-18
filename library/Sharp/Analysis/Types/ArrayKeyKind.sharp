@@ -1,0 +1,8 @@
+namespace Sharp.Analysis.Types;
+
+public enum ArrayKeyKind
+{
+    case Integer;
+    case String;
+    case ClassLikeConstant;
+}

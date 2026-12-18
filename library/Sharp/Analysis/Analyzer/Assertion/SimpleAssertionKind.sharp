@@ -1,0 +1,20 @@
+namespace Sharp.Analysis.Analyzer.Assertion;
+
+// The kind of an assertion that carries no additional value.
+public enum SimpleAssertionKind
+{
+    case Any;
+    case Falsy;
+    case Truthy;
+    case IsEqualIsset;
+    case IsIsset;
+    case IsNotIsset;
+    case HasStringArrayAccess;
+    case HasIntOrStringArrayAccess;
+    case ArrayKeyExists;
+    case ArrayKeyDoesNotExist;
+    case Empty;
+    case NonEmpty;
+    case EmptyCountable;
+    case Countable;
+}

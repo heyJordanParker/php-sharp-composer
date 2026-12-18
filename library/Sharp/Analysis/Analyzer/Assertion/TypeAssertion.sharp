@@ -1,0 +1,12 @@
+namespace Sharp.Analysis.Analyzer.Assertion;
+
+import Sharp.Analysis.Type;
+
+// An assertion carrying the type or value set involved in the relationship.
+public struct TypeAssertion : Assertion
+{
+    public TypeAssertion(
+        public TypeAssertionKind kind { get; },
+        public Type type { get; },
+    ) {}
+}

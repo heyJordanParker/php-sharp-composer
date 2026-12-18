@@ -1,0 +1,43 @@
+namespace Sharp.Analysis;
+
+import Sharp.Analysis.Analyzer.AfterAnalysisHook;
+import Sharp.Analysis.Analyzer.AfterFileAnalysisHook;
+import Sharp.Analysis.Analyzer.AttributedEntryPoint;
+import Sharp.Analysis.Analyzer.BeforeAnalysisHook;
+import Sharp.Analysis.Analyzer.InitializationHook;
+import Sharp.Analysis.Analyzer.MethodTarget;
+import Sharp.Analysis.Analyzer.Plugin;
+import Sharp.Analysis.Analyzer.PluginDefinition;
+
+// An analyzer plugin a worker registered: what it is, and each of its providers and hooks with the index mago knows it by.
+internal struct RegisteredPlugin
+{
+    internal RegisteredPlugin(
+        internal int index { get; },
+        internal string extension { get; },
+        internal Plugin plugin { get; },
+        internal PluginDefinition definition { get; },
+        internal List<RegisteredTargetedCallback> functionProviders { get; },
+        internal List<RegisteredTargetedCallback> methodProviders { get; },
+        internal List<RegisteredTargetedCallback> functionAssertionProviders { get; },
+        internal List<RegisteredTargetedCallback> methodAssertionProviders { get; },
+        internal List<RegisteredTargetedCallback> propertyProviders { get; },
+        internal List<RegisteredTargetedCallback> propertyInitializationProviders { get; },
+        internal List<RegisteredTargetedCallback> classInitializerProviders { get; },
+        internal List<MethodTarget> entryPoints { get; },
+        internal List<AttributedEntryPoint> attributedEntryPoints { get; },
+        internal List<RegisteredTargetedCallback> issueFilterHooks { get; },
+        internal List<InitializationHook> initializationHooks { get; },
+        internal List<RegisteredTargetedCallback> codebaseScanHooks { get; },
+        internal List<BeforeAnalysisHook> beforeAnalysisHooks { get; },
+        internal List<AfterFileAnalysisHook> afterFileAnalysisHooks { get; },
+        internal List<RegisteredTargetedCallback> nodeAnalysisHooks { get; },
+        internal Map<string, List<RegisteredTargetedCallback>> nodeAnalysisHooksByNodeKind { get; },
+        internal List<RegisteredTargetedCallback> methodCallAnalysisHooks { get; },
+        internal Map<int, RegisteredTargetedCallback> methodCallAnalysisHooksByIndex { get; },
+        internal List<RegisteredTargetedCallback> classLikeAnalysisHooks { get; },
+        internal Map<int, RegisteredTargetedCallback> classLikeAnalysisHooksByIndex { get; },
+        internal List<AfterAnalysisHook> afterAnalysisHooks { get; },
+        internal List<RegisteredTargetedCallback> callForwardingProviders { get; },
+    ) {}
+}

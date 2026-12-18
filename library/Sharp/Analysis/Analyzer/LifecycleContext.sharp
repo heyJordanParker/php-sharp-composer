@@ -1,0 +1,25 @@
+namespace Sharp.Analysis.Analyzer;
+
+import Sharp.Analysis.PHPVersion;
+import Sharp.Analysis.Reporting.Issue;
+import Sharp.Analysis.Reporting.Level;
+
+// The state every analyzer lifecycle hook reads, and the issues it reports.
+public abstract class LifecycleContext
+{
+    public LifecycleContext(
+        public PHPVersion phpVersion { get; },
+        public Codebase codebase { get; },
+        public TypeComparator types { get; },
+        // Receives each issue the hook reports.
+        private Function<void(Level, string, Issue)> reportIssue { get; },
+    ) {}
+
+    public void report(Level level, string code, Issue issue)
+    {
+        if (code.isEmpty()) {
+            throw new ArgumentException("An analyzer hook issue code cannot be empty.", "code");
+        }
+        this.reportIssue(level, code, issue);
+    }
+}

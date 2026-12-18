@@ -1,0 +1,9 @@
+namespace Sharp.Analysis.Analyzer.Assertion;
+
+// An assertion whose kind completely describes the guaranteed fact.
+public struct SimpleAssertion : Assertion
+{
+    public SimpleAssertion(
+        public SimpleAssertionKind kind { get; },
+    ) {}
+}

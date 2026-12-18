@@ -1,0 +1,14 @@
+namespace Sharp.Analysis.Reporting;
+
+import Sharp.Analysis.Span;
+
+// A source range highlighted by a reported issue.
+public struct Annotation
+{
+    public Annotation(
+        public AnnotationKind kind { get; },
+        public Span span { get; },
+        public string? message { get; } = null,
+        public string? file { get; } = null,
+    ) {}
+}

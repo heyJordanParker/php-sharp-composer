@@ -1,0 +1,249 @@
+namespace Sharp.Analysis;
+
+import Sharp.Analysis.Types.AnyObjectType;
+import Sharp.Analysis.Types.AtomicType;
+import Sharp.Analysis.Types.ClassLikeStringType;
+import Sharp.Analysis.Types.ClassLikeStringVariant;
+import Sharp.Analysis.Types.IntegerType;
+import Sharp.Analysis.Types.IntegerTypeKind;
+import Sharp.Analysis.Types.KeyedArrayType;
+import Sharp.Analysis.Types.ListType;
+import Sharp.Analysis.Types.MixedTruthiness;
+import Sharp.Analysis.Types.MixedType;
+import Sharp.Analysis.Types.NamedObjectType;
+import Sharp.Analysis.Types.ScalarType;
+import Sharp.Analysis.Types.ScalarTypeKind;
+import Sharp.Analysis.Types.SimpleAtomicType;
+import Sharp.Analysis.Types.SimpleAtomicTypeKind;
+import Sharp.Analysis.Types.StringCasing;
+import Sharp.Analysis.Types.StringLiteralKind;
+import Sharp.Analysis.Types.StringType;
+import Sharp.Analysis.Types.TypeFlags;
+
+// A type an analyzer provider gives or gets.
+public class Type
+{
+    private const int REFERENCE = 0;
+    private const int MIXED = 1;
+    private const int NEVER = 2;
+    private const int NULL = 3;
+    private const int VOID = 4;
+    private const int BOOL = 5;
+    private const int TRUE = 6;
+    private const int FALSE = 7;
+    private const int INT = 8;
+    private const int FLOAT = 9;
+    private const int STRING = 10;
+    private const int LITERAL_STRING = 11;
+    private const int OBJECT = 12;
+    private const int NAMED_OBJECT = 13;
+    private const int ARRAY = 14;
+    private const int LIST = 15;
+    private const int UNION = 16;
+    private const int NON_NEGATIVE_INT = 17;
+    private const int NON_EMPTY_STRING = 18;
+    private const int LITERAL_INT = 19;
+    private const int COMPLETE = 20;
+
+    // `description` is null for a type mago's engine builds with no constructor run, as each type a provider request
+    // names but an argument's own, and its atomic types describe it then.
+    private Type(
+        private List<Any?> payload { get; },
+        private string? description { get; },
+        public List<AtomicType> atomicTypes { get; },
+        public TypeFlags flags { get; },
+    ) {}
+
+    public static Type mixed() =>
+        Type.simple(Type.MIXED, "mixed", new MixedType(false, false, false, MixedTruthiness.Undetermined));
+
+    public static Type never() => Type.simple(Type.NEVER, "never", new SimpleAtomicType(SimpleAtomicTypeKind.Never));
+
+    public static Type null() => Type.simple(Type.NULL, "null", new SimpleAtomicType(SimpleAtomicTypeKind.Null));
+
+    public static Type void() => Type.simple(Type.VOID, "void", new SimpleAtomicType(SimpleAtomicTypeKind.Void));
+
+    public static Type bool() => Type.simple(Type.BOOL, "bool", new ScalarType(ScalarTypeKind.Boolean));
+
+    public static Type true() => Type.simple(Type.TRUE, "true", new ScalarType(ScalarTypeKind.Boolean, true));
+
+    public static Type false() => Type.simple(Type.FALSE, "false", new ScalarType(ScalarTypeKind.Boolean, false));
+
+    public static Type int() =>
+        Type.simple(Type.INT, "int", new ScalarType(ScalarTypeKind.Integer, new IntegerType(IntegerTypeKind.General)));
+
+    public static Type literalInt(int value) =>
+        new Type(
+            [Type.LITERAL_INT, value],
+            `int(${value})`,
+            [new ScalarType(ScalarTypeKind.Integer, new IntegerType(IntegerTypeKind.Literal, value, value))],
+            new TypeFlags(),
+        );
+
+    public static Type nonNegativeInt() =>
+        Type.simple(
+            Type.NON_NEGATIVE_INT,
+            "non-negative-int",
+            new ScalarType(ScalarTypeKind.Integer, new IntegerType(IntegerTypeKind.From, 0)),
+        );
+
+    public static Type float() => Type.simple(Type.FLOAT, "float", new ScalarType(ScalarTypeKind.Float));
+
+    public static Type string() =>
+        Type.simple(
+            Type.STRING,
+            "string",
+            new ScalarType(
+                ScalarTypeKind.String,
+                new StringType(StringLiteralKind.General, null, false, false, false, false, StringCasing.Unspecified),
+            ),
+        );
+
+    public static Type nonEmptyString() =>
+        Type.simple(
+            Type.NON_EMPTY_STRING,
+            "non-empty-string",
+            new ScalarType(
+                ScalarTypeKind.String,
+                new StringType(StringLiteralKind.General, null, false, false, true, false, StringCasing.Unspecified),
+            ),
+        );
+
+    public static Type object() => Type.simple(Type.OBJECT, "object", new AnyObjectType());
+
+    public static Type literalString(string value) =>
+        new Type(
+            [Type.LITERAL_STRING, value],
+            `'${value}'`,
+            [
+                new ScalarType(
+                    ScalarTypeKind.String,
+                    new StringType(
+                        StringLiteralKind.Value,
+                        value,
+                        false,
+                        value != "" && value != "0",
+                        value != "",
+                        false,
+                        StringCasing.Unspecified,
+                    ),
+                ),
+            ],
+            new TypeFlags(),
+        );
+
+    public static Type namedObject(string className, Type ...parameters)
+    {
+        if (className.isEmpty()) {
+            throw new ArgumentException("A named object type requires a class name.", "className");
+        }
+        List<Any?> payload = [Type.NAMED_OBJECT, className, parameters.count()];
+        for (const parameter of parameters) {
+            payload = [...payload, ...parameter.encode()];
+        }
+        const description = parameters.isEmpty()
+            ? className
+            : `${className}<${parameters.map(parameter => parameter.toString()).join(", ")}>`;
+
+        return new Type(
+            payload,
+            description,
+            [new NamedObjectType(className, parameters, null, false, false, null, false)],
+            new TypeFlags(),
+        );
+    }
+
+    public static Type array(Type key, Type value) =>
+        new Type(
+            [Type.ARRAY, ...key.encode(), ...value.encode()],
+            `array<${key.toString()}, ${value.toString()}>`,
+            [new KeyedArrayType(null, key, value, false)],
+            new TypeFlags(),
+        );
+
+    public static Type list(Type element) =>
+        new Type(
+            [Type.LIST, ...element.encode()],
+            `list<${element.toString()}>`,
+            [new ListType(element, null, null, false)],
+            new TypeFlags(),
+        );
+
+    public static Type union(Type first, Type second, Type ...additional)
+    {
+        const members = [first, second, ...additional];
+        List<Any?> payload = [Type.UNION, members.count()];
+        List<AtomicType> atomicTypes = [];
+        for (const member of members) {
+            payload = [...payload, ...member.encode()];
+            atomicTypes = [...atomicTypes, ...member.atomicTypes];
+        }
+
+        return new Type(payload, members.map(member => member.toString()).join("|"), atomicTypes, new TypeFlags());
+    }
+
+    public static Type fromAtomic(AtomicType atomicType, TypeFlags? flags = null) =>
+        new Type([], atomicType.toString(), [atomicType], flags ?? new TypeFlags());
+
+    public static Type fromAtomics(AtomicType first, AtomicType ...additional)
+    {
+        const atomicTypes = [first, ...additional];
+
+        return new Type([], Type.describeAtomics(atomicTypes), atomicTypes, new TypeFlags());
+    }
+
+    public Type withFlags(TypeFlags flags) =>
+        flags == this.flags ? this : new Type([], this.toString(), this.atomicTypes, flags);
+
+    public int? literalIntValue =>
+        this.single() is ScalarType atomic && atomic.refinement is IntegerType integer ? integer.literalValue : null;
+
+    public string? literalStringValue
+    {
+        get
+        {
+            if (this.single() is not ScalarType atomic) {
+                return null;
+            }
+            if (atomic.refinement is StringType text) {
+                return text.literalKind == StringLiteralKind.Value ? text.literalValue : null;
+            }
+
+            return atomic.refinement is ClassLikeStringType named && named.variant == ClassLikeStringVariant.Literal
+                ? named.literal
+                : null;
+        }
+    }
+
+    public string? literalClassStringValue =>
+        this.single() is ScalarType atomic
+        && atomic.refinement is ClassLikeStringType named
+        && named.variant == ClassLikeStringVariant.Literal
+            ? named.literal
+            : null;
+
+    public bool? literalBoolValue => this.single() is ScalarType atomic && atomic.refinement is bool value ? value : null;
+
+    internal List<Any?> encode()
+    {
+        if (!this.payload.isEmpty()) {
+            return this.payload;
+        }
+        List<Any?> encoded = TypeCodec.encode(this as Type);
+
+        return [Type.COMPLETE, ...encoded];
+    }
+
+    internal bool isRequestReference() => !this.payload.isEmpty() && this.payload[0] == Type.REFERENCE;
+
+    public string toString() => this.description ?? this.atomicTypes.map(atomicType => atomicType.toString()).join("|");
+
+    // The one atomic type of a type that has one.
+    private AtomicType? single() => this.atomicTypes.count() == 1 ? this.atomicTypes[0] : null;
+
+    private static Type simple(int kind, string description, AtomicType atomicType) =>
+        new Type([kind], description, [atomicType], new TypeFlags());
+
+    private static string describeAtomics(List<AtomicType> atomicTypes) =>
+        atomicTypes.map(atomicType => atomicType.toString()).join("|");
+}

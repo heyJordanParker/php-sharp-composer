@@ -1,0 +1,19 @@
+namespace Sharp.Analysis.Types;
+
+// The flags the analyzer keeps on a type.
+public struct TypeFlags
+{
+    public TypeFlags(
+        public bool hadTemplate { get; } = false,
+        public bool byReference { get; } = false,
+        public bool referenceFree { get; } = false,
+        public bool possiblyUndefinedFromTry { get; } = false,
+        public bool possiblyUndefined { get; } = false,
+        public bool ignoreNullableIssues { get; } = false,
+        public bool ignoreFalsableIssues { get; } = false,
+        public bool fromTemplateDefault { get; } = false,
+        public bool populated { get; } = false,
+        public bool nullsafeNull { get; } = false,
+        public bool fromUnspecifiedTemplate { get; } = false,
+    ) {}
+}

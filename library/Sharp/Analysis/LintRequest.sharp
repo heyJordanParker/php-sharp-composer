@@ -1,0 +1,12 @@
+namespace Sharp.Analysis;
+
+import Sharp.Analysis.Syntax.SourceFile;
+
+// One file mago asks the worker to lint, with the rules active on it.
+internal struct LintRequest
+{
+    internal LintRequest(
+        internal List<int> activeRules { get; },
+        internal SourceFile file { get; },
+    ) {}
+}

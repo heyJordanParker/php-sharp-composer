@@ -1,0 +1,20 @@
+namespace Sharp.Analysis.Analyzer.Metadata;
+
+import Sharp.Analysis.SourceLocation;
+
+// A parameter of a function-like.
+public struct ParameterMetadata
+{
+    public ParameterMetadata(
+        public string name { get; },
+        public SourceLocation location { get; },
+        public SourceLocation nameLocation { get; },
+        public TypeMetadata? declaredType { get; },
+        public TypeMetadata? type { get; },
+        public TypeMetadata? outType { get; },
+        public TypeMetadata? closureThisType { get; },
+        public TypeMetadata? defaultType { get; },
+        public List<AttributeMetadata> attributes { get; },
+        public MetadataFlags flags { get; },
+    ) {}
+}

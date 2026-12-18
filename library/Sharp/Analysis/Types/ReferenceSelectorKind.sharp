@@ -1,0 +1,9 @@
+namespace Sharp.Analysis.Types;
+
+public enum ReferenceSelectorKind
+{
+    case Wildcard;
+    case Identifier;
+    case StartsWith;
+    case EndsWith;
+}

@@ -1,0 +1,8 @@
+namespace Sharp.Analysis.Types;
+
+public enum MixedTruthiness
+{
+    case Undetermined;
+    case Truthy;
+    case Falsy;
+}

@@ -1,0 +1,10 @@
+namespace Sharp.Analysis.Types;
+
+// The kind of class-like a class-like string names.
+public enum ClassLikeStringKind : string
+{
+    case ClassString = "class-string";
+    case Interface = "interface-string";
+    case Enum = "enum-string";
+    case Trait = "trait-string";
+}

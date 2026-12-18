@@ -1,0 +1,25 @@
+namespace Sharp.Analysis.Types;
+
+// A refined int: a literal, a range, or open at one end.
+public struct IntegerType
+{
+    public IntegerType(
+        public IntegerTypeKind kind { get; },
+        public int? minimum { get; } = null,
+        public int? maximum { get; } = null,
+    )
+    {
+        const valid = match (kind) {
+            IntegerTypeKind.Literal => minimum != null && (maximum == null || maximum == minimum),
+            IntegerTypeKind.From => minimum != null && maximum == null,
+            IntegerTypeKind.To => minimum == null && maximum != null,
+            IntegerTypeKind.Range => minimum is int low && maximum is int high && low <= high,
+            IntegerTypeKind.General or IntegerTypeKind.UnspecifiedLiteral => minimum == null && maximum == null,
+        };
+        if (!valid) {
+            throw new ArgumentException(`Invalid bounds for integer type \`${kind.name}\`.`);
+        }
+    }
+
+    public int? literalValue => this.kind == IntegerTypeKind.Literal ? this.minimum : null;
+}

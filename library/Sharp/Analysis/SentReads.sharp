@@ -1,0 +1,45 @@
+namespace Sharp.Analysis;
+
+// The lists of codebase reads this interpreter sent mago in the analysis generation it serves now, each by the number
+// it sent it under. A provider or a file's hooks often read the same symbols on every call, so a list goes whole once a
+// generation and by its number after, and mago keeps each list once. A number is never sent for two lists: the
+// numbering goes on across generations, so a list a worker sends again after serving another generation gets a new one.
+internal class SentReads
+{
+    private int generation = -1;
+
+    // Each list's number, by its key.
+    private Map<string, int> numbers = [:];
+
+    private int next = 0;
+
+    // Writes `reads` for `generation`: its number, whether the list follows, and the list when mago has not had it, a
+    // count then each read's codebase query operation, argument and name.
+    internal void write(ValueWriter writer, int generation, CodebaseReads reads)
+    {
+        if (generation != this.generation) {
+            this.generation = generation;
+            this.numbers = [:];
+        }
+        const key = reads.key();
+        const known = this.numbers[key] ?? null;
+        if (known != null) {
+            writer.writeU32(known);
+            writer.writeBoolean(false);
+
+            return;
+        }
+        const number = this.next;
+        this.next++;
+        this.numbers[key] = number;
+        writer.writeU32(number);
+        writer.writeBoolean(true);
+        const list = reads.all();
+        writer.writeCount(list);
+        for (const read of list) {
+            writer.writeU8(read.operation);
+            writer.writeU8(read.argument);
+            writer.writeBytes(read.name);
+        }
+    }
+}

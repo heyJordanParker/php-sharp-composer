@@ -1,0 +1,45 @@
+namespace Sharp.Analysis.Analyzer;
+
+import Sharp.Analysis.Analyzer.Metadata.MemberIdentifier;
+
+// Collects the symbol references a framework knows of. A before-analysis registry adds references for the whole
+// project, and an after-file or node-analysis registry adds references for the analyzed file.
+public class ReferenceRegistry
+{
+    public ReferenceRegistry(
+        // Receives each reference added, as its source, target and kind.
+        private Function<void(string|MemberIdentifier|ReferenceOrigin, string|MemberIdentifier, ReferenceKind)> addReference { get; },
+    ) {}
+
+    public void add(
+        string|MemberIdentifier|ReferenceOrigin source,
+        string|MemberIdentifier target,
+        ReferenceKind kind = ReferenceKind.Body,
+    )
+    {
+        if ((source is string from && from.isEmpty()) || (target is string to && to.isEmpty())) {
+            throw new ArgumentException("Reference source and target symbols cannot be empty.");
+        }
+        this.addReference(source, target, kind);
+    }
+
+    public void addPropertyRead(string|MemberIdentifier source, MemberIdentifier property)
+    {
+        this.add(source, property, ReferenceKind.PropertyRead);
+    }
+
+    public void addPropertyWrite(string|MemberIdentifier source, MemberIdentifier property)
+    {
+        this.add(source, property, ReferenceKind.PropertyWrite);
+    }
+
+    public void addOverriddenMember(MemberIdentifier source, MemberIdentifier overridden)
+    {
+        this.add(source, overridden, ReferenceKind.OverriddenMember);
+    }
+
+    public void addFunctionLikeReturn(string|MemberIdentifier source, string|MemberIdentifier target)
+    {
+        this.add(source, target, ReferenceKind.FunctionLikeReturn);
+    }
+}

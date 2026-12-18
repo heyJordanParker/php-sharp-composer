@@ -1,0 +1,19 @@
+namespace Sharp.Analysis;
+
+// A value worked out on its first read and kept for later reads, so a getter can read it without writing `this`.
+internal class Memo<T>
+{
+    private T? held = null;
+
+    internal T get(Function<T()> make)
+    {
+        const known = this.held;
+        if (known != null) {
+            return known;
+        }
+        const made = make();
+        this.held = made;
+
+        return made;
+    }
+}

@@ -1,0 +1,16 @@
+namespace Sharp.Analysis.Types;
+
+import Sharp.Analysis.Type;
+
+public struct ConditionalType : AtomicType
+{
+    public ConditionalType(
+        public Type subject { get; },
+        public Type target { get; },
+        public Type then { get; },
+        public Type otherwise { get; },
+        public bool negated { get; },
+    ) {}
+
+    public string toString() => "conditional-type";
+}

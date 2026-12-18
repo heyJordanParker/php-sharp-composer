@@ -1,0 +1,29 @@
+namespace Sharp.Analysis.Analyzer;
+
+// What an analyzer plugin is: its globally unique identifier, which analyzer configuration names, its name, its
+// description, its other configuration names, and whether it runs by default.
+public struct PluginDefinition
+{
+    public PluginDefinition(
+        public string identifier { get; },
+        public string name { get; },
+        public string description { get; },
+        public List<string> aliases { get; } = [],
+        public bool defaultEnabled { get; } = true,
+    )
+    {
+        if (identifier.isEmpty() || name.isEmpty() || description.isEmpty()) {
+            throw new ArgumentException("Analyzer plugin identifier, name, and description cannot be empty.");
+        }
+        Set<string> seen = [identifier.lowercase()];
+        for (const alias of aliases) {
+            if (alias.isEmpty()) {
+                throw new ArgumentException(`Analyzer plugin \`${identifier}\` has an empty alias.`, "aliases");
+            }
+            if (seen.contains(alias.lowercase())) {
+                throw new ArgumentException(`Analyzer plugin \`${identifier}\` repeats alias \`${alias}\`.`, "aliases");
+            }
+            seen.add(alias.lowercase());
+        }
+    }
+}

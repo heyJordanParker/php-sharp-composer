@@ -1,0 +1,24 @@
+namespace Sharp.Analysis.Analyzer;
+
+import Sharp.Analysis.Analyzer.Metadata.MemberIdentifier;
+
+// The symbol, class-like member or file a reference comes from.
+public struct ReferenceOrigin
+{
+    private ReferenceOrigin(
+        public (string|MemberIdentifier)? symbol { get; },
+        public string? file { get; },
+    ) {}
+
+    public static ReferenceOrigin fromSymbol(string|MemberIdentifier symbol) =>
+        symbol is string name && name.isEmpty()
+            ? throw new ArgumentException("A reference source symbol cannot be empty.", "symbol")
+            : new ReferenceOrigin(symbol, null);
+
+    public static ReferenceOrigin fromFile(string file) =>
+        file.isEmpty()
+            ? throw new ArgumentException("A reference source file cannot be empty.", "file")
+            : new ReferenceOrigin(null, file);
+
+    public bool isFile() => this.file != null;
+}

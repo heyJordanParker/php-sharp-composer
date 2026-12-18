@@ -1,0 +1,29 @@
+namespace Sharp.Analysis.Analyzer.Declaration;
+
+// What one class-like declaration states beyond its native syntax. A codebase-scan hook gives it for a class in a file
+// it got, and mago installs it before it populates the codebase, so inheritance, method bodies and call sites all see the
+// refined types, while the native declarations stay and an incompatible refinement is still reported. `className` is
+// the fully qualified name, or empty for an anonymous class, which `declaredAt`, the byte offset its declaration starts
+// at, names instead. `properties` go by name without `$`, and `requiredExtends` are the classes every user of a trait
+// extends.
+public struct ClassLikeRefinement
+{
+    public ClassLikeRefinement(
+        public string file { get; },
+        public string className { get; },
+        public List<TypeParameter> typeParameters { get; } = [],
+        public List<InheritedArguments> inherited { get; } = [],
+        public Map<string, RefinedType> properties { get; } = [:],
+        public Map<string, SignatureRefinement> methods { get; } = [:],
+        public List<RefinementIssue> issues { get; } = [],
+        public int? declaredAt { get; } = null,
+        public List<string> requiredExtends { get; } = [],
+    )
+    {
+        if (file.isEmpty() || className.isEmpty() == (declaredAt == null)) {
+            throw new ArgumentException(
+                "A class-like refinement must name its file and either its class or where an anonymous class starts.",
+            );
+        }
+    }
+}

@@ -1,0 +1,35 @@
+namespace Sharp.Analysis.Reporting;
+
+import Sharp.Analysis.SourceLocation;
+import Sharp.Analysis.Span;
+
+// A change to a source file that fixes a reported issue: the text that takes the place of a span.
+public struct TextEdit
+{
+    public TextEdit(
+        public Span span { get; },
+        public string newText { get; },
+        public Safety safety { get; },
+        public string? file { get; },
+    ) {}
+
+    public static TextEdit delete(Span span) => new TextEdit(span, "", Safety.Safe, null);
+
+    public static TextEdit deleteAt(SourceLocation location) =>
+        new TextEdit(location.span, "", Safety.Safe, location.file);
+
+    public static TextEdit insert(int offset, string text) =>
+        new TextEdit(new Span(offset, offset), text, Safety.Safe, null);
+
+    public static TextEdit replace(Span span, string text) => new TextEdit(span, text, Safety.Safe, null);
+
+    public static TextEdit replaceAt(SourceLocation location, string text) =>
+        new TextEdit(location.span, text, Safety.Safe, location.file);
+
+    public TextEdit withSafety(Safety safety) => new TextEdit(this.span, this.newText, safety, this.file);
+
+    public TextEdit withFile(string file) =>
+        file.isEmpty()
+            ? throw new ArgumentException("A text edit file name cannot be empty.")
+            : new TextEdit(this.span, this.newText, this.safety, file);
+}

@@ -1,0 +1,18 @@
+namespace Sharp.Analysis.Types;
+
+import Sharp.Analysis.Type;
+
+public struct ReferenceType : AtomicType
+{
+    public ReferenceType(
+        public ReferenceTypeKind kind { get; },
+        public string? name { get; },
+        public List<Type>? parameters { get; },
+        public List<Variance>? variances { get; },
+        public List<AtomicType>? intersections { get; },
+        public string? member { get; },
+        public ReferenceSelectorKind? selector { get; },
+    ) {}
+
+    public string toString() => this.name ?? "*";
+}

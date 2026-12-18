@@ -1,0 +1,15 @@
+namespace Sharp.Analysis.Analyzer.Metadata;
+
+import Sharp.Analysis.SourceLocation;
+import Sharp.Analysis.Type;
+
+// A declared or inferred type, where it is written, and whether a docblock gave it.
+public struct TypeMetadata
+{
+    public TypeMetadata(
+        public SourceLocation location { get; },
+        public Type type { get; },
+        public bool fromDocblock { get; },
+        public bool inferred { get; },
+    ) {}
+}

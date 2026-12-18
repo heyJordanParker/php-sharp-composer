@@ -1,0 +1,121 @@
+namespace Sharp.Analysis;
+
+import Sharp.Analysis.Reporting.Issue;
+import Sharp.Analysis.Syntax.NodeKind;
+
+// The messages between mago and an extension worker about linter rules.
+internal class LinterProtocol
+{
+    // The name every linter message starts with.
+    internal const string NAME = "linter";
+
+    internal const int DESCRIBE_REQUEST = 1;
+
+    internal const int LINT_FILE_REQUEST = 2;
+
+    private const int DESCRIBE_RESPONSE = 0x8001;
+
+    private const int LINT_FILE_RESPONSE = 0x8002;
+
+    private const int MAXIMUM_ISSUES = 1_000_000;
+
+    internal static [int, ValueReader] readRequest(List<Any?> payload)
+    {
+        const reader = new ValueReader(payload);
+        if (reader.readBytes() != LinterProtocol.NAME) {
+            throw new ProtocolViolationException("The message is no linter message.");
+        }
+
+        return [reader.readU16(), reader];
+    }
+
+    internal static [PHPVersion, List<NodeKind>] readDescribeRequest(ValueReader reader)
+    {
+        const version = new PHPVersion(reader.readU32());
+        const kinds = SourceFileCodec.readNodeKinds(reader);
+        reader.finish();
+
+        return [version, kinds];
+    }
+
+    internal static List<Any?> writeDescribeResponse(List<Extension> extensions)
+    {
+        const writer = LinterProtocol.createMessage(LinterProtocol.DESCRIBE_RESPONSE);
+        writer.writeCount(extensions);
+        for (const extension of extensions) {
+            writer.writeString(extension.identifier);
+            writer.writeString(extension.name);
+            writer.writeString(extension.version);
+            writer.writeBoolean(extension.workerReducer != null);
+            writer.writeCount(extension.linterRules);
+            for (const rule of extension.linterRules) {
+                const definition = rule.definition;
+                writer.writeString(definition.code);
+                writer.writeString(definition.name);
+                writer.writeString(definition.description);
+                writer.writeU8(definition.defaultLevel.value);
+                writer.writeBoolean(definition.defaultEnabled);
+                writer.writeCount(definition.targets);
+                for (const target of definition.targets) {
+                    writer.writeString(target.value);
+                }
+            }
+        }
+
+        return writer.finish();
+    }
+
+    internal static LintRequest readLintRequest(ValueReader reader, PHPVersion phpVersion, List<NodeKind> kinds)
+    {
+        const file = reader.readBytes();
+        const source = reader.readBytes();
+        const activeRules = reader.readU16List(reader.readU16());
+        const sourceFile = SourceFileCodec.readValues(reader, phpVersion, kinds, file, source);
+        reader.finish();
+
+        return new LintRequest(activeRules, sourceFile);
+    }
+
+    // Each issue comes with the index of the rule that reported it. `ruleTimes` is how long each rule's calls took,
+    // when mago asked.
+    internal static List<Any?> writeLintResponse(List<[int, Issue]> reportedIssues, RuleTimes? ruleTimes)
+    {
+        if (reportedIssues.count() > LinterProtocol.MAXIMUM_ISSUES) {
+            throw new ProtocolViolationException("A linter response contains too many issues.");
+        }
+        List<Any?> values = [LinterProtocol.NAME, LinterProtocol.LINT_FILE_RESPONSE, reportedIssues.count()];
+        for (const [ruleIndex, issue] of reportedIssues) {
+            values.add(ruleIndex);
+            values.add(issue.message);
+            values.add(issue.notes.count());
+            for (const note of issue.notes) {
+                values.add(note);
+            }
+            values.add(issue.help);
+            values.add(issue.link);
+            values.add(issue.annotations.count());
+            for (const annotation of issue.annotations) {
+                values.add(annotation.kind.value);
+                values.add(annotation.span.start);
+                values.add(annotation.span.end);
+                values.add(annotation.message);
+            }
+            values.add(issue.edits.count());
+            for (const edit of issue.edits) {
+                if (edit.file != null) {
+                    throw new ProtocolViolationException("A linter text edit cannot target another file.");
+                }
+                values.add(edit.span.start);
+                values.add(edit.span.end);
+                values.add(edit.safety.value);
+                values.add(edit.newText);
+            }
+        }
+        const writer = new ValueWriter(values);
+        (ruleTimes ?? new RuleTimes()).write(writer);
+
+        return writer.finish();
+    }
+
+    private static ValueWriter createMessage(int kind) => new ValueWriter([LinterProtocol.NAME, kind]);
+}

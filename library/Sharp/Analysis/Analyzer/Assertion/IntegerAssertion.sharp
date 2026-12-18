@@ -1,0 +1,15 @@
+namespace Sharp.Analysis.Analyzer.Assertion;
+
+// An assertion carrying an integer bound, string-length bound, or collection count.
+public struct IntegerAssertion : Assertion
+{
+    public IntegerAssertion(
+        public IntegerAssertionKind kind { get; },
+        public int value { get; },
+    )
+    {
+        if (kind.isCount() && value < 0) {
+            throw new ArgumentOutOfRangeException("value", "An assertion count cannot be negative.");
+        }
+    }
+}

@@ -1,0 +1,41 @@
+namespace Sharp.Analysis;
+
+// Writes the fields of a message to mago, each one value of its list, in the order the field's codec gives them.
+internal class ValueWriter
+{
+    internal ValueWriter(private List<Any?> values = []) {}
+
+    internal void writeU8(int value) { this.values.add(value); }
+
+    internal void writeU16(int value) { this.values.add(value); }
+
+    internal void writeU32(int value) { this.values.add(value); }
+
+    internal void writeU64(int value) { this.values.add(value); }
+
+    internal void writeI64(int value) { this.values.add(value); }
+
+    internal void writeF64(float value) { this.values.add(value); }
+
+    internal void writeBoolean(bool value) { this.values.add(value); }
+
+    internal void writeCount<T>(List<T> values) { this.values.add(values.count()); }
+
+    internal void writeLength(int length) { this.values.add(length); }
+
+    internal void writeBytes(string value) { this.values.add(value); }
+
+    internal void writeString(string value) { this.values.add(value); }
+
+    internal void writeOptionalString(string? value) { this.values.add(value); }
+
+    // Writes the fields another writer finished, in order, as fields of this message.
+    internal void writeValues(List<Any?> values)
+    {
+        for (const value of values) {
+            this.values.add(value);
+        }
+    }
+
+    internal List<Any?> finish() => this.values;
+}

@@ -1,0 +1,7 @@
+namespace Sharp.Analysis.Analyzer;
+
+// Initializes one analyzer plugin before mago parses any project source.
+public interface InitializationHook
+{
+    void initialize(InitializationContext context);
+}

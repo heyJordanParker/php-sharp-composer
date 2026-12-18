@@ -1,0 +1,192 @@
+namespace Sharp.Analysis;
+
+import Sharp.Analysis.Analyzer.Assertion.ArrayKeyAssertion;
+import Sharp.Analysis.Analyzer.Assertion.ArrayKeyAssertionKind;
+import Sharp.Analysis.Analyzer.Assertion.Assertion;
+import Sharp.Analysis.Analyzer.Assertion.CountabilityAssertion;
+import Sharp.Analysis.Analyzer.Assertion.CountabilityAssertionKind;
+import Sharp.Analysis.Analyzer.Assertion.IntegerAssertion;
+import Sharp.Analysis.Analyzer.Assertion.IntegerAssertionKind;
+import Sharp.Analysis.Analyzer.Assertion.SimpleAssertion;
+import Sharp.Analysis.Analyzer.Assertion.SimpleAssertionKind;
+import Sharp.Analysis.Analyzer.Assertion.TypeAssertion;
+import Sharp.Analysis.Analyzer.Assertion.TypeAssertionKind;
+import Sharp.Analysis.Analyzer.Assertion.VariableAssertion;
+import Sharp.Analysis.Analyzer.Assertion.VariableAssertionKind;
+import Sharp.Analysis.Analyzer.InvocationAssertions;
+import Sharp.Analysis.Types.ArrayKey;
+import Sharp.Analysis.Types.ArrayKeyKind;
+
+// Writes an invocation's assertions in the layout mago reads.
+internal class AssertionCodec
+{
+    internal static void write(ValueWriter writer, InvocationAssertions assertions)
+    {
+        AssertionCodec.writeMap(writer, assertions.assertions);
+        AssertionCodec.writeMap(writer, assertions.ifTrueAssertions);
+        AssertionCodec.writeMap(writer, assertions.ifFalseAssertions);
+    }
+
+    private static void writeMap(ValueWriter writer, Map<string, List<Assertion>> assertions)
+    {
+        writer.writeU32(assertions.count());
+        for (const [parameter, facts] of assertions) {
+            writer.writeBytes(parameter);
+            writer.writeCount(facts);
+            for (const fact of facts) {
+                AssertionCodec.writeAssertion(writer, fact);
+            }
+        }
+    }
+
+    private static int kindOf(Assertion assertion)
+    {
+        if (assertion is SimpleAssertion simpleAssertion) {
+            return match (simpleAssertion.kind) {
+                SimpleAssertionKind.Any => 1,
+                SimpleAssertionKind.Falsy => 4,
+                SimpleAssertionKind.Truthy => 5,
+                SimpleAssertionKind.IsEqualIsset => 10,
+                SimpleAssertionKind.IsIsset => 11,
+                SimpleAssertionKind.IsNotIsset => 12,
+                SimpleAssertionKind.HasStringArrayAccess => 13,
+                SimpleAssertionKind.HasIntOrStringArrayAccess => 14,
+                SimpleAssertionKind.ArrayKeyExists => 15,
+                SimpleAssertionKind.ArrayKeyDoesNotExist => 16,
+                SimpleAssertionKind.Empty => 23,
+                SimpleAssertionKind.NonEmpty => 24,
+                SimpleAssertionKind.EmptyCountable => 26,
+                SimpleAssertionKind.Countable => 43,
+            };
+        }
+        if (assertion is TypeAssertion typeAssertion) {
+            return match (typeAssertion.kind) {
+                TypeAssertionKind.IsType => 2,
+                TypeAssertionKind.IsNotType => 3,
+                TypeAssertionKind.IsIdentical => 6,
+                TypeAssertionKind.IsNotIdentical => 7,
+                TypeAssertionKind.IsEqual => 8,
+                TypeAssertionKind.IsNotEqual => 9,
+                TypeAssertionKind.InArray => 17,
+                TypeAssertionKind.NotInArray => 18,
+            };
+        }
+        if (assertion is ArrayKeyAssertion arrayKeyAssertion) {
+            return match (arrayKeyAssertion.kind) {
+                ArrayKeyAssertionKind.HasKey => 19,
+                ArrayKeyAssertionKind.DoesNotHaveKey => 20,
+                ArrayKeyAssertionKind.HasNonnullEntryForKey => 21,
+                ArrayKeyAssertionKind.DoesNotHaveNonnullEntryForKey => 22,
+            };
+        }
+        if (assertion is CountabilityAssertion countabilityAssertion) {
+            return match (countabilityAssertion.kind) {
+                CountabilityAssertionKind.NonEmpty => 25,
+                CountabilityAssertionKind.NotCountable => 44,
+            };
+        }
+        if (assertion is IntegerAssertion integerAssertion) {
+            return match (integerAssertion.kind) {
+                IntegerAssertionKind.HasExactCount => 27,
+                IntegerAssertionKind.HasAtLeastCount => 28,
+                IntegerAssertionKind.DoesNotHaveExactCount => 29,
+                IntegerAssertionKind.DoesNotHaveAtLeastCount => 30,
+                IntegerAssertionKind.IsLessThan => 31,
+                IntegerAssertionKind.IsLessThanOrEqual => 32,
+                IntegerAssertionKind.IsGreaterThan => 33,
+                IntegerAssertionKind.IsGreaterThanOrEqual => 34,
+                IntegerAssertionKind.IsLessThanFromBound => 35,
+                IntegerAssertionKind.IsLessThanOrEqualFromBound => 36,
+                IntegerAssertionKind.IsGreaterThanFromBound => 37,
+                IntegerAssertionKind.IsGreaterThanOrEqualFromBound => 38,
+                IntegerAssertionKind.StringLengthLessThan => 45,
+                IntegerAssertionKind.StringLengthGreaterThanOrEqual => 46,
+            };
+        }
+        if (assertion is VariableAssertion variableAssertion) {
+            return match (variableAssertion.kind) {
+                VariableAssertionKind.IsLessThan => 39,
+                VariableAssertionKind.IsLessThanOrEqual => 40,
+                VariableAssertionKind.IsGreaterThan => 41,
+                VariableAssertionKind.IsGreaterThanOrEqual => 42,
+            };
+        }
+
+        throw new ProtocolViolationException("Cannot encode an unknown invocation assertion.");
+    }
+
+    private static void writeAssertion(ValueWriter writer, Assertion assertion)
+    {
+        writer.writeU8(AssertionCodec.kindOf(assertion));
+        if (assertion is TypeAssertion typeAssertion) {
+            if (
+                typeAssertion.kind != TypeAssertionKind.InArray
+                && typeAssertion.kind != TypeAssertionKind.NotInArray
+                && typeAssertion.type.atomicTypes.count() != 1
+            ) {
+                throw new ProtocolViolationException(
+                    `Assertion \`${typeAssertion.kind.name}\` requires exactly one atomic type.`,
+                );
+            }
+            writer.writeValues(typeAssertion.type.encode());
+
+            return;
+        }
+        if (assertion is ArrayKeyAssertion keyAssertion) {
+            AssertionCodec.writeArrayKey(writer, keyAssertion.key);
+
+            return;
+        }
+        if (assertion is CountabilityAssertion countability) {
+            writer.writeBoolean(countability.negatable);
+
+            return;
+        }
+        if (assertion is IntegerAssertion integer) {
+            if (integer.kind.isCount()) {
+                writer.writeU64(integer.value);
+            } else {
+                writer.writeI64(integer.value);
+            }
+
+            return;
+        }
+        if (assertion is VariableAssertion variable) {
+            writer.writeBytes(variable.variable);
+        }
+    }
+
+    private static void writeArrayKey(ValueWriter writer, ArrayKey key)
+    {
+        writer.writeU8(match (key.kind) {
+            ArrayKeyKind.Integer => 1,
+            ArrayKeyKind.String => 2,
+            ArrayKeyKind.ClassLikeConstant => 3,
+        });
+        const value = key.value;
+        if (key.kind == ArrayKeyKind.Integer) {
+            writer.writeI64(
+                value is int number
+                    ? number
+                    : throw new ProtocolViolationException("An integer assertion array key must contain an integer."),
+            );
+
+            return;
+        }
+        if (key.kind == ArrayKeyKind.String) {
+            writer.writeBytes(
+                value is string text
+                    ? text
+                    : throw new ProtocolViolationException("A string assertion array key must contain a string."),
+            );
+
+            return;
+        }
+        const constant = key.constant;
+        if (value is not string className || constant == null) {
+            throw new ProtocolViolationException("A class-like constant assertion array key is incomplete.");
+        }
+        writer.writeBytes(className);
+        writer.writeBytes(constant);
+    }
+}

@@ -1,0 +1,13 @@
+namespace Sharp.Analysis.Types;
+
+public struct MixedType : AtomicType
+{
+    public MixedType(
+        public bool issetFromLoop { get; },
+        public bool nonNull { get; },
+        public bool empty { get; },
+        public MixedTruthiness truthiness { get; },
+    ) {}
+
+    public string toString() => "mixed";
+}

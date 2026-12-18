@@ -1,0 +1,18 @@
+namespace Sharp.Analysis.Analyzer.Metadata;
+
+import Sharp.Analysis.Type;
+import Sharp.Analysis.Types.GenericParent;
+import Sharp.Analysis.Types.Variance;
+
+// A template a class-like or function-like declares.
+public struct TemplateMetadata
+{
+    public TemplateMetadata(
+        public string name { get; },
+        public GenericParent definingEntity { get; },
+        public Type constraint { get; },
+        public Type? default { get; },
+        public Variance variance { get; },
+        public bool isReadOnly { get; },
+    ) {}
+}

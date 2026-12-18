@@ -1,0 +1,120 @@
+namespace Sharp.Analysis;
+
+// Reads the fields of a message mago sent, each one value of its list, in the order the field's codec gives them.
+internal class ValueReader
+{
+    private int count { get; }
+
+    internal ValueReader(private List<Any?> values { get; }, private int position = 0)
+    {
+        this.count = values.count();
+    }
+
+    internal int readU8() => this.readInteger(0, 0xFF, "an integer from 0 to 255");
+
+    internal int readU16() => this.readInteger(0, 0xFFFF, "an integer from 0 to 65535");
+
+    internal List<int> readU16List(int count)
+    {
+        List<int> values = [];
+        for (let index = 0; index < count; index++) {
+            values.add(this.readU16());
+        }
+
+        return values;
+    }
+
+    internal int readU32() => this.readInteger(0, 0xFFFF_FFFF, "an integer from 0 to 4294967295");
+
+    internal int readU64()
+    {
+        const value = this.readI64();
+        if (value < 0) {
+            throw new ProtocolViolationException("An unsigned protocol integer exceeds the largest integer supported by PHP.");
+        }
+
+        return value;
+    }
+
+    internal int readI64() =>
+        this.next() is int value ? value : throw ValueReader.unexpected("an integer", this.values.getOrNull(this.position - 1));
+
+    internal float readF64() =>
+        this.next() is float value ? value : throw ValueReader.unexpected("a float", this.values.getOrNull(this.position - 1));
+
+    internal List<int> readU32List(int count)
+    {
+        List<int> read = [];
+        for (let index = 0; index < count; index++) {
+            read.add(this.readU32());
+        }
+
+        return read;
+    }
+
+    internal bool readBoolean() =>
+        this.next() is bool value ? value : throw ValueReader.unexpected("a boolean", this.values.getOrNull(this.position - 1));
+
+    internal int readCount(int maximum)
+    {
+        const count = this.readU32();
+        if (count > maximum) {
+            throw new ProtocolViolationException(`A protocol collection count ${count} exceeds the limit of ${maximum}.`);
+        }
+
+        return count;
+    }
+
+    internal string readBytes() =>
+        this.next() is string value ? value : throw ValueReader.unexpected("a string", this.values.getOrNull(this.position - 1));
+
+    internal string readString() => this.readBytes();
+
+    internal string? readOptionalString()
+    {
+        if (this.position < this.count && this.values[this.position] == null) {
+            this.position++;
+
+            return null;
+        }
+
+        return this.readBytes();
+    }
+
+    // Reads a field that holds a list of its own, such as a message inside this one.
+    internal List<Any?> readList() =>
+        this.next() is List<Any?> value ? value : throw ValueReader.unexpected("a list", this.values.getOrNull(this.position - 1));
+
+    // Reads a field that holds an object mago's engine built.
+    internal Any? readObject() => this.next();
+
+    internal void finish()
+    {
+        if (this.position != this.count) {
+            throw new ProtocolViolationException("A protocol payload was not consumed exactly.");
+        }
+    }
+
+    private Any? next()
+    {
+        const value = this.values.getOrNull(this.position);
+        this.position++;
+
+        return value;
+    }
+
+    private int readInteger(int minimum, int maximum, string expected)
+    {
+        const value = this.next();
+        if (value is int number && number >= minimum && number <= maximum) {
+            return number;
+        }
+
+        throw ValueReader.unexpected(expected, value);
+    }
+
+    private static ProtocolViolationException unexpected(string expected, Any? value) =>
+        new ProtocolViolationException(
+            `A protocol field holds ${expected}, but mago sent ${value == null ? "none" : global.get_debug_type(value)}.`,
+        );
+}

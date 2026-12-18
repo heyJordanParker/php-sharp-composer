@@ -1,0 +1,11 @@
+namespace Sharp.Analysis.Types;
+
+public struct ObjectWithMethodType : AtomicType
+{
+    public ObjectWithMethodType(
+        public string method { get; },
+        public List<AtomicType>? intersections { get; },
+    ) {}
+
+    public string toString() => `has-method<'${this.method}'>`;
+}

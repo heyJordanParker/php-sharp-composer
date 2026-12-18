@@ -1,0 +1,24 @@
+namespace Sharp.Analysis.Analyzer;
+
+// The merged analysis result of the whole codebase.
+public struct ProjectAnalysis
+{
+    private Map<string, FileAnalysis> byFile { get; }
+
+    public ProjectAnalysis(
+        public List<FileAnalysis> files { get; },
+        public int issueCount { get; },
+        public SymbolReferences references { get; },
+    )
+    {
+        Map<string, FileAnalysis> byFile = [:];
+        for (const file of files) {
+            byFile[file.file] = file;
+        }
+        this.byFile = byFile;
+    }
+
+    public FileAnalysis? file(string file) => this.byFile[file] ?? null;
+
+    public List<FileAnalysis?> multipleFiles(List<string> files) => files.map(file => this.byFile[file] ?? null);
+}

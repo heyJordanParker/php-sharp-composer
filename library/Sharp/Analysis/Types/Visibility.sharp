@@ -1,0 +1,8 @@
+namespace Sharp.Analysis.Types;
+
+public enum Visibility
+{
+    case Public;
+    case Protected;
+    case Private;
+}

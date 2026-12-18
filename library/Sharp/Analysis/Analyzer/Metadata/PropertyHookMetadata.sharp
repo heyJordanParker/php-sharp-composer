@@ -1,0 +1,19 @@
+namespace Sharp.Analysis.Analyzer.Metadata;
+
+import Sharp.Analysis.SourceLocation;
+
+// A get or set hook of a property.
+public struct PropertyHookMetadata
+{
+    public PropertyHookMetadata(
+        public string name { get; },
+        public SourceLocation location { get; },
+        public MetadataFlags flags { get; },
+        public ParameterMetadata? parameter { get; },
+        public bool returnsByReference { get; },
+        public bool isAbstract { get; },
+        public List<AttributeMetadata> attributes { get; },
+        public TypeMetadata? returnType { get; },
+        public bool hasDocblock { get; },
+    ) {}
+}

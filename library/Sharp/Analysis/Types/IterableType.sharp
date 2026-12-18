@@ -1,0 +1,14 @@
+namespace Sharp.Analysis.Types;
+
+import Sharp.Analysis.Type;
+
+public struct IterableType : AtomicType
+{
+    public IterableType(
+        public Type keyType { get; },
+        public Type valueType { get; },
+        public List<AtomicType>? intersections { get; },
+    ) {}
+
+    public string toString() => "iterable";
+}

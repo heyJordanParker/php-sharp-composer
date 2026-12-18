@@ -1,0 +1,47 @@
+namespace Sharp.Analysis.Analyzer;
+
+// Collects the semantic providers and hooks one analyzer plugin gives.
+public abstract class PluginRegistry
+{
+    public abstract void registerInitializationHook(InitializationHook hook);
+
+    public abstract void registerCodebaseScanHook(CodebaseScanHook hook);
+
+    public abstract void registerFunctionReturnTypeProvider(FunctionReturnTypeProvider provider);
+
+    public abstract void registerMethodReturnTypeProvider(MethodReturnTypeProvider provider);
+
+    public abstract void registerFunctionAssertionProvider(FunctionAssertionProvider provider);
+
+    public abstract void registerMethodAssertionProvider(MethodAssertionProvider provider);
+
+    public abstract void registerPropertyTypeProvider(PropertyTypeProvider provider);
+
+    public abstract void registerPropertyInitializationProvider(PropertyInitializationProvider provider);
+
+    public abstract void registerClassInitializerProvider(ClassInitializerProvider provider);
+
+    public abstract void registerCallForwardingProvider(CallForwardingProvider provider);
+
+    public abstract void registerIssueFilterHook(IssueFilterHook hook);
+
+    public abstract void registerBeforeAnalysisHook(BeforeAnalysisHook hook);
+
+    public abstract void registerAfterFileAnalysisHook(AfterFileAnalysisHook hook);
+
+    public abstract void registerNodeAnalysisHook(NodeAnalysisHook hook);
+
+    public abstract void registerMethodCallAnalysisHook(MethodCallAnalysisHook hook);
+
+    public abstract void registerClassLikeAnalysisHook(ClassLikeAnalysisHook hook);
+
+    public abstract void registerAfterAnalysisHook(AfterAnalysisHook hook);
+
+    // Marks the methods that match `target` as framework entry points. Mago resolves the declaration and records the
+    // reference without calling the extension during analysis.
+    public abstract void registerEntryPoint(MethodTarget target);
+
+    // Marks the methods that carry `attribute` as framework entry points. The class target matches subclasses and
+    // implementations.
+    public abstract void registerAttributedEntryPoint(string|ClassTarget target, string attribute);
+}

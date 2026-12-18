@@ -1,0 +1,45 @@
+namespace Sharp.Analysis.Analyzer.Metadata;
+
+import Sharp.Analysis.SourceLocation;
+import Sharp.Analysis.Type;
+
+// A snapshot of a class, interface, trait or enum.
+public struct ClassLikeMetadata
+{
+    public ClassLikeMetadata(
+        public string name { get; },
+        public string originalName { get; },
+        public ClassLikeKind kind { get; },
+        public SourceLocation location { get; },
+        public SourceLocation? nameLocation { get; },
+        public MetadataFlags flags { get; },
+        public string? directParentClass { get; },
+        public List<string> directParentInterfaces { get; },
+        public List<string> parentInterfaces { get; },
+        public List<string> parentClasses { get; },
+        public List<string> requiredExtends { get; },
+        public List<string> requiredImplements { get; },
+        public List<string> usedTraits { get; },
+        public List<string> unresolvedHierarchyDependencies { get; },
+        public List<string> methods { get; },
+        public List<string> pseudoMethods { get; },
+        public List<string> staticPseudoMethods { get; },
+        public List<string> properties { get; },
+        public List<string> magicProperties { get; },
+        public List<string> constants { get; },
+        public List<string> enumCases { get; },
+        public List<string>? children { get; },
+        public List<string>? permittedInheritors { get; },
+        public List<TemplateMetadata> templates { get; },
+        public List<AttributeMetadata> attributes { get; },
+        public Map<string, TypeMetadata> typeAliases { get; },
+        public List<Type> mixins { get; },
+        public Type? enumType { get; },
+        public bool? sealedMethods { get; },
+        public bool? sealedProperties { get; },
+        public List<VersionRange> availableVersions { get; },
+    ) {}
+
+    // Whether the inherited metadata is incomplete because a hierarchy dependency could not be resolved.
+    public bool hasIncompleteHierarchy() => !this.unresolvedHierarchyDependencies.isEmpty();
+}

@@ -1,0 +1,113 @@
+namespace Sharp.Analysis;
+
+import Mago.Engine;
+import ReflectionClass;
+
+extern int Engine.class_count() uses none;
+
+// The log of the classes this worker declared from a `.sharp` file and of the classes it was asked for and never
+// declared, in the order it met them. A hook or provider may keep what any class its worker loaded before it ran left
+// behind, so the callbacks of a file read every entry before the end mago gets with their reads, and mago starts the
+// worker again when the compiled file of one of them changes.
+internal class ClassLoads
+{
+    // Each entry's lowercase class name.
+    private List<string> log = [];
+
+    // The classes asked of the autoloaders since the log last caught up.
+    private List<string> asked = [];
+
+    // How many declared classes, interfaces and traits the log has seen.
+    private List<int> seen = [0, 0, 0];
+
+    // How many entries mago has been sent.
+    private int sent = 0;
+
+    // How many class-likes the interpreter had declared when the log last caught up.
+    private int classCount = -1;
+
+    private ClassLoads(
+        // The id this worker drew at its start, which names its log to mago.
+        private int worker { get; },
+    ) {}
+
+    // Starts the log of a worker that starts now.
+    internal static ClassLoads start()
+    {
+        const loads = new ClassLoads(global.random_int(1, global.PHP_INT_MAX));
+        global.spl_autoload_register((string className) => { loads.asked.add(className); }, true, true);
+
+        return loads;
+    }
+
+    // Catches the log up with what the worker declared and failed to load, and returns how many entries it holds: the
+    // end the callbacks that just finished read up to. The autoloaders are asked only for a name no class, interface or
+    // trait holds, so a name asked since the last catch-up that none of them declared since is one that never loaded.
+    // With no class-like declared and no name asked since, the log already holds everything.
+    internal int end()
+    {
+        const classCount = Engine.class_count();
+        if (classCount == this.classCount && this.asked.isEmpty()) {
+            return this.log.count();
+        }
+        this.classCount = classCount;
+        const declared = [
+            global.get_declared_classes() as List<string> ?? [],
+            global.get_declared_interfaces() as List<string> ?? [],
+            global.get_declared_traits() as List<string> ?? [],
+        ];
+        List<string> added = [];
+        for (let index = 0; index < 3; index++) {
+            added = [...added, ...declared[index].slice(this.seen[index])];
+        }
+        this.seen = declared.map(names => names.count());
+        const loaded = added.map(className => className.lowercase());
+        const sharp = added
+            .filter(className => ClassLoads.isSharp(className))
+            .map(className => className.lowercase());
+        const missing = this.asked.map(className => className.lowercase()).filter(className => !loaded.contains(className));
+        this.asked = [];
+        List<string> log = [];
+        Map<string, bool> held = [:];
+        for (const className of [...this.log, ...sharp, ...missing]) {
+            if (!held.has(className)) {
+                held[className] = true;
+                log.add(className);
+            }
+        }
+        this.log = log;
+
+        return this.log.count();
+    }
+
+    // Writes the entries mago has not been sent, up to `end`: the worker's id, the place of the first one in the log,
+    // and each one's name.
+    internal void write(ValueWriter writer, int end)
+    {
+        const entries = this.log.slice(this.sent, end > this.sent ? end - this.sent : 0);
+        writer.writeU64(this.worker);
+        writer.writeU32(this.sent);
+        writer.writeCount(entries);
+        for (const className of entries) {
+            writer.writeBytes(className);
+        }
+        this.sent = this.sent + entries.count();
+    }
+
+    // Whether the log holds one of `classes`, each a lowercase class name.
+    internal bool holdsAny(List<string> classes)
+    {
+        this.end();
+
+        return classes.any(className => this.log.contains(className));
+    }
+
+    // Whether the class-like the interpreter declared as `className` comes from a `.sharp` file.
+    private static bool isSharp(string className)
+    {
+        const declared = className as Class<Object>
+            ?? throw new InvalidOperationException(`The interpreter declared \`${className}\`, which names no class.`);
+
+        return (new ReflectionClass(declared).getFileName() as string ?? "").endsWith(".sharp");
+    }
+}

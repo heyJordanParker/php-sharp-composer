@@ -1,0 +1,87 @@
+namespace Sharp.Analysis;
+
+import Sharp.Analysis.Syntax.NodeKind;
+import Sharp.Analysis.Syntax.SourceFile;
+
+// Reads the syntax snapshot the linter and analyzer messages share.
+internal class SourceFileCodec
+{
+    private const int MAXIMUM_NODE_KINDS = 65_536;
+
+    // Reads the snapshot from the fields of a message of values, where each table is one string of packed records.
+    internal static SourceFile readValues(
+        ValueReader reader,
+        PHPVersion phpVersion,
+        List<NodeKind> kinds,
+        string path,
+        string contents,
+    )
+    {
+        const targetCount = reader.readU32();
+        const targetIds = reader.readU32List(targetCount);
+        const nodeCount = reader.readU32();
+        const nodes = new NodeStore(
+            kinds,
+            SourceFileCodec.readRecords(reader, "node", nodeCount, NodeStore.RECORD_SIZE),
+            nodeCount,
+        );
+        const nameCount = reader.readU32();
+        const nameStarts = SourceFileCodec.readRecords(reader, "name start", nameCount, ResolvedNameStore.START_SIZE);
+        const nameRecords = SourceFileCodec.readRecords(reader, "name", nameCount, ResolvedNameStore.RECORD_SIZE);
+        const names = new ResolvedNameStore(nameStarts, nameRecords, reader.readBytes(), nameCount);
+        const triviaCount = reader.readU32();
+        const triviaRecords = SourceFileCodec.readRecords(reader, "trivia", triviaCount, TriviaStore.RECORD_SIZE);
+
+        const trivia = new TriviaStore(triviaRecords, triviaCount);
+
+        return new SourceFile(
+            phpVersion,
+            path,
+            contents,
+            targetIds,
+            id => nodes.node(id),
+            kind => nodes.all(kind),
+            node => nodes.children(node),
+            start => names.find(start),
+            within => names.all(within),
+            () => trivia.all(),
+        );
+    }
+
+    // Reads the node kinds mago names, which are the cases of `NodeKind` in order, since both come from one build.
+    internal static List<NodeKind> readNodeKinds(ValueReader reader)
+    {
+        const kinds = NodeKind.cases();
+        const count = reader.readCount(SourceFileCodec.MAXIMUM_NODE_KINDS);
+        if (count != kinds.count()) {
+            throw new ProtocolViolationException(
+                `mago sent ${count} node kinds, and the analysis SDK knows ${kinds.count()}.`,
+            );
+        }
+        for (let index = 0; index < count; index++) {
+            const name = reader.readString();
+            if (name != kinds[index].value) {
+                throw new ProtocolViolationException(
+                    `mago names node kind ${index} \`${name}\`, and the analysis SDK names it \`${kinds[index].value}\`.`,
+                );
+            }
+        }
+
+        return kinds;
+    }
+
+    // Reads the string that packs `count` records of `size` bytes each.
+    private static string readRecords(ValueReader reader, string table, int count, int size)
+    {
+        const records = reader.readBytes();
+        const read = global.strlen(records);
+        const expected = count * size;
+        if (read != expected) {
+            throw new ProtocolViolationException(
+                `The source snapshot holds ${read} bytes of ${table} records, where its ${count} records take ${expected}.`,
+            );
+        }
+
+        return records;
+    }
+}

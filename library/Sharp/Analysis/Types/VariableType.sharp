@@ -1,0 +1,10 @@
+namespace Sharp.Analysis.Types;
+
+public struct VariableType : AtomicType
+{
+    public VariableType(
+        public string name { get; },
+    ) {}
+
+    public string toString() => this.name;
+}

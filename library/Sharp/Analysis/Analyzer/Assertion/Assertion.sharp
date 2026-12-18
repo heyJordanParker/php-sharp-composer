@@ -1,0 +1,4 @@
+namespace Sharp.Analysis.Analyzer.Assertion;
+
+// A type or value fact a function-like declaration guarantees.
+public interface Assertion {}

@@ -1,0 +1,15 @@
+namespace Sharp.Analysis;
+
+import Sharp.Analysis.Reporting.ReportedIssue;
+
+// An issue-filter request for one file.
+internal struct IssueFilterRequest
+{
+    internal IssueFilterRequest(
+        internal int generation { get; },
+        internal List<int> hookIndices { get; },
+        internal string file { get; },
+        internal string contents { get; },
+        internal List<ReportedIssue> issues { get; },
+    ) {}
+}

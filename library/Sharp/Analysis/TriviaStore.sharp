@@ -1,0 +1,45 @@
+namespace Sharp.Analysis;
+
+import Sharp.Analysis.Syntax.Trivia;
+import Sharp.Analysis.Syntax.TriviaKind;
+
+// The comments of a source snapshot, read from what mago sends: a 9-byte record each, its kind in one byte, then its
+// start and end in four bytes each, big-endian.
+internal class TriviaStore
+{
+    internal const int RECORD_SIZE = 9;
+
+    private List<Trivia>? trivia = null;
+
+    internal TriviaStore(
+        private string records { get; },
+        private int triviaCount { get; },
+    ) {}
+
+    internal List<Trivia> all()
+    {
+        const known = this.trivia;
+        if (known != null) {
+            return known;
+        }
+        List<Trivia> read = [];
+        for (let index = 0; index < this.triviaCount; index++) {
+            const offset = index * TriviaStore.RECORD_SIZE;
+            const kind = match (global.ord(this.records[offset])) {
+                1 => TriviaKind.SingleLineComment,
+                2 => TriviaKind.MultiLineComment,
+                3 => TriviaKind.HashComment,
+                4 => TriviaKind.DocBlockComment,
+                default => throw new ProtocolViolationException(`Comment ${index} contains an invalid trivia kind.`),
+            };
+            read.add(
+                global.unpack("N2", this.records, offset + 1) is [int start, int end]
+                    ? new Trivia(kind, new Span(start, end))
+                    : throw new ProtocolViolationException(`Comment ${index} ends before its span.`),
+            );
+        }
+        this.trivia = read;
+
+        return read;
+    }
+}

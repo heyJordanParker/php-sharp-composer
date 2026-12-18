@@ -1,0 +1,9 @@
+namespace Sharp.Analysis.Analyzer;
+
+// Gets the selected host files while mago builds the codebase.
+public interface CodebaseScanHook
+{
+    List<string> targets { get; }
+
+    void scan(CodebaseScanContext context);
+}

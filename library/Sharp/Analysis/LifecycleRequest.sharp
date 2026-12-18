@@ -1,0 +1,16 @@
+namespace Sharp.Analysis;
+
+import Sharp.Analysis.Analyzer.FileAnalysis;
+import Sharp.Analysis.Analyzer.ProjectAnalysis;
+
+// A lifecycle hook request.
+internal struct LifecycleRequest
+{
+    internal LifecycleRequest(
+        internal int generation { get; },
+        internal List<int> pluginIndices { get; },
+        internal (FileAnalysis|ProjectAnalysis|List<FileAnalysis>)? analysis { get; },
+        // The node-analysis targets of each analyzed file that has any, by the file's path.
+        internal Map<string, NodeTargets> nodeTargets { get; } = [:],
+    ) {}
+}

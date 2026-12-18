@@ -1,0 +1,10 @@
+namespace Sharp.Analysis.Types;
+
+public struct SimpleAtomicType : AtomicType
+{
+    public SimpleAtomicType(
+        public SimpleAtomicTypeKind kind { get; },
+    ) {}
+
+    public string toString() => this.kind.value;
+}

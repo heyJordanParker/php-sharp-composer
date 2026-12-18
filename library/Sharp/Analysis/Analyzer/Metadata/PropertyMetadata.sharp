@@ -1,0 +1,25 @@
+namespace Sharp.Analysis.Analyzer.Metadata;
+
+import Sharp.Analysis.SourceLocation;
+import Sharp.Analysis.Types.Visibility;
+
+// A property of a class-like. `isGenerated` tells whether the compiler added it, with no source declaring it, as `flags` holding `MetadataFlags.GENERATED` does.
+public struct PropertyMetadata
+{
+    public PropertyMetadata(
+        public string name { get; },
+        public SourceLocation? location { get; },
+        public SourceLocation? nameLocation { get; },
+        public Visibility readVisibility { get; },
+        public Visibility writeVisibility { get; },
+        public TypeMetadata? declaredType { get; },
+        public TypeMetadata? type { get; },
+        public TypeMetadata? writeType { get; },
+        public TypeMetadata? defaultType { get; },
+        public List<AttributeMetadata> attributes { get; },
+        public MetadataFlags flags { get; },
+        public Map<string, PropertyHookMetadata> hooks { get; },
+        public List<VersionRange> availableVersions { get; },
+        public bool isGenerated { get; },
+    ) {}
+}

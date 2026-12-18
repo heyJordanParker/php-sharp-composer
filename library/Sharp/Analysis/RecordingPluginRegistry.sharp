@@ -1,0 +1,160 @@
+namespace Sharp.Analysis;
+
+import Sharp.Analysis.Analyzer.AfterAnalysisHook;
+import Sharp.Analysis.Analyzer.AfterFileAnalysisHook;
+import Sharp.Analysis.Analyzer.AttributedEntryPoint;
+import Sharp.Analysis.Analyzer.BeforeAnalysisHook;
+import Sharp.Analysis.Analyzer.CallForwardingProvider;
+import Sharp.Analysis.Analyzer.ClassInitializerProvider;
+import Sharp.Analysis.Analyzer.ClassLikeAnalysisHook;
+import Sharp.Analysis.Analyzer.ClassTarget;
+import Sharp.Analysis.Analyzer.CodebaseScanHook;
+import Sharp.Analysis.Analyzer.FunctionAssertionProvider;
+import Sharp.Analysis.Analyzer.FunctionReturnTypeProvider;
+import Sharp.Analysis.Analyzer.InitializationHook;
+import Sharp.Analysis.Analyzer.IssueFilterHook;
+import Sharp.Analysis.Analyzer.MethodAssertionProvider;
+import Sharp.Analysis.Analyzer.MethodCallAnalysisHook;
+import Sharp.Analysis.Analyzer.MethodReturnTypeProvider;
+import Sharp.Analysis.Analyzer.MethodTarget;
+import Sharp.Analysis.Analyzer.NodeAnalysisHook;
+import Sharp.Analysis.Analyzer.PluginRegistry;
+import Sharp.Analysis.Analyzer.PropertyInitializationProvider;
+import Sharp.Analysis.Analyzer.PropertyTypeProvider;
+
+// Records each registration a plugin makes, in the order it makes them.
+internal class RecordingPluginRegistry : PluginRegistry
+{
+    internal List<InitializationHook> initializationHooks { get; set; } = [];
+
+    internal List<CodebaseScanHook> codebaseScanHooks { get; set; } = [];
+
+    internal List<FunctionReturnTypeProvider> functionReturnTypeProviders { get; set; } = [];
+
+    internal List<MethodReturnTypeProvider> methodReturnTypeProviders { get; set; } = [];
+
+    internal List<FunctionAssertionProvider> functionAssertionProviders { get; set; } = [];
+
+    internal List<MethodAssertionProvider> methodAssertionProviders { get; set; } = [];
+
+    internal List<PropertyTypeProvider> propertyTypeProviders { get; set; } = [];
+
+    internal List<PropertyInitializationProvider> propertyInitializationProviders { get; set; } = [];
+
+    internal List<ClassInitializerProvider> classInitializerProviders { get; set; } = [];
+
+    internal List<CallForwardingProvider> callForwardingProviders { get; set; } = [];
+
+    internal List<IssueFilterHook> issueFilterHooks { get; set; } = [];
+
+    internal List<BeforeAnalysisHook> beforeAnalysisHooks { get; set; } = [];
+
+    internal List<AfterFileAnalysisHook> afterFileAnalysisHooks { get; set; } = [];
+
+    internal List<NodeAnalysisHook> nodeAnalysisHooks { get; set; } = [];
+
+    internal List<MethodCallAnalysisHook> methodCallAnalysisHooks { get; set; } = [];
+
+    internal List<ClassLikeAnalysisHook> classLikeAnalysisHooks { get; set; } = [];
+
+    internal List<AfterAnalysisHook> afterAnalysisHooks { get; set; } = [];
+
+    internal List<MethodTarget> entryPoints { get; set; } = [];
+
+    internal List<AttributedEntryPoint> attributedEntryPoints { get; set; } = [];
+
+    public override void registerInitializationHook(InitializationHook hook)
+    {
+        this.initializationHooks.add(hook);
+    }
+
+    public override void registerCodebaseScanHook(CodebaseScanHook hook)
+    {
+        this.codebaseScanHooks.add(hook);
+    }
+
+    public override void registerFunctionReturnTypeProvider(FunctionReturnTypeProvider provider)
+    {
+        this.functionReturnTypeProviders.add(provider);
+    }
+
+    public override void registerMethodReturnTypeProvider(MethodReturnTypeProvider provider)
+    {
+        this.methodReturnTypeProviders.add(provider);
+    }
+
+    public override void registerFunctionAssertionProvider(FunctionAssertionProvider provider)
+    {
+        this.functionAssertionProviders.add(provider);
+    }
+
+    public override void registerMethodAssertionProvider(MethodAssertionProvider provider)
+    {
+        this.methodAssertionProviders.add(provider);
+    }
+
+    public override void registerPropertyTypeProvider(PropertyTypeProvider provider)
+    {
+        this.propertyTypeProviders.add(provider);
+    }
+
+    public override void registerPropertyInitializationProvider(PropertyInitializationProvider provider)
+    {
+        this.propertyInitializationProviders.add(provider);
+    }
+
+    public override void registerClassInitializerProvider(ClassInitializerProvider provider)
+    {
+        this.classInitializerProviders.add(provider);
+    }
+
+    public override void registerCallForwardingProvider(CallForwardingProvider provider)
+    {
+        this.callForwardingProviders.add(provider);
+    }
+
+    public override void registerIssueFilterHook(IssueFilterHook hook)
+    {
+        this.issueFilterHooks.add(hook);
+    }
+
+    public override void registerBeforeAnalysisHook(BeforeAnalysisHook hook)
+    {
+        this.beforeAnalysisHooks.add(hook);
+    }
+
+    public override void registerAfterFileAnalysisHook(AfterFileAnalysisHook hook)
+    {
+        this.afterFileAnalysisHooks.add(hook);
+    }
+
+    public override void registerNodeAnalysisHook(NodeAnalysisHook hook)
+    {
+        this.nodeAnalysisHooks.add(hook);
+    }
+
+    public override void registerMethodCallAnalysisHook(MethodCallAnalysisHook hook)
+    {
+        this.methodCallAnalysisHooks.add(hook);
+    }
+
+    public override void registerClassLikeAnalysisHook(ClassLikeAnalysisHook hook)
+    {
+        this.classLikeAnalysisHooks.add(hook);
+    }
+
+    public override void registerAfterAnalysisHook(AfterAnalysisHook hook)
+    {
+        this.afterAnalysisHooks.add(hook);
+    }
+
+    public override void registerEntryPoint(MethodTarget target)
+    {
+        this.entryPoints.add(target);
+    }
+
+    public override void registerAttributedEntryPoint(string|ClassTarget target, string attribute)
+    {
+        this.attributedEntryPoints.add(new AttributedEntryPoint(target, attribute));
+    }
+}

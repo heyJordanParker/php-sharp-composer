@@ -1,0 +1,22 @@
+namespace Sharp.Analysis.Types;
+
+// The class-like or function-like that declares a generic parameter.
+public struct GenericParent
+{
+    public GenericParent(
+        public GenericParentKind kind { get; },
+        public string name { get; },
+        public string? member { get; } = null,
+    )
+    {
+        if (kind == GenericParentKind.ClassLike && name.isEmpty()) {
+            throw new ArgumentException("A class-like generic parent name cannot be empty.", "name");
+        }
+        if ((kind == GenericParentKind.FunctionLike) != (member != null)) {
+            throw new ArgumentException("Only a function-like generic parent requires a member component.", "member");
+        }
+        if (member != null && member.isEmpty()) {
+            throw new ArgumentException("A function-like generic parent member cannot be empty.", "member");
+        }
+    }
+}

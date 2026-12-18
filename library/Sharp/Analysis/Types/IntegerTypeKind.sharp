@@ -1,0 +1,11 @@
+namespace Sharp.Analysis.Types;
+
+public enum IntegerTypeKind
+{
+    case Literal;
+    case From;
+    case To;
+    case Range;
+    case General;
+    case UnspecifiedLiteral;
+}

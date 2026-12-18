@@ -1,0 +1,5 @@
+namespace Sharp.Analysis.Analyzer;
+
+// Marks a return-type provider that handles only unresolved callables, so mago skips it when its own metadata declares
+// the function or method, and sends the extension no request for it.
+public interface UndeclaredReturnTypeProvider {}

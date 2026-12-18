@@ -1,0 +1,24 @@
+namespace Sharp.Analysis.Reporting;
+
+// An issue together with its analyzer code and severity.
+public struct ReportedIssue
+{
+    public ReportedIssue(
+        public Level level { get; },
+        public string? code { get; },
+        public string message { get; },
+        public List<string> notes { get; },
+        public string? help { get; },
+        public string? link { get; },
+        public List<Annotation> annotations { get; },
+        public List<TextEdit> edits { get; },
+    )
+    {
+        if (code != null && code.isEmpty()) {
+            throw new ArgumentException("A reported issue code cannot be empty.");
+        }
+        if (message.isEmpty()) {
+            throw new ArgumentException("A reported issue message cannot be empty.");
+        }
+    }
+}

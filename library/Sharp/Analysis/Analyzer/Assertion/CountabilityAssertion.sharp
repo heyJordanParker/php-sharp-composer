@@ -1,0 +1,10 @@
+namespace Sharp.Analysis.Analyzer.Assertion;
+
+// A countability assertion retaining whether Mago can safely negate it.
+public struct CountabilityAssertion : Assertion
+{
+    public CountabilityAssertion(
+        public CountabilityAssertionKind kind { get; },
+        public bool negatable { get; },
+    ) {}
+}

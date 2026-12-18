@@ -1,0 +1,20 @@
+namespace Sharp.Analysis.Analyzer;
+
+import Sharp.Analysis.PHPVersion;
+import Sharp.Analysis.Reporting.Issue;
+import Sharp.Analysis.Reporting.Level;
+
+// What an after-file hook gets, once one file's analysis completes.
+public class AfterFileAnalysisContext : LifecycleContext
+{
+    // The references found from this file. Mago replaces this file's earlier contributions whenever it analyzes the
+    // file again.
+    public AfterFileAnalysisContext(
+        PHPVersion phpVersion,
+        Codebase codebase,
+        TypeComparator types,
+        Function<void(Level, string, Issue)> reportIssue,
+        public ReferenceRegistry references { get; },
+        public FileAnalysis analysis { get; },
+    ) : super(phpVersion, codebase, types, reportIssue) {}
+}

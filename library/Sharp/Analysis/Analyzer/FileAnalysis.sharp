@@ -1,0 +1,151 @@
+namespace Sharp.Analysis.Analyzer;
+
+import Sharp.Analysis.AnalyzerProtocol;
+import Sharp.Analysis.HostClient;
+import Sharp.Analysis.Memo;
+import Sharp.Analysis.PHPVersion;
+import Sharp.Analysis.Span;
+import Sharp.Analysis.Syntax.Node;
+import Sharp.Analysis.Syntax.NodeKind;
+import Sharp.Analysis.Syntax.SourceFile;
+import Sharp.Analysis.Type;
+import Sharp.Analysis.TypeCodec;
+import Sharp.Analysis.ValueReader;
+
+// What mago's analysis of one source file found. The data a registered hook requires comes in the lifecycle batch, and
+// other costly data is asked of mago when it is first read.
+public class FileAnalysis
+{
+    private Map<string, Type?> expressionTypes = [:];
+
+    private Memo<List<Type>> inferredReturns = new Memo<List<Type>>();
+
+    private Memo<List<Type>> inferredYieldKeys = new Memo<List<Type>>();
+
+    private Memo<List<Type>> inferredYieldValues = new Memo<List<Type>>();
+
+    private Memo<SourceFile> loadedSourceFile = new Memo<SourceFile>();
+
+    // `expressionTypeRecords` holds each expression's span and the place and length of its type, four 32-bit big-endian
+    // integers, sorted by span.
+    public FileAnalysis(
+        private int generation { get; },
+        private PHPVersion phpVersion { get; },
+        private List<NodeKind> nodeKinds { get; },
+        private bool hasLocalExpressionTypes { get; },
+        private string expressionTypeRecords { get; },
+        private List<Any?> encodedExpressionTypes { get; },
+        public string file { get; },
+        public int size { get; },
+        public int expressionCount { get; },
+        public int inferredReturnCount { get; },
+        public int inferredYieldKeyCount { get; },
+        public int inferredYieldValueCount { get; },
+        public ReferenceSummary references { get; },
+    ) {}
+
+    public Type? expressionType(Node|Span selection) => this.multipleExpressionTypes([selection])[0];
+
+    public List<Type?> multipleExpressionTypes(List<Node|Span> selections)
+    {
+        const spans = selections.map(selection => selection is Node node ? node.span : selection as Span);
+        Map<string, Span> missing = [:];
+        for (const span of spans) {
+            const key = `${span.start}:${span.end}`;
+            if (!this.expressionTypes.has(key)) {
+                missing[key] = span;
+            }
+        }
+        if (!missing.isEmpty() && this.hasLocalExpressionTypes) {
+            for (const [key, span] of missing) {
+                this.expressionTypes[key] = this.readLocalExpressionType(span);
+            }
+        }
+        if (!missing.isEmpty() && !this.hasLocalExpressionTypes) {
+            const response = HostClient.request(
+                AnalyzerProtocol.writeAnalysisTypeQuery(this.generation, this.file, AnalyzerProtocol.GET_EXPRESSION_TYPES, missing.values()),
+            );
+            const [types, prefetchedTypes] = AnalyzerProtocol.readOptionalAnalysisTypeQueryResponse(
+                response,
+                this.generation,
+                this.file,
+                AnalyzerProtocol.GET_EXPRESSION_TYPES,
+            );
+            const keys = missing.keys();
+            for (let index = 0; index < keys.count(); index++) {
+                this.expressionTypes[keys[index]] = types[index];
+            }
+            for (const prefetched of prefetchedTypes) {
+                this.expressionTypes[`${prefetched.span.start}:${prefetched.span.end}`] = prefetched.type;
+            }
+        }
+
+        return spans.map(span => this.expressionTypes[`${span.start}:${span.end}`] ?? null);
+    }
+
+    // The exact source mago analyzed in memory, with its whole syntax and resolved names. When the lifecycle batch did
+    // not hold it, the first read asks mago for it. It is never built again from the file system.
+    public SourceFile sourceFile() => this.loadedSourceFile.get(() => this.loadSourceFile());
+
+    private SourceFile loadSourceFile()
+    {
+        const response = HostClient.request(
+            AnalyzerProtocol.writeAnalysisTypeQuery(this.generation, this.file, AnalyzerProtocol.GET_SOURCE_FILE),
+        );
+
+        return AnalyzerProtocol.readSourceFileResponse(response, this.generation, this.file, this.phpVersion, this.nodeKinds);
+    }
+
+    public List<ExpressionType> allExpressionTypes()
+    {
+        const response = HostClient.request(
+            AnalyzerProtocol.writeAnalysisTypeQuery(this.generation, this.file, AnalyzerProtocol.GET_ALL_EXPRESSION_TYPES),
+        );
+
+        return AnalyzerProtocol.readAllExpressionTypesResponse(response, this.generation, this.file);
+    }
+
+    public List<Type> inferredReturnTypes() =>
+        this.inferredReturns.get(() => this.inferred(AnalyzerProtocol.GET_INFERRED_RETURN_TYPES));
+
+    public List<Type> inferredYieldKeyTypes() =>
+        this.inferredYieldKeys.get(() => this.inferred(AnalyzerProtocol.GET_INFERRED_YIELD_KEY_TYPES));
+
+    public List<Type> inferredYieldValueTypes() =>
+        this.inferredYieldValues.get(() => this.inferred(AnalyzerProtocol.GET_INFERRED_YIELD_VALUE_TYPES));
+
+    private List<Type> inferred(int operation)
+    {
+        const response = HostClient.request(AnalyzerProtocol.writeAnalysisTypeQuery(this.generation, this.file, operation));
+
+        return AnalyzerProtocol.readAnalysisTypeQueryResponse(response, this.generation, this.file, operation);
+    }
+
+    private Type? readLocalExpressionType(Span span)
+    {
+        let low = 0;
+        let high = this.expressionCount - 1;
+        while (low <= high) {
+            const middle = (low + high) >> 1;
+            const record = global.unpack("N4", this.expressionTypeRecords, middle * 16);
+            if (record is not [int start, int end, int place, int length]) {
+                return null;
+            }
+            if (start < span.start || start == span.start && end < span.end) {
+                low = middle + 1;
+                continue;
+            }
+            if (start > span.start || end > span.end) {
+                high = middle - 1;
+                continue;
+            }
+            if (place + length > this.encodedExpressionTypes.count()) {
+                return null;
+            }
+
+            return TypeCodec.readComplete(new ValueReader(this.encodedExpressionTypes, place));
+        }
+
+        return null;
+    }
+}

@@ -1,0 +1,14 @@
+namespace Sharp.Analysis;
+
+import Sharp.Analysis.Analyzer.NodeAnalysisData;
+import Sharp.Analysis.Syntax.SourceFile;
+
+// The nodes of one file the node-analysis hooks target, in the syntax snapshot that holds them, with what mago sends
+// for each, in the snapshot's target order.
+internal struct NodeTargets
+{
+    internal NodeTargets(
+        internal SourceFile source { get; },
+        internal List<NodeAnalysisData> data { get; },
+    ) {}
+}
