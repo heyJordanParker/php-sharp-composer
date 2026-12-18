@@ -10,5 +10,5 @@ extern Internal.listenersFor uses none;
 // its class, as for `emit`.
 public class ListenerProvider : ListenerProviderInterface
 {
-    public List<Function<void(Object)>> getListenersForEvent(Object @event) => Internal.listenersFor(@event);
+    public List<Function<void(Any?)>> getListenersForEvent(Object @event) => Internal.listenersFor(@event);
 }
