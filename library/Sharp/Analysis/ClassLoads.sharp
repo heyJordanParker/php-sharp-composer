@@ -84,7 +84,7 @@ internal class ClassLoads
     // and each one's name.
     internal void write(ValueWriter writer, int end)
     {
-        const entries = this.log.slice(this.sent, end > this.sent ? end - this.sent : 0);
+        const entries = this.log.slice(this.sent, end > this.sent ? end : this.sent);
         writer.writeU64(this.worker);
         writer.writeU32(this.sent);
         writer.writeCount(entries);
