@@ -23,6 +23,8 @@ public struct MetadataFlags
     // A member no source declares, which the compiler adds, as a PHP# type's `parse` and `tryParse`.
     public const int GENERATED = 1 << 8;
 
+    public const int CALLED_BEFORE_FINALLY = 1 << 9;
+
     public const int CONSISTENT_CONSTRUCTOR = 1 << 11;
 
     public const int CONSISTENT_TEMPLATES = 1 << 12;
