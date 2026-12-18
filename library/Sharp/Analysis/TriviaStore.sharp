@@ -32,14 +32,16 @@ internal class TriviaStore
                 4 => TriviaKind.DocBlockComment,
                 default => throw new ProtocolViolationException(`Comment ${index} contains an invalid trivia kind.`),
             };
-            read.add(
-                global.unpack("N2", this.records, offset + 1) is [int start, int end]
-                    ? new Trivia(kind, new Span(start, end))
-                    : throw new ProtocolViolationException(`Comment ${index} ends before its span.`),
-            );
+            read.add(new Trivia(kind, new Span(this.word(index, offset + 1), this.word(index, offset + 5))));
         }
         this.trivia = read;
 
         return read;
     }
+
+    // The big-endian four-byte number at `offset` of comment `index`'s record.
+    private int word(int index, int offset) =>
+        global.unpack("N", this.records, offset) is [int value]
+            ? value
+            : throw new ProtocolViolationException(`Comment ${index} ends before its span.`);
 }
