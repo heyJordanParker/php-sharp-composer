@@ -55,14 +55,14 @@ internal class SourceFileCodec
         const count = reader.readCount(SourceFileCodec.MAXIMUM_NODE_KINDS);
         if (count != kinds.count()) {
             throw new ProtocolViolationException(
-                `mago sent ${count} node kinds, and the analysis SDK knows ${kinds.count()}.`,
+                `mago sent ${count} node kinds, and the analysis SDK knows ${kinds.count()}. Reinstall PHP#: the analysis code beside sharp is from another release.`,
             );
         }
         for (let index = 0; index < count; index++) {
             const name = reader.readString();
             if (name != kinds[index].value) {
                 throw new ProtocolViolationException(
-                    `mago names node kind ${index} \`${name}\`, and the analysis SDK names it \`${kinds[index].value}\`.`,
+                    `mago names node kind ${index} \`${name}\`, and the analysis SDK names it \`${kinds[index].value}\`. Reinstall PHP#: the analysis code beside sharp is from another release.`,
                 );
             }
         }
