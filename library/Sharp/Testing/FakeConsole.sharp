@@ -20,9 +20,19 @@ public class FakeConsole : Console
 
     private int read = 0;
 
+    // A test's console is redirected unless it says otherwise, as a captured stream is no terminal.
     public FakeConsole(
         private List<string> input = [],
+        private bool inputRedirected = true,
+        private bool outputRedirected = true,
+        private bool errorRedirected = true,
     ) {}
+
+    public override bool isInputRedirected() => this.inputRedirected;
+
+    public override bool isOutputRedirected() => this.outputRedirected;
+
+    public override bool isErrorRedirected() => this.errorRedirected;
 
     public override void write(string text)
     {

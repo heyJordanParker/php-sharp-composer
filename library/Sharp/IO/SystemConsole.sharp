@@ -35,6 +35,13 @@ public effect class SystemConsole : Console
         return line == "" ? null : global.rtrim(line, "\r\n");
     }
 
+    // A web server's standard output is the response, which no terminal reads.
+    public override bool isInputRedirected() => !global.posix_isatty(0);
+
+    public override bool isOutputRedirected() => !global.posix_isatty(1);
+
+    public override bool isErrorRedirected() => !global.posix_isatty(2);
+
     private static void put(SplFileObject stream, string text, string member, string name)
     {
         if (stream.fwrite(text) != global.strlen(text)) {

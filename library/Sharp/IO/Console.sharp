@@ -15,4 +15,14 @@ public effect abstract class Console
 
     // One line of standard input without its line ending, null at the end of the input.
     public abstract string? readLine();
+
+    // Whether standard input comes from a file or a pipe, not a terminal, as .NET's `Console.IsInputRedirected`. Each
+    // is a method, since reading it is the effect `Console` and a property's read has none.
+    public abstract bool isInputRedirected();
+
+    // Whether standard output goes to a file or a pipe, not a terminal, so a program writes no color there.
+    public abstract bool isOutputRedirected();
+
+    // Whether standard error goes to a file or a pipe, not a terminal.
+    public abstract bool isErrorRedirected();
 }
