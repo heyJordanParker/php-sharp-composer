@@ -4,6 +4,13 @@ declare(strict_types=1);
 
 use Composer\Autoload\ClassLoader;
 
+// The library loads once a process, the copy that ships with sharp first, so a copy of it a project's vendor/ holds,
+// which Composer's autoloader would load too, reads nothing.
+if (defined('SHARP_LIBRARY')) {
+    return;
+}
+define('SHARP_LIBRARY', __DIR__);
+
 // The container reads the library's module at its first lookup, so naming it reads nothing yet. Composer's own process
 // names it too, where a script, as a post-autoload-dump callback, reaches a PHP# class. The engine checks the library
 // each compiled file was built for as it loads the file, so an engine the library wasn't built for refuses the first
@@ -13,14 +20,19 @@ if (function_exists('Sharp\Internal\readModule')) {
 }
 
 // Each project whose Composer autoloader is registered, and the one this package is installed in, by the folder of its
-// root package as Composer's installed.php records it. sharp build writes each project's class map and exported
-// functions into its .sharp folder.
+// root package as Composer's installed.php records it, and each project whose .sharp/autoload.php named itself in
+// $GLOBALS['sharpProjects'] before it required this file, as a project with no vendor/ folder does. sharp build writes
+// each project's class map and exported functions into its .sharp folder.
 $projects = [];
-foreach ([dirname(__DIR__, 2), ...array_keys(ClassLoader::getRegisteredLoaders())] as $vendorDir) {
+$composer = class_exists(ClassLoader::class, false);
+foreach ([dirname(__DIR__, 2), ...($composer ? array_keys(ClassLoader::getRegisteredLoaders()) : [])] as $vendorDir) {
     if (is_file($file = $vendorDir . '/composer/installed.php')) {
         $root = (require $file)['root']['install_path'];
         $projects[realpath($root) ?: $root] = true;
     }
+}
+foreach ($GLOBALS['sharpProjects'] ?? [] as $root) {
+    $projects[realpath($root) ?: $root] = true;
 }
 $projects = array_keys($projects);
 
@@ -44,7 +56,7 @@ $includeFile = Closure::bind(static function (string $file): void {
 $findFile = static function (string $class): ?string {
     $path = strtr($class, '\\', DIRECTORY_SEPARATOR) . '.sharp';
 
-    foreach (ClassLoader::getRegisteredLoaders() as $loader) {
+    foreach (class_exists(ClassLoader::class, false) ? ClassLoader::getRegisteredLoaders() : [] as $loader) {
         if ($loader->isClassMapAuthoritative()) {
             continue;
         }
