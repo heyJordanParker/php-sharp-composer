@@ -187,5 +187,18 @@ public effect class SystemProcess : Process
         return global.stream_get_contents(file) is string text ? text : "";
     }
 
+    // The I/O thread waits on tokio::signal, spec section 34, so no request thread wakes until the signal arrives.
+    public override async void waitForSignal(PosixSignal signal)
+    {
+        Internal.suspend(`signal\n${SystemProcess.number(signal)}\nwait`);
+    }
+
+    private static int number(PosixSignal signal) => match (signal) {
+            PosixSignal.SIGINT => global.SIGINT,
+            PosixSignal.SIGTERM => global.SIGTERM,
+            PosixSignal.SIGHUP => global.SIGHUP,
+            PosixSignal.SIGQUIT => global.SIGQUIT,
+        };
+
     private static int timestamp() => global.hrtime(true) is int nanoseconds ? nanoseconds : 0;
 }

@@ -2,6 +2,7 @@ namespace Sharp.Testing;
 
 import Sharp.System.ChildProcess;
 import Sharp.System.ExitCode;
+import Sharp.System.PosixSignal;
 import Sharp.System.Process;
 import Sharp.System.ProcessResult;
 import Sharp.Time.Duration;
@@ -22,8 +23,12 @@ public class FakeProcess : Process
         private set;
     } = [];
 
+    private int delivered = 0;
+
+    // Each `waitForSignal` completes on the next of `signals`, in order, and its signal must be the one it waits for.
     public FakeProcess(
         private List<ProcessResult> results = [],
+        private List<PosixSignal> signals = [],
     ) {}
 
     public override never exit(ExitCode code)
@@ -33,6 +38,14 @@ public class FakeProcess : Process
     }
 
     public override int id() => 1;
+
+    public override async void waitForSignal(PosixSignal signal)
+    {
+        if (this.delivered >= this.signals.count() || this.signals[this.delivered] != signal) {
+            throw new InvalidOperationException("FakeProcess.waitForSignal: no such signal is left to deliver");
+        }
+        this.delivered += 1;
+    }
 
     public override async ProcessResult run(string program, List<string> arguments = [], Duration? timeout = null)
     {

@@ -18,4 +18,9 @@ public effect abstract class Process
     // Starts `program` with `arguments` and returns while it runs, with its input a pipe the returned `ChildProcess`
     // writes.
     public abstract ChildProcess start(string program, List<string> arguments = []);
+
+    // Completes on the next delivery of `signal`, as Rust's `tokio::signal` does. Once a program has waited for a
+    // signal, that signal no longer ends the process, for the rest of its life, so the program cleans up with its own
+    // effects and then calls `exit`.
+    public abstract async void waitForSignal(PosixSignal signal);
 }

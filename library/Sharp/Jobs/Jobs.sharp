@@ -43,7 +43,6 @@ public synchronized final class Jobs
     // How long a running job holds its row before another worker takes it, in seconds.
     private const int LEASE = 1800;
 
-    private bool stopping = false;
     private Instant? started = null;
     private Map<string, [Object, Cron, TimeZone]> schedules = [:];
     private Map<string, [int, List<int>, int?]> policies = [:];
@@ -234,13 +233,13 @@ public synchronized final class Jobs
 
     private async ExitCode loop(WorkOptions options)
     {
-        this.stopping = false;
         if (this.started is null) {
             this.started = this.clock.now();
         }
-        global.pcntl_async_signals(true);
-        global.pcntl_signal(global.SIGTERM, this.stop);
-        while (!this.stopping) {
+        // The I/O thread counts SIGTERM from here on, as Process.waitForSignal does, and the worker stops once the job in
+        // hand has finished. A synchronized class runs no call of its own beside another, so the loop reads the count.
+        const before = await Jobs.terms();
+        while (await Jobs.terms() == before) {
             await this.enqueueDue();
             if (await this.take() is Map<string, Any?> row) {
                 await this.run(row);
@@ -252,10 +251,8 @@ public synchronized final class Jobs
         return ExitCode.success;
     }
 
-    private void stop(int signal)
-    {
-        this.stopping = true;
-    }
+    // How many times the process got SIGTERM since the I/O thread began counting it.
+    private static async int terms() => global.intval(Internal.suspend(`signal\n${global.SIGTERM}\ncount`));
 
     // Enqueues each schedule's job for its latest due time since the schedule's last one, or since the worker started.
     // Each due time is claimed by its row in `sharp_scheduled`, whose primary key lets one worker insert it, so the job
