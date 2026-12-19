@@ -55,6 +55,9 @@ $includeFile = Closure::bind(static function (string $file): void {
 
 $findFile = static function (string $class): ?string {
     $path = strtr($class, '\\', DIRECTORY_SEPARATOR) . '.sharp';
+    if (str_starts_with($class, 'Sharp\\') && is_file($file = __DIR__ . '/library/' . $path)) {
+        return $file;
+    }
 
     foreach (class_exists(ClassLoader::class, false) ? ClassLoader::getRegisteredLoaders() : [] as $loader) {
         if ($loader->isClassMapAuthoritative()) {
