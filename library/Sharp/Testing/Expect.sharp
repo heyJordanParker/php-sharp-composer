@@ -1,0 +1,40 @@
+namespace Sharp.Testing;
+
+// The checks of a test, as Swift Testing's `#expect`, `#require` and `#expect(throws:)` are: each one fails its test with
+// an `ExpectationFailed`, whose line `sharp test` reports.
+public static class Expect
+{
+    // Fails the test when `condition` is false.
+    public static void that(bool condition)
+    {
+        if (!condition) {
+            throw new ExpectationFailed("Expectation failed");
+        }
+    }
+
+    // `value` when it is not null, else fails the test and stops it.
+    public static T require<T>(T? value)
+    {
+        if (value == null) {
+            throw new ExpectationFailed("Expectation failed: a value was required, and it is null");
+        }
+
+        return value;
+    }
+
+    // The `E` that `body` throws, else fails the test when it throws nothing or throws another type.
+    public static E throws<E>(Function<void()> body)
+    {
+        try {
+            body();
+        } catch (Throwable thrown) {
+            if (thrown is E expected) {
+                return expected;
+            }
+
+            throw new ExpectationFailed("Expectation failed: the body threw another type");
+        }
+
+        throw new ExpectationFailed("Expectation failed: the body threw nothing");
+    }
+}
