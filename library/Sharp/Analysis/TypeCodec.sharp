@@ -254,7 +254,15 @@ internal class TypeCodec
                 writer,
                 refinement is StringType text
                     ? text
-                    : new StringType(StringLiteralKind.General, null, false, false, false, false, StringCasing.Unspecified),
+                    : new StringType(
+                        StringLiteralKind.General,
+                        null,
+                        false,
+                        false,
+                        false,
+                        false,
+                        StringCasing.Unspecified,
+                    ),
             );
         } else if (scalar.kind == ScalarTypeKind.ClassLikeString) {
             TypeCodec.writeClassLikeString(
@@ -346,15 +354,17 @@ internal class TypeCodec
             writer.writeBytes(type.parameterName ?? "");
             TypeCodec.writeGenericParent(
                 writer,
-                type.definingEntity
-                    ?? throw new ProtocolViolationException("A generic class-like string requires a defining entity."),
+                type.definingEntity ?? throw new ProtocolViolationException(
+                    "A generic class-like string requires a defining entity.",
+                ),
             );
         }
         if (type.variant != ClassLikeStringVariant.Any) {
             TypeCodec.writeAtomic(
                 writer,
-                type.constraint
-                    ?? throw new ProtocolViolationException("A constrained class-like string requires a constraint."),
+                type.constraint ?? throw new ProtocolViolationException(
+                    "A constrained class-like string requires a constraint.",
+                ),
             );
         }
     }
@@ -568,8 +578,10 @@ internal class TypeCodec
         if (reference.kind == ReferenceTypeKind.Member) {
             writer.writeBytes(reference.name ?? "");
         }
-        const selector = reference.selector
-            ?? throw new ProtocolViolationException("A member or global reference requires a selector.");
+        const selector =
+            reference.selector ?? throw new ProtocolViolationException(
+                "A member or global reference requires a selector.",
+            );
         writer.writeU8(match (selector) {
             ReferenceSelectorKind.Wildcard => 1,
             ReferenceSelectorKind.Identifier => 2,
@@ -597,11 +609,11 @@ internal class TypeCodec
         if (derived.kind == DerivedTypeKind.PropertiesOf) {
             const visibility = derived.visibility;
             writer.writeU8(visibility == null ? 0 : match (visibility) {
-                Visibility.Public => 1,
-                Visibility.Internal => 1,
-                Visibility.Protected => 2,
-                Visibility.Private => 3,
-            });
+                    Visibility.Public => 1,
+                    Visibility.Internal => 1,
+                    Visibility.Protected => 2,
+                    Visibility.Private => 3,
+                });
         }
         if (derived.kind == DerivedTypeKind.IntMask) {
             writer.writeCount(derived.operands);
@@ -853,11 +865,11 @@ internal class TypeCodec
         const literalValue = literalKind == 2 ? reader.readBytes() : null;
         const bits = reader.readU8();
         const kind = match (literalKind) {
-            0 => StringLiteralKind.General,
-            1 => StringLiteralKind.Unspecified,
-            2 => StringLiteralKind.Value,
-            default => throw new ProtocolViolationException(`Unknown string literal kind ${literalKind}.`),
-        };
+                0 => StringLiteralKind.General,
+                1 => StringLiteralKind.Unspecified,
+                2 => StringLiteralKind.Value,
+                default => throw new ProtocolViolationException(`Unknown string literal kind ${literalKind}.`),
+            };
         const casing = reader.readU8();
 
         return new StringType(
@@ -901,7 +913,11 @@ internal class TypeCodec
         if (variant == 4) {
             const kind = TypeCodec.readClassLikeStringKind(reader);
 
-            return new ClassLikeStringType(ClassLikeStringVariant.OfType, kind, constraint: TypeCodec.readAtomic(reader));
+            return new ClassLikeStringType(
+                ClassLikeStringVariant.OfType,
+                kind,
+                constraint: TypeCodec.readAtomic(reader),
+            );
         }
 
         throw new ProtocolViolationException(`Unknown class-like string variant ${variant}.`);
@@ -926,7 +942,9 @@ internal class TypeCodec
             const closureThisType = reader.readBoolean() ? TypeCodec.readUnion(reader) : null;
             const byReference = reader.readBoolean();
             const variadic = reader.readBoolean();
-            parameters.add(new CallableParameter(name, type, closureThisType, byReference, variadic, reader.readBoolean()));
+            parameters.add(
+                new CallableParameter(name, type, closureThisType, byReference, variadic, reader.readBoolean()),
+            );
         }
         const returnType = reader.readBoolean() ? TypeCodec.readUnion(reader) : null;
         const source = reader.readBoolean() ? TypeCodec.readFunctionLikeIdentifier(reader) : null;
@@ -942,7 +960,10 @@ internal class TypeCodec
             constraints.add(new CallableConstraint(names, inputType, TypeCodec.readUnion(reader)));
         }
 
-        return new CallableType(new CallableSignature(pure, closure, parameters, returnType, source, constraints), null);
+        return new CallableType(
+            new CallableSignature(pure, closure, parameters, returnType, source, constraints),
+            null,
+        );
     }
 
     private static MixedType readMixed(ValueReader reader)
@@ -1108,12 +1129,12 @@ internal class TypeCodec
         if (kind == 5) {
             const visibility = reader.readU8();
             const known = match (visibility) {
-                0 => null,
-                1 => Visibility.Public,
-                2 => Visibility.Protected,
-                3 => Visibility.Private,
-                default => throw new ProtocolViolationException(`Unknown properties-of visibility ${visibility}.`),
-            };
+                    0 => null,
+                    1 => Visibility.Public,
+                    2 => Visibility.Protected,
+                    3 => Visibility.Private,
+                    default => throw new ProtocolViolationException(`Unknown properties-of visibility ${visibility}.`),
+                };
 
             return new DerivedType(DerivedTypeKind.PropertiesOf, [TypeCodec.readUnion(reader)], visibility: known);
         }
@@ -1123,21 +1144,21 @@ internal class TypeCodec
             return new DerivedType(DerivedTypeKind.Intersection, [operand], TypeCodec.readAtomics(reader));
         }
         const derivedKind = match (kind) {
-            1 => DerivedTypeKind.KeyOf,
-            2 => DerivedTypeKind.ValueOf,
-            3 => DerivedTypeKind.IntMask,
-            4 => DerivedTypeKind.IntMaskOf,
-            6 => DerivedTypeKind.IndexAccess,
-            7 => DerivedTypeKind.New,
-            8 => DerivedTypeKind.TemplateType,
-            default => throw new ProtocolViolationException(`Unknown derived type kind ${kind}.`),
-        };
+                1 => DerivedTypeKind.KeyOf,
+                2 => DerivedTypeKind.ValueOf,
+                3 => DerivedTypeKind.IntMask,
+                4 => DerivedTypeKind.IntMaskOf,
+                6 => DerivedTypeKind.IndexAccess,
+                7 => DerivedTypeKind.New,
+                8 => DerivedTypeKind.TemplateType,
+                default => throw new ProtocolViolationException(`Unknown derived type kind ${kind}.`),
+            };
         const operandCount = match (kind) {
-            3 => -1,
-            6 => 2,
-            8 => 3,
-            default => 1,
-        };
+                3 => -1,
+                6 => 2,
+                8 => 3,
+                default => 1,
+            };
         if (operandCount < 0) {
             return new DerivedType(derivedKind, TypeCodec.readTypes(reader));
         }

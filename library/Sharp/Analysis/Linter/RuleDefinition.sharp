@@ -14,8 +14,7 @@ public struct RuleDefinition
         public Level defaultLevel { get; },
         public bool defaultEnabled { get; },
         public List<NodeKind> targets { get; },
-    )
-    {
+    ) {
         if (code.isEmpty() || name.isEmpty() || description.isEmpty()) {
             throw new ArgumentException("Rule code, name, and description cannot be empty.");
         }

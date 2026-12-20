@@ -7,8 +7,7 @@ public struct GenericParent
         public GenericParentKind kind { get; },
         public string name { get; },
         public string? member { get; } = null,
-    )
-    {
+    ) {
         if (kind == GenericParentKind.ClassLike && name.isEmpty()) {
             throw new ArgumentException("A class-like generic parent name cannot be empty.", "name");
         }

@@ -6,8 +6,10 @@ public struct AttributedEntryPoint
 {
     public ClassTarget target { get; }
 
-    public AttributedEntryPoint(string|ClassTarget target, public string attribute { get; })
-    {
+    public AttributedEntryPoint(
+        string|ClassTarget target,
+        public string attribute { get; },
+    ) {
         if (attribute.isEmpty()) {
             throw new ArgumentException("An attributed entry point requires an attribute class name.", "attribute");
         }

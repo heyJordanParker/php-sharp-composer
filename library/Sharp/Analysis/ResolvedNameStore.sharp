@@ -57,18 +57,19 @@ internal class ResolvedNameStore
             return known;
         }
         const offset = (index - 1) * ResolvedNameStore.RECORD_SIZE;
-        const made = new ResolvedName(
-            new Span(start, this.word(this.records, offset)),
-            global.substr(this.bytes, this.word(this.records, offset + 4), this.word(this.records, offset + 8)),
-            global.ord(this.records[offset + 12]) == 1,
-            match (global.ord(this.records[offset + 13])) {
-                0 => null,
-                1 => Binding.ClassName,
-                2 => Binding.Constant,
-                3 => Binding.Member,
-                default => throw new ProtocolViolationException("A resolved name has an unknown binding."),
-            },
-        );
+        const made =
+            new ResolvedName(
+                new Span(start, this.word(this.records, offset)),
+                global.substr(this.bytes, this.word(this.records, offset + 4), this.word(this.records, offset + 8)),
+                global.ord(this.records[offset + 12]) == 1,
+                match (global.ord(this.records[offset + 13])) {
+                    0 => null,
+                    1 => Binding.ClassName,
+                    2 => Binding.Constant,
+                    3 => Binding.Member,
+                    default => throw new ProtocolViolationException("A resolved name has an unknown binding."),
+                },
+            );
         this.names[index] = made;
 
         return made;

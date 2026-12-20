@@ -9,8 +9,7 @@ public struct ListElement
         public int index { get; },
         public bool optional { get; },
         public Type type { get; },
-    )
-    {
+    ) {
         if (index < 0) {
             throw new ArgumentOutOfRangeException("index", "A known list element index cannot be negative.");
         }

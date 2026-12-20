@@ -26,12 +26,14 @@ internal class TriviaStore
         for (let index = 0; index < this.triviaCount; index++) {
             const offset = index * TriviaStore.RECORD_SIZE;
             const kind = match (global.ord(this.records[offset])) {
-                1 => TriviaKind.SingleLineComment,
-                2 => TriviaKind.MultiLineComment,
-                3 => TriviaKind.HashComment,
-                4 => TriviaKind.DocBlockComment,
-                default => throw new ProtocolViolationException(`Comment ${index} contains an invalid trivia kind.`),
-            };
+                    1 => TriviaKind.SingleLineComment,
+                    2 => TriviaKind.MultiLineComment,
+                    3 => TriviaKind.HashComment,
+                    4 => TriviaKind.DocBlockComment,
+                    default => throw new ProtocolViolationException(
+                        `Comment ${index} contains an invalid trivia kind.`,
+                    ),
+                };
             read.add(new Trivia(kind, new Span(this.word(index, offset + 1), this.word(index, offset + 5))));
         }
         this.trivia = read;

@@ -36,7 +36,13 @@ internal class ClassLoads
     internal static ClassLoads start()
     {
         const loads = new ClassLoads(global.random_int(1, global.PHP_INT_MAX));
-        global.spl_autoload_register((string className) => { loads.asked.add(className); }, true, true);
+        global.spl_autoload_register(
+            (string className) => {
+                loads.asked.add(className);
+            },
+            true,
+            true,
+        );
 
         return loads;
     }
@@ -52,21 +58,24 @@ internal class ClassLoads
             return this.log.count();
         }
         this.classCount = classCount;
-        const declared = [
-            global.get_declared_classes() as List<string> ?? [],
-            global.get_declared_interfaces() as List<string> ?? [],
-            global.get_declared_traits() as List<string> ?? [],
-        ];
+        const declared =
+            [
+                global.get_declared_classes() as List<string> ?? [],
+                global.get_declared_interfaces() as List<string> ?? [],
+                global.get_declared_traits() as List<string> ?? [],
+            ];
         List<string> added = [];
         for (let index = 0; index < 3; index++) {
             added = [...added, ...declared[index].slice(this.seen[index])];
         }
         this.seen = declared.map(names => names.count());
         const loaded = added.map(className => className.lowercase());
-        const sharp = added
-            .filter(className => !className.lowercase().startsWith("sharp\\") && ClassLoads.isSharp(className))
-            .map(className => className.lowercase());
-        const missing = this.asked.map(className => className.lowercase()).filter(className => !loaded.contains(className));
+        const sharp =
+            added.filter(
+                className => !className.lowercase().startsWith("sharp\\") && ClassLoads.isSharp(className),
+            ).map(className => className.lowercase());
+        const missing =
+            this.asked.map(className => className.lowercase()).filter(className => !loaded.contains(className));
         this.asked = [];
         List<string> log = [];
         Map<string, bool> held = [:];
@@ -106,8 +115,10 @@ internal class ClassLoads
     // Whether the class-like the interpreter declared as `className` comes from a `.sharp` file.
     private static bool isSharp(string className)
     {
-        const declared = className as Class<Object>
-            ?? throw new InvalidOperationException(`The interpreter declared \`${className}\`, which names no class.`);
+        const declared =
+            className as Class<Object> ?? throw new InvalidOperationException(
+                `The interpreter declared \`${className}\`, which names no class.`,
+            );
 
         return (new ReflectionClass(declared).getFileName() as string ?? "").endsWith(".sharp");
     }

@@ -216,9 +216,8 @@ internal class AnalyzerProtocol
                 writer.writeString(definition.name);
                 writer.writeString(definition.description);
                 writer.writeBoolean(definition.defaultEnabled);
-                const wantsExpressionTypes = plugin.afterFileAnalysisHooks.any(
-                    hook => hook.requirements.contains(FileAnalysisRequirement.ExpressionTypes),
-                );
+                const wantsExpressionTypes =
+                    plugin.afterFileAnalysisHooks.any(hook => hook.requirements.contains(FileAnalysisRequirement.ExpressionTypes));
                 writer.writeU8(
                     (plugin.beforeAnalysisHooks.isEmpty() ? 0 : 1)
                     | (plugin.afterFileAnalysisHooks.isEmpty() ? 0 : 1 << 1)
@@ -230,8 +229,16 @@ internal class AnalyzerProtocol
                 for (const alias of definition.aliases) {
                     writer.writeString(alias);
                 }
-                AnalyzerProtocol.writeTargetRegistrations(writer, plugin.functionProviders, AnalyzerProtocol.REGISTRATION_CAPABILITIES);
-                AnalyzerProtocol.writeTargetRegistrations(writer, plugin.methodProviders, AnalyzerProtocol.REGISTRATION_CAPABILITIES);
+                AnalyzerProtocol.writeTargetRegistrations(
+                    writer,
+                    plugin.functionProviders,
+                    AnalyzerProtocol.REGISTRATION_CAPABILITIES,
+                );
+                AnalyzerProtocol.writeTargetRegistrations(
+                    writer,
+                    plugin.methodProviders,
+                    AnalyzerProtocol.REGISTRATION_CAPABILITIES,
+                );
                 AnalyzerProtocol.writeTargetRegistrations(writer, plugin.propertyProviders);
                 AnalyzerProtocol.writeTargetRegistrations(writer, plugin.propertyInitializationProviders);
                 AnalyzerProtocol.writeTargetRegistrations(writer, plugin.classInitializerProviders);
@@ -270,8 +277,7 @@ internal class AnalyzerProtocol
         ValueWriter writer,
         List<RegisteredTargetedCallback> registrations,
         int header = 0,
-    )
-    {
+    ) {
         writer.writeCount(registrations);
         for (const registration of registrations) {
             writer.writeU16(registration.index);
@@ -363,7 +369,12 @@ internal class AnalyzerProtocol
     }
 
     // Whether this is the first and the last batch, the hooks it runs, and each hook's files, by the hook's index.
-    internal static [bool, bool, List<int>, Map<int, List<CodebaseScanFile>>] readCodebaseScanRequest(ValueReader reader)
+    internal static [
+        bool,
+        bool,
+        List<int>,
+        Map<int, List<CodebaseScanFile>>
+    ] readCodebaseScanRequest(ValueReader reader)
     {
         const firstBatch = reader.readBoolean();
         const lastBatch = reader.readBoolean();
@@ -396,21 +407,34 @@ internal class AnalyzerProtocol
 
     private static CodebaseScanFile readCodebaseScanFile(ValueReader reader, string path)
     {
-        const classLikes = reader.readList().map(value => value as ClassLikeMetadata
-            ?? throw new ProtocolViolationException("A list mago sent holds a value that is no class-like metadata."));
+        const classLikes =
+            reader.readList().map(
+                value => value as ClassLikeMetadata ?? throw new ProtocolViolationException(
+                    "A list mago sent holds a value that is no class-like metadata.",
+                ),
+            );
         Map<string, List<PropertyMetadata>> properties = [:];
         for (const classLike of classLikes) {
-            properties[classLike.name] = reader.readList().map(value => value as PropertyMetadata
-                ?? throw new ProtocolViolationException("A list mago sent holds a value that is no property metadata."));
+            properties[classLike.name] = reader.readList().map(
+                value => value as PropertyMetadata ?? throw new ProtocolViolationException(
+                    "A list mago sent holds a value that is no property metadata.",
+                ),
+            );
         }
-        const functionLikes = reader.readList().map(value => value as FunctionLikeMetadata
-            ?? throw new ProtocolViolationException("A list mago sent holds a value that is no function-like metadata."));
+        const functionLikes =
+            reader.readList().map(
+                value => value as FunctionLikeMetadata ?? throw new ProtocolViolationException(
+                    "A list mago sent holds a value that is no function-like metadata.",
+                ),
+            );
 
         return new CodebaseScanFile(path, classLikes, properties, functionLikes);
     }
 
     // Each refinement, paired with the index of the hook that gave it.
-    internal static List<Any?> writeCodebaseScanResponse(List<[int, ClassLikeRefinement|FunctionLikeRefinement]> refinements)
+    internal static List<Any?> writeCodebaseScanResponse(List<
+        [int, ClassLikeRefinement|FunctionLikeRefinement]
+    > refinements)
     {
         const writer = AnalyzerProtocol.createMessage(AnalyzerProtocol.CODEBASE_SCAN_RESPONSE);
         writer.writeCount(refinements);
@@ -440,8 +464,10 @@ internal class AnalyzerProtocol
 
             return;
         }
-        const classLike = refinement as ClassLikeRefinement
-            ?? throw new ProtocolViolationException("A refinement is neither a class-like nor a function-like.");
+        const classLike =
+            refinement as ClassLikeRefinement ?? throw new ProtocolViolationException(
+                "A refinement is neither a class-like nor a function-like.",
+            );
         writer.writeU8(1);
         AnalyzerProtocol.writeDeclarationName(writer, classLike.declaredAt, classLike.className);
         AnalyzerProtocol.writeTypeParameters(writer, classLike.typeParameters);
@@ -561,8 +587,7 @@ internal class AnalyzerProtocol
         int generation,
         string file,
         int operation,
-    )
-    {
+    ) {
         const reader = AnalyzerProtocol.readAnalysisTypeQueryResponsePayload(payload, generation, file, operation);
         const count = reader.readCount(1_000_000);
         List<Type?> types = [];
@@ -581,8 +606,12 @@ internal class AnalyzerProtocol
         return [types, prefetched];
     }
 
-    internal static List<Type> readAnalysisTypeQueryResponse(List<Any?> payload, int generation, string file, int operation)
-    {
+    internal static List<Type> readAnalysisTypeQueryResponse(
+        List<Any?> payload,
+        int generation,
+        string file,
+        int operation,
+    ) {
         const reader = AnalyzerProtocol.readAnalysisTypeQueryResponsePayload(payload, generation, file, operation);
         const count = reader.readCount(1_000_000);
         List<Type> types = [];
@@ -623,9 +652,14 @@ internal class AnalyzerProtocol
         string file,
         PHPVersion phpVersion,
         List<NodeKind> kinds,
-    )
-    {
-        const reader = AnalyzerProtocol.readAnalysisTypeQueryResponsePayload(payload, generation, file, AnalyzerProtocol.GET_SOURCE_FILE);
+    ) {
+        const reader =
+            AnalyzerProtocol.readAnalysisTypeQueryResponsePayload(
+                payload,
+                generation,
+                file,
+                AnalyzerProtocol.GET_SOURCE_FILE,
+            );
         const contents = reader.readBytes();
         const source = SourceFileCodec.readValues(reader, phpVersion, kinds, file, contents);
         reader.finish();
@@ -638,8 +672,7 @@ internal class AnalyzerProtocol
         ValueReader reader,
         PHPVersion phpVersion,
         List<NodeKind> nodeKinds,
-    )
-    {
+    ) {
         const generation = reader.readU64();
         const pluginCount = reader.readU16();
         if (pluginCount == 0) {
@@ -683,8 +716,7 @@ internal class AnalyzerProtocol
         int generation,
         string file,
         int operation,
-    )
-    {
+    ) {
         const [kind, reader] = AnalyzerProtocol.readRequest(payload);
         if (
             kind != AnalyzerProtocol.ANALYSIS_QUERY_RESPONSE
@@ -703,8 +735,7 @@ internal class AnalyzerProtocol
         int generation,
         PHPVersion phpVersion,
         List<NodeKind> nodeKinds,
-    )
-    {
+    ) {
         const issueCount = reader.readU32();
         const summary = AnalyzerProtocol.readReferenceSummary(reader);
         const fileCount = reader.readCount(1_000_000);
@@ -775,20 +806,24 @@ internal class AnalyzerProtocol
         SentReads sentReads,
         int generation,
         List<[int, ReportedPluginIssue, string?]> reportedIssues,
-        List<[int, string|MemberIdentifier|ReferenceOrigin, string|MemberIdentifier, ReferenceKind, string?]> contributedReferences = [],
+        List<
+            [int, string|MemberIdentifier|ReferenceOrigin, string|MemberIdentifier, ReferenceKind, string?]
+        > contributedReferences = [],
         List<[string?, CodebaseReads, CodebaseReads, int]> recordedReads = [],
         RuleTimes? ruleTimes = null,
-    )
-    {
+    ) {
         const responseKind = match (requestKind) {
-            AnalyzerProtocol.BEFORE_ANALYSIS_REQUEST => AnalyzerProtocol.BEFORE_ANALYSIS_RESPONSE,
-            AnalyzerProtocol.AFTER_FILE_ANALYSIS_REQUEST => AnalyzerProtocol.AFTER_FILE_ANALYSIS_RESPONSE,
-            AnalyzerProtocol.AFTER_ANALYSIS_REQUEST => AnalyzerProtocol.AFTER_ANALYSIS_RESPONSE,
-            AnalyzerProtocol.AFTER_FILE_ANALYSIS_BATCH_REQUEST => AnalyzerProtocol.AFTER_FILE_ANALYSIS_BATCH_RESPONSE,
-            default => throw new ProtocolViolationException(`Unknown analyzer lifecycle request kind ${requestKind}.`),
-        };
-        const afterFile = requestKind == AnalyzerProtocol.AFTER_FILE_ANALYSIS_REQUEST
-            || requestKind == AnalyzerProtocol.AFTER_FILE_ANALYSIS_BATCH_REQUEST;
+                AnalyzerProtocol.BEFORE_ANALYSIS_REQUEST => AnalyzerProtocol.BEFORE_ANALYSIS_RESPONSE,
+                AnalyzerProtocol.AFTER_FILE_ANALYSIS_REQUEST => AnalyzerProtocol.AFTER_FILE_ANALYSIS_RESPONSE,
+                AnalyzerProtocol.AFTER_ANALYSIS_REQUEST => AnalyzerProtocol.AFTER_ANALYSIS_RESPONSE,
+                AnalyzerProtocol.AFTER_FILE_ANALYSIS_BATCH_REQUEST => AnalyzerProtocol.AFTER_FILE_ANALYSIS_BATCH_RESPONSE,
+                default => throw new ProtocolViolationException(
+                    `Unknown analyzer lifecycle request kind ${requestKind}.`,
+                ),
+            };
+        const afterFile =
+            requestKind == AnalyzerProtocol.AFTER_FILE_ANALYSIS_REQUEST
+                || requestKind == AnalyzerProtocol.AFTER_FILE_ANALYSIS_BATCH_REQUEST;
         const writer = AnalyzerProtocol.createMessage(responseKind);
         writer.writeCount(reportedIssues);
         for (const issueEntry of reportedIssues) {
@@ -796,7 +831,9 @@ internal class AnalyzerProtocol
             writer.writeU16(plugin);
             if (afterFile) {
                 writer.writeBytes(
-                    reportingFile ?? throw new ProtocolViolationException("An after-file issue names no file that reported it."),
+                    reportingFile ?? throw new ProtocolViolationException(
+                        "An after-file issue names no file that reported it.",
+                    ),
                 );
             }
             AnalyzerProtocol.writeIssue(writer, reported, reportingFile);
@@ -807,13 +844,16 @@ internal class AnalyzerProtocol
             writer.writeU16(plugin);
             if (requestKind != AnalyzerProtocol.BEFORE_ANALYSIS_REQUEST) {
                 writer.writeString(
-                    discoveryFile
-                        ?? throw new ProtocolViolationException("A late symbol-reference contribution has no discovery file."),
+                    discoveryFile ?? throw new ProtocolViolationException(
+                        "A late symbol-reference contribution has no discovery file.",
+                    ),
                 );
             }
             AnalyzerProtocol.writeReferenceOrigin(
                 writer,
-                source is ReferenceOrigin origin ? origin : ReferenceOrigin.fromSymbol(source as string|MemberIdentifier),
+                source is ReferenceOrigin origin
+                    ? origin
+                    : ReferenceOrigin.fromSymbol(source as string|MemberIdentifier),
             );
             AnalyzerProtocol.writeSymbolIdentifier(writer, target);
             writer.writeU8(kind.value);
@@ -842,10 +882,17 @@ internal class AnalyzerProtocol
         CodebaseReads codeReads,
         ClassLoads classLoads,
         RuleTimes? ruleTimes,
-    )
-    {
+    ) {
         const writer = new ValueWriter(response.slice(0, 2));
-        AnalyzerProtocol.writeCodebaseReads(writer, sentReads, generation, issueReads, codeReads, classLoads, classLoads.end());
+        AnalyzerProtocol.writeCodebaseReads(
+            writer,
+            sentReads,
+            generation,
+            issueReads,
+            codeReads,
+            classLoads,
+            classLoads.end(),
+        );
         (ruleTimes ?? new RuleTimes()).write(writer);
         writer.writeValues(response.slice(2));
 
@@ -863,8 +910,7 @@ internal class AnalyzerProtocol
         CodebaseReads codeReads,
         ClassLoads classLoads,
         int end,
-    )
-    {
+    ) {
         sentReads.write(writer, generation, issueReads);
         sentReads.write(writer, generation, codeReads);
         classLoads.write(writer, end);
@@ -876,8 +922,7 @@ internal class AnalyzerProtocol
         int generation,
         PHPVersion phpVersion,
         List<NodeKind> nodeKinds,
-    )
-    {
+    ) {
         const file = reader.readBytes();
         if (file.isEmpty()) {
             throw new ProtocolViolationException("An analyzer file result contains an empty file name.");
@@ -917,21 +962,22 @@ internal class AnalyzerProtocol
             }
             nodeTargets = new NodeTargets(read, nodeAnalysisData);
         }
-        const analysis = new FileAnalysis(
-            generation,
-            phpVersion,
-            nodeKinds,
-            hasLocalExpressionTypes,
-            expressionTypeRecords,
-            encodedExpressionTypes,
-            file,
-            size,
-            expressionCount,
-            inferredReturnCount,
-            inferredYieldKeyCount,
-            inferredYieldValueCount,
-            references,
-        );
+        const analysis =
+            new FileAnalysis(
+                generation,
+                phpVersion,
+                nodeKinds,
+                hasLocalExpressionTypes,
+                expressionTypeRecords,
+                encodedExpressionTypes,
+                file,
+                size,
+                expressionCount,
+                inferredReturnCount,
+                inferredYieldKeyCount,
+                inferredYieldValueCount,
+                references,
+            );
 
         return [analysis, nodeTargets];
     }
@@ -955,7 +1001,9 @@ internal class AnalyzerProtocol
             for (let variableIndex = 0; variableIndex < variableCount; variableIndex++) {
                 const variable = reader.readBytes();
                 if (!variable.startsWith("$")) {
-                    throw new ProtocolViolationException("A variable-definedness record contains an invalid variable name.");
+                    throw new ProtocolViolationException(
+                        "A variable-definedness record contains an invalid variable name.",
+                    );
                 }
                 if (read.has(variable)) {
                     throw new ProtocolViolationException(`A variable-definedness snapshot repeats \`${variable}\`.`);
@@ -964,7 +1012,9 @@ internal class AnalyzerProtocol
                 read[variable] = match (state) {
                     1 => VariableDefinedness.Defined,
                     2 => VariableDefinedness.PossiblyDefined,
-                    default => throw new ProtocolViolationException("A variable-definedness record has an unknown state."),
+                    default => throw new ProtocolViolationException(
+                        "A variable-definedness record has an unknown state.",
+                    ),
                 };
             }
             variableDefinedness = read;
@@ -979,8 +1029,9 @@ internal class AnalyzerProtocol
         }
         NodeKind? meaning = null;
         if (reader.readBoolean()) {
-            meaning = nodeKinds.getOrNull(reader.readU16())
-                ?? throw new ProtocolViolationException("A node-analysis target means an unknown node kind.");
+            meaning = nodeKinds.getOrNull(reader.readU16()) ?? throw new ProtocolViolationException(
+                "A node-analysis target means an unknown node kind.",
+            );
         }
 
         return new NodeAnalysisData(
@@ -1007,8 +1058,10 @@ internal class AnalyzerProtocol
     // Reads a return-type request, which mago's engine builds whole.
     internal static ReturnTypeRequest readReturnTypeRequest(ValueReader reader)
     {
-        const request = reader.readObject() as ReturnTypeRequest
-            ?? throw new ProtocolViolationException("A return-type request holds no request mago built.");
+        const request =
+            reader.readObject() as ReturnTypeRequest ?? throw new ProtocolViolationException(
+                "A return-type request holds no request mago built.",
+            );
         reader.finish();
 
         return request;
@@ -1047,7 +1100,9 @@ internal class AnalyzerProtocol
             AnalyzerProtocol.writeOptionalEncodedType(writer, parameter.type);
             AnalyzerProtocol.writeOptionalEncodedType(writer, parameter.closureThisType);
             writer.writeU8(
-                (parameter.byReference ? 1 : 0) | (parameter.variadic ? 1 << 1 : 0) | (parameter.hasDefault ? 1 << 2 : 0),
+                (parameter.byReference ? 1 : 0)
+                | (parameter.variadic ? 1 << 1 : 0)
+                | (parameter.hasDefault ? 1 << 2 : 0),
             );
         }
 
@@ -1071,8 +1126,10 @@ internal class AnalyzerProtocol
     // Reads a property-type request, which mago's engine builds whole.
     internal static PropertyTypeRequest readPropertyTypeRequest(ValueReader reader)
     {
-        const request = reader.readObject() as PropertyTypeRequest
-            ?? throw new ProtocolViolationException("A property-type request holds no request mago built.");
+        const request =
+            reader.readObject() as PropertyTypeRequest ?? throw new ProtocolViolationException(
+                "A property-type request holds no request mago built.",
+            );
         reader.finish();
 
         return request;
@@ -1096,8 +1153,10 @@ internal class AnalyzerProtocol
     // Reads a call-forwarding request, which mago's engine builds whole.
     internal static CallForwardingRequest readCallForwardingRequest(ValueReader reader)
     {
-        const request = reader.readObject() as CallForwardingRequest
-            ?? throw new ProtocolViolationException("A call-forwarding request holds no request mago built.");
+        const request =
+            reader.readObject() as CallForwardingRequest ?? throw new ProtocolViolationException(
+                "A call-forwarding request holds no request mago built.",
+            );
         reader.finish();
 
         return request;
@@ -1130,8 +1189,10 @@ internal class AnalyzerProtocol
         if (declaringClass.isEmpty()) {
             throw new ProtocolViolationException("A property-initialization request has an empty declaring class.");
         }
-        const property = reader.readObject() as PropertyMetadata
-            ?? throw new ProtocolViolationException("A property-initialization request holds no property metadata.");
+        const property =
+            reader.readObject() as PropertyMetadata ?? throw new ProtocolViolationException(
+                "A property-initialization request holds no property metadata.",
+            );
         reader.finish();
 
         return new PropertyInitializationRequest(generation, providers, declaringClass, property);
@@ -1153,8 +1214,10 @@ internal class AnalyzerProtocol
             throw new ProtocolViolationException("A class-initializer request contains no providers.");
         }
         const providers = reader.readU16List(providerCount);
-        const classLike = reader.readObject() as ClassLikeMetadata
-            ?? throw new ProtocolViolationException("A class-initializer request holds no class-like metadata.");
+        const classLike =
+            reader.readObject() as ClassLikeMetadata ?? throw new ProtocolViolationException(
+                "A class-initializer request holds no class-like metadata.",
+            );
         reader.finish();
 
         return new ClassInitializerRequest(generation, providers, classLike);
@@ -1213,12 +1276,12 @@ internal class AnalyzerProtocol
     {
         const severity = reader.readU8();
         const level = match (severity) {
-            1 => Level.Note,
-            2 => Level.Help,
-            3 => Level.Warning,
-            4 => Level.Error,
-            default => throw new ProtocolViolationException(`Invalid issue-filter severity ${severity}.`),
-        };
+                1 => Level.Note,
+                2 => Level.Help,
+                3 => Level.Warning,
+                4 => Level.Error,
+                default => throw new ProtocolViolationException(`Invalid issue-filter severity ${severity}.`),
+            };
         const code = reader.readOptionalString();
         if (code != null && code.isEmpty()) {
             throw new ProtocolViolationException("An issue-filter candidate has an empty issue code.");
@@ -1243,10 +1306,10 @@ internal class AnalyzerProtocol
         for (let index = 0; index < annotationCount; index++) {
             const value = reader.readU8();
             const kind = match (value) {
-                1 => AnnotationKind.Primary,
-                2 => AnnotationKind.Secondary,
-                default => throw new ProtocolViolationException(`Invalid issue-filter annotation kind ${value}.`),
-            };
+                    1 => AnnotationKind.Primary,
+                    2 => AnnotationKind.Secondary,
+                    default => throw new ProtocolViolationException(`Invalid issue-filter annotation kind ${value}.`),
+                };
             const file = reader.readOptionalString();
             const start = reader.readU32();
             const span = new Span(start, reader.readU32());
@@ -1260,11 +1323,11 @@ internal class AnalyzerProtocol
             const span = new Span(start, reader.readU32());
             const value = reader.readU8();
             const safety = match (value) {
-                1 => Safety.Safe,
-                2 => Safety.PotentiallyUnsafe,
-                3 => Safety.Unsafe,
-                default => throw new ProtocolViolationException(`Invalid issue-filter edit safety ${value}.`),
-            };
+                    1 => Safety.Safe,
+                    2 => Safety.PotentiallyUnsafe,
+                    3 => Safety.Unsafe,
+                    default => throw new ProtocolViolationException(`Invalid issue-filter edit safety ${value}.`),
+                };
             edits.add(new TextEdit(span, reader.readBytes(), safety, file));
         }
 
@@ -1286,7 +1349,9 @@ internal class AnalyzerProtocol
     {
         const [kind, reader] = AnalyzerProtocol.readRequest(payload);
         if (kind != AnalyzerProtocol.TYPE_COMPARISON_RESPONSE) {
-            throw new ProtocolViolationException(`Expected a type comparison response, received analyzer message ${kind}.`);
+            throw new ProtocolViolationException(
+                `Expected a type comparison response, received analyzer message ${kind}.`,
+            );
         }
         const answer = AnalyzerProtocol.readTypeComparisonAnswer(reader);
         reader.finish();
@@ -1317,7 +1382,9 @@ internal class AnalyzerProtocol
         }
         const count = reader.readCount(65_536);
         if (count != expectedCount) {
-            throw new ProtocolViolationException(`Expected ${expectedCount} type comparison results, received ${count}.`);
+            throw new ProtocolViolationException(
+                `Expected ${expectedCount} type comparison results, received ${count}.`,
+            );
         }
         List<ComparisonAnswer> answers = [];
         for (let index = 0; index < count; index++) {
@@ -1351,8 +1418,7 @@ internal class AnalyzerProtocol
         int operation,
         List<Any?> keys,
         int? classLikeKind = null,
-    )
-    {
+    ) {
         const writer = AnalyzerProtocol.createMessage(AnalyzerProtocol.CODEBASE_QUERY_REQUEST);
         writer.writeU64(generation);
         writer.writeU8(operation);
@@ -1367,7 +1433,9 @@ internal class AnalyzerProtocol
                 writer.writeBytes(member.className);
                 writer.writeBytes(member.member);
             } else {
-                writer.writeBytes(key as string ?? throw new ProtocolViolationException("A codebase query key is no name."));
+                writer.writeBytes(
+                    key as string ?? throw new ProtocolViolationException("A codebase query key is no name."),
+                );
             }
         }
 
@@ -1381,13 +1449,15 @@ internal class AnalyzerProtocol
         int generation,
         int operation,
         int? classLikeKind = null,
-    )
-    {
+    ) {
         const reader = AnalyzerProtocol.readCodebaseQueryHeader(payload, generation, "codebase query");
         if (reader.readU8() != operation) {
             throw new ProtocolViolationException("A codebase query response contains the wrong operation.");
         }
-        if (operation == AnalyzerProtocol.GET_CLASS_LIKES && reader.readU8() != (classLikeKind ?? AnalyzerProtocol.ANY_CLASS_LIKE)) {
+        if (
+            operation == AnalyzerProtocol.GET_CLASS_LIKES
+            && reader.readU8() != (classLikeKind ?? AnalyzerProtocol.ANY_CLASS_LIKE)
+        ) {
             throw new ProtocolViolationException("A codebase query response contains the wrong class-like kind.");
         }
         const answers = reader.readList();
@@ -1401,7 +1471,9 @@ internal class AnalyzerProtocol
     {
         const [kind, reader] = AnalyzerProtocol.readRequest(payload);
         if (kind != AnalyzerProtocol.CODEBASE_QUERY_RESPONSE) {
-            throw new ProtocolViolationException(`Expected a codebase query response, received analyzer message ${kind}.`);
+            throw new ProtocolViolationException(
+                `Expected a codebase query response, received analyzer message ${kind}.`,
+            );
         }
         if (reader.readU64() != generation) {
             throw new ProtocolViolationException(`A ${what} response belongs to another analysis generation.`);
@@ -1420,13 +1492,14 @@ internal class AnalyzerProtocol
         List<string> withAnyAttribute,
         int fields,
         bool declaredOnly,
-    )
-    {
+    ) {
         const writer = new PayloadWriter();
         writer.writeU8(
             className != null
                 ? AnalyzerProtocol.METHOD_SEARCH_EXACT_CLASS
-                : (descendantsOf != null ? AnalyzerProtocol.METHOD_SEARCH_DESCENDANTS : AnalyzerProtocol.METHOD_SEARCH_ANY_CLASS),
+                : (descendantsOf != null
+                    ? AnalyzerProtocol.METHOD_SEARCH_DESCENDANTS
+                    : AnalyzerProtocol.METHOD_SEARCH_ANY_CLASS),
         );
         const target = className ?? descendantsOf;
         if (target != null) {
@@ -1454,14 +1527,21 @@ internal class AnalyzerProtocol
     }
 
     // Each method a method search found, as mago built it.
-    internal static List<MethodMetadataProjection> readCodebaseFindMethodsResponse(List<Any?> payload, int generation, int fields)
-    {
+    internal static List<MethodMetadataProjection> readCodebaseFindMethodsResponse(
+        List<Any?> payload,
+        int generation,
+        int fields,
+    ) {
         const reader = AnalyzerProtocol.readCodebaseQueryHeader(payload, generation, "projected method query");
         if (reader.readU8() != AnalyzerProtocol.FIND_METHODS || reader.readU32() != fields) {
             throw new ProtocolViolationException("A projected method query response does not match its request.");
         }
-        const methods = reader.readList().map(value => value as MethodMetadataProjection
-            ?? throw new ProtocolViolationException("A list mago sent holds a value that is no method projection."));
+        const methods =
+            reader.readList().map(
+                value => value as MethodMetadataProjection ?? throw new ProtocolViolationException(
+                    "A list mago sent holds a value that is no method projection.",
+                ),
+            );
         reader.finish();
 
         return methods;
@@ -1484,13 +1564,15 @@ internal class AnalyzerProtocol
         int generation,
         int operation,
         int? classLikeKind = null,
-    )
-    {
+    ) {
         const reader = AnalyzerProtocol.readCodebaseQueryHeader(payload, generation, "codebase list");
         if (reader.readU8() != operation) {
             throw new ProtocolViolationException("A codebase list response does not match its request.");
         }
-        if (operation == AnalyzerProtocol.LIST_CLASS_LIKES && reader.readU8() != (classLikeKind ?? AnalyzerProtocol.ANY_CLASS_LIKE)) {
+        if (
+            operation == AnalyzerProtocol.LIST_CLASS_LIKES
+            && reader.readU8() != (classLikeKind ?? AnalyzerProtocol.ANY_CLASS_LIKE)
+        ) {
             throw new ProtocolViolationException("A codebase list response contains the wrong class-like kind.");
         }
         const names = AnalyzerProtocol.readByteStrings(reader, 65_536);
@@ -1552,8 +1634,7 @@ internal class AnalyzerProtocol
         string name,
         PHPVersion phpVersion,
         List<NodeKind> kinds,
-    )
-    {
+    ) {
         const [kind, reader] = AnalyzerProtocol.readRequest(payload);
         if (kind != AnalyzerProtocol.PARSE_RESPONSE || reader.readU64() != generation || reader.readBytes() != name) {
             throw new ProtocolViolationException("A parse response does not match its request.");
@@ -1565,8 +1646,11 @@ internal class AnalyzerProtocol
         return source;
     }
 
-    internal static List<Any?> writeCodebaseMemberExistenceRequest(int generation, int predicate, List<MemberIdentifier> members)
-    {
+    internal static List<Any?> writeCodebaseMemberExistenceRequest(
+        int generation,
+        int predicate,
+        List<MemberIdentifier> members,
+    ) {
         const writer = AnalyzerProtocol.createMessage(AnalyzerProtocol.CODEBASE_QUERY_REQUEST);
         writer.writeU64(generation);
         writer.writeU8(AnalyzerProtocol.CHECK_MEMBER_EXISTENCE);
@@ -1626,8 +1710,7 @@ internal class AnalyzerProtocol
         int generation,
         int operation,
         List<string|MemberIdentifier|ReferenceOrigin> queries,
-    )
-    {
+    ) {
         const writer = AnalyzerProtocol.createMessage(AnalyzerProtocol.SYMBOL_REFERENCE_QUERY_REQUEST);
         writer.writeU64(generation);
         writer.writeU8(operation);
@@ -1638,7 +1721,10 @@ internal class AnalyzerProtocol
             } else if (operation == AnalyzerProtocol.GET_REFERENCES_TO) {
                 AnalyzerProtocol.writeSymbolIdentifier(writer, query as string|MemberIdentifier);
             } else {
-                AnalyzerProtocol.writeReferenceOrigin(writer, ReferenceOrigin.fromSymbol(query as string|MemberIdentifier));
+                AnalyzerProtocol.writeReferenceOrigin(
+                    writer,
+                    ReferenceOrigin.fromSymbol(query as string|MemberIdentifier),
+                );
             }
         }
 
@@ -1650,8 +1736,7 @@ internal class AnalyzerProtocol
         int generation,
         int operation,
         int expectedCount,
-    )
-    {
+    ) {
         const [kind, reader] = AnalyzerProtocol.readRequest(payload);
         if (
             kind != AnalyzerProtocol.SYMBOL_REFERENCE_QUERY_RESPONSE
@@ -1671,8 +1756,10 @@ internal class AnalyzerProtocol
             for (let referenceIndex = 0; referenceIndex < referenceCount; referenceIndex++) {
                 const source = AnalyzerProtocol.readReferenceOrigin(reader);
                 const target = AnalyzerProtocol.readSymbolIdentifier(reader, null);
-                const referenceKind = ReferenceKind.tryFrom(reader.readU8())
-                    ?? throw new ProtocolViolationException("A symbol reference has an unknown kind.");
+                const referenceKind =
+                    ReferenceKind.tryFrom(reader.readU8()) ?? throw new ProtocolViolationException(
+                        "A symbol reference has an unknown kind.",
+                    );
                 references.add(new SymbolReference(source, target, referenceKind));
             }
             results.add(references);

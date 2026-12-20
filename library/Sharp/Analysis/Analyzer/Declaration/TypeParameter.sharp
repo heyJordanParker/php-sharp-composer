@@ -10,8 +10,7 @@ public struct TypeParameter
         public string name { get; },
         public RefinedType bound { get; },
         public Variance variance { get; } = Variance.Invariant,
-    )
-    {
+    ) {
         if (name.isEmpty()) {
             throw new ArgumentException("A type parameter must have a name.", "name");
         }

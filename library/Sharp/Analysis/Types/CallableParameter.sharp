@@ -13,8 +13,7 @@ public struct CallableParameter
         public bool byReference { get; } = false,
         public bool variadic { get; } = false,
         public bool hasDefault { get; } = false,
-    )
-    {
+    ) {
         if (name != null) {
             DefinitionName.assertVariable(name, "A callable parameter name");
         }

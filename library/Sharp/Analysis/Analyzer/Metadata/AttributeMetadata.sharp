@@ -43,10 +43,13 @@ public class AttributeMetadata
     // Creates the attribute as PHP's `ReflectionAttribute::newInstance()` does.
     public Object newInstance()
     {
-        const named = this.name as Class<Object>
-            ?? throw new InvalidOperationException(`The attribute class \`${this.name}\` does not exist.`);
+        const named =
+            this.name as Class<Object> ?? throw new InvalidOperationException(
+                `The attribute class \`${this.name}\` does not exist.`,
+            );
 
-        return new ReflectionClass(named).newInstanceArgs(this.evaluateArguments())
-            ?? throw new InvalidOperationException(`The attribute class \`${this.name}\` was not created.`);
+        return new ReflectionClass(named).newInstanceArgs(
+            this.evaluateArguments(),
+        ) ?? throw new InvalidOperationException(`The attribute class \`${this.name}\` was not created.`);
     }
 }

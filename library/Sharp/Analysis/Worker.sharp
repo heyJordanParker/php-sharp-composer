@@ -105,7 +105,9 @@ public class Worker
 
     private List<[int, ReportedPluginIssue, string?]> pluginIssues = [];
 
-    private List<[int, string|MemberIdentifier|ReferenceOrigin, string|MemberIdentifier, ReferenceKind, string?]> references = [];
+    private List<
+        [int, string|MemberIdentifier|ReferenceOrigin, string|MemberIdentifier, ReferenceKind, string?]
+    > references = [];
 
     public Worker(Extension extension, Extension ...additionalExtensions)
     {
@@ -134,7 +136,9 @@ public class Worker
             const registeredExtension = extensions[extensionIndex];
             const normalizedExtensionIdentifier = registeredExtension.identifier.lowercase();
             if (extensionIdentifiers.has(normalizedExtensionIdentifier)) {
-                throw new ArgumentException(`Extension \`${registeredExtension.identifier}\` is registered more than once.`);
+                throw new ArgumentException(
+                    `Extension \`${registeredExtension.identifier}\` is registered more than once.`,
+                );
             }
             extensionIdentifiers[normalizedExtensionIdentifier] = true;
             if (registeredExtension.workerReducer != null) {
@@ -169,70 +173,80 @@ public class Worker
                 }
                 const registry = new RecordingPluginRegistry();
                 plugin.register(registry);
-                const registeredFunctionProviders = Worker.registerTargetedCallbacks(
-                    registry.functionReturnTypeProviders,
-                    functionProviders.count(),
-                    pluginIdentifier,
-                    "function return-type provider",
-                );
+                const registeredFunctionProviders =
+                    Worker.registerTargetedCallbacks(
+                        registry.functionReturnTypeProviders,
+                        functionProviders.count(),
+                        pluginIdentifier,
+                        "function return-type provider",
+                    );
                 functionProviders = [...functionProviders, ...registeredFunctionProviders];
-                const registeredMethodProviders = Worker.registerTargetedCallbacks(
-                    registry.methodReturnTypeProviders,
-                    methodProviders.count(),
-                    pluginIdentifier,
-                    "method return-type provider",
-                );
+                const registeredMethodProviders =
+                    Worker.registerTargetedCallbacks(
+                        registry.methodReturnTypeProviders,
+                        methodProviders.count(),
+                        pluginIdentifier,
+                        "method return-type provider",
+                    );
                 methodProviders = [...methodProviders, ...registeredMethodProviders];
-                const registeredFunctionAssertionProviders = Worker.registerTargetedCallbacks(
-                    registry.functionAssertionProviders,
-                    functionAssertionProviders.count(),
-                    pluginIdentifier,
-                    "function assertion provider",
-                );
+                const registeredFunctionAssertionProviders =
+                    Worker.registerTargetedCallbacks(
+                        registry.functionAssertionProviders,
+                        functionAssertionProviders.count(),
+                        pluginIdentifier,
+                        "function assertion provider",
+                    );
                 functionAssertionProviders = [...functionAssertionProviders, ...registeredFunctionAssertionProviders];
-                const registeredMethodAssertionProviders = Worker.registerTargetedCallbacks(
-                    registry.methodAssertionProviders,
-                    methodAssertionProviders.count(),
-                    pluginIdentifier,
-                    "method assertion provider",
-                );
+                const registeredMethodAssertionProviders =
+                    Worker.registerTargetedCallbacks(
+                        registry.methodAssertionProviders,
+                        methodAssertionProviders.count(),
+                        pluginIdentifier,
+                        "method assertion provider",
+                    );
                 methodAssertionProviders = [...methodAssertionProviders, ...registeredMethodAssertionProviders];
-                const registeredPropertyProviders = Worker.registerTargetedCallbacks(
-                    registry.propertyTypeProviders,
-                    propertyProviders.count(),
-                    pluginIdentifier,
-                    "property type provider",
-                );
+                const registeredPropertyProviders =
+                    Worker.registerTargetedCallbacks(
+                        registry.propertyTypeProviders,
+                        propertyProviders.count(),
+                        pluginIdentifier,
+                        "property type provider",
+                    );
                 propertyProviders = [...propertyProviders, ...registeredPropertyProviders];
-                const registeredPropertyInitializationProviders = Worker.registerTargetedCallbacks(
-                    registry.propertyInitializationProviders,
-                    propertyInitializationProviders.count(),
-                    pluginIdentifier,
-                    "property initialization provider",
-                );
+                const registeredPropertyInitializationProviders =
+                    Worker.registerTargetedCallbacks(
+                        registry.propertyInitializationProviders,
+                        propertyInitializationProviders.count(),
+                        pluginIdentifier,
+                        "property initialization provider",
+                    );
                 propertyInitializationProviders = [
                     ...propertyInitializationProviders,
                     ...registeredPropertyInitializationProviders,
                 ];
-                const registeredClassInitializerProviders = Worker.registerTargetedCallbacks(
-                    registry.classInitializerProviders,
-                    classInitializerProviders.count(),
-                    pluginIdentifier,
-                    "class initializer provider",
-                );
+                const registeredClassInitializerProviders =
+                    Worker.registerTargetedCallbacks(
+                        registry.classInitializerProviders,
+                        classInitializerProviders.count(),
+                        pluginIdentifier,
+                        "class initializer provider",
+                    );
                 classInitializerProviders = [...classInitializerProviders, ...registeredClassInitializerProviders];
-                const registeredCallForwardingProviders = Worker.registerTargetedCallbacks(
-                    registry.callForwardingProviders,
-                    callForwardingProviders.count(),
-                    pluginIdentifier,
-                    "call forwarding provider",
-                );
+                const registeredCallForwardingProviders =
+                    Worker.registerTargetedCallbacks(
+                        registry.callForwardingProviders,
+                        callForwardingProviders.count(),
+                        pluginIdentifier,
+                        "call forwarding provider",
+                    );
                 callForwardingProviders = [...callForwardingProviders, ...registeredCallForwardingProviders];
                 List<RegisteredTargetedCallback> registeredIssueFilterHooks = [];
                 for (const hook of registry.issueFilterHooks) {
                     const codes = hook.codes;
                     if (codes.isEmpty()) {
-                        throw new ArgumentException(`An issue-filter hook in \`${pluginIdentifier}\` has no target codes.`);
+                        throw new ArgumentException(
+                            `An issue-filter hook in \`${pluginIdentifier}\` has no target codes.`,
+                        );
                     }
                     Map<string, bool> seenCodes = [:];
                     for (const code of codes) {
@@ -245,34 +259,40 @@ public class Worker
                     }
                     const hookIndex = issueFilterHooks.count();
                     if (hookIndex > 65_535) {
-                        throw new ArgumentException("A worker cannot register more than 65,536 analyzer issue-filter hooks.");
+                        throw new ArgumentException(
+                            "A worker cannot register more than 65,536 analyzer issue-filter hooks.",
+                        );
                     }
                     const registeredHook = new RegisteredTargetedCallback(hookIndex, pluginIdentifier, hook, codes);
                     issueFilterHooks.add(registeredHook);
                     registeredIssueFilterHooks.add(registeredHook);
                 }
-                const registeredCodebaseScanHooks = Worker.registerTargetedCallbacks(
-                    registry.codebaseScanHooks,
-                    codebaseScanHooks.count(),
-                    pluginIdentifier,
-                    "codebase-scan hook",
-                    target => {
-                        const pattern = target as string ?? "";
-                        if (pattern.isEmpty() || pattern.contains("\0")) {
-                            throw new ArgumentException("A codebase-scan target must be non-empty and cannot contain NUL.");
-                        }
+                const registeredCodebaseScanHooks =
+                    Worker.registerTargetedCallbacks(
+                        registry.codebaseScanHooks,
+                        codebaseScanHooks.count(),
+                        pluginIdentifier,
+                        "codebase-scan hook",
+                        target => {
+                            const pattern = target as string ?? "";
+                            if (pattern.isEmpty() || pattern.contains("\0")) {
+                                throw new ArgumentException(
+                                    "A codebase-scan target must be non-empty and cannot contain NUL.",
+                                );
+                            }
 
-                        return pattern;
-                    },
-                );
+                            return pattern;
+                        },
+                    );
                 codebaseScanHooks = [...codebaseScanHooks, ...registeredCodebaseScanHooks];
-                const registeredNodeAnalysisHooks = Worker.registerTargetedCallbacks(
-                    registry.nodeAnalysisHooks,
-                    nodeAnalysisHooks.count(),
-                    pluginIdentifier,
-                    "analyzer node-analysis hook",
-                    target => (target as NodeKind)?.value ?? "",
-                );
+                const registeredNodeAnalysisHooks =
+                    Worker.registerTargetedCallbacks(
+                        registry.nodeAnalysisHooks,
+                        nodeAnalysisHooks.count(),
+                        pluginIdentifier,
+                        "analyzer node-analysis hook",
+                        target => (target as NodeKind)?.value ?? "",
+                    );
                 nodeAnalysisHooks = [...nodeAnalysisHooks, ...registeredNodeAnalysisHooks];
                 Map<string, List<RegisteredTargetedCallback>> registeredNodeAnalysisHooksByNodeKind = [:];
                 for (const registeredHook of registeredNodeAnalysisHooks) {
@@ -287,68 +307,73 @@ public class Worker
                 // A hook's targets name class-likes and methods as written, since the worker knows no class's rule:
                 // `Box::open` and `Box::Open` are two methods of a class with exact names, and the PHP# `Demo\Order`
                 // and `Demo\ORDER` two class-likes, spec section 24. mago matches each by the codebase's keys.
-                const registeredMethodCallAnalysisHooks = Worker.registerTargetedCallbacks(
-                    registry.methodCallAnalysisHooks,
-                    methodCallAnalysisHooks.count(),
-                    pluginIdentifier,
-                    "analyzer method-call analysis hook",
-                    target => target is MethodTarget method ? `${method.className}::${method.method}` : "",
-                );
+                const registeredMethodCallAnalysisHooks =
+                    Worker.registerTargetedCallbacks(
+                        registry.methodCallAnalysisHooks,
+                        methodCallAnalysisHooks.count(),
+                        pluginIdentifier,
+                        "analyzer method-call analysis hook",
+                        target => target is MethodTarget method ? `${method.className}::${method.method}` : "",
+                    );
                 methodCallAnalysisHooks = [...methodCallAnalysisHooks, ...registeredMethodCallAnalysisHooks];
                 Map<int, RegisteredTargetedCallback> registeredMethodCallAnalysisHooksByIndex = [:];
                 for (const registeredHook of registeredMethodCallAnalysisHooks) {
                     registeredMethodCallAnalysisHooksByIndex[registeredHook.index] = registeredHook;
                 }
-                const registeredClassLikeAnalysisHooks = Worker.registerTargetedCallbacks(
-                    registry.classLikeAnalysisHooks,
-                    classLikeAnalysisHooks.count(),
-                    pluginIdentifier,
-                    "analyzer class-like analysis hook",
-                    target => target is ClassLikeTarget classLike ? classLike.ancestor : "",
-                );
+                const registeredClassLikeAnalysisHooks =
+                    Worker.registerTargetedCallbacks(
+                        registry.classLikeAnalysisHooks,
+                        classLikeAnalysisHooks.count(),
+                        pluginIdentifier,
+                        "analyzer class-like analysis hook",
+                        target => target is ClassLikeTarget classLike ? classLike.ancestor : "",
+                    );
                 classLikeAnalysisHooks = [...classLikeAnalysisHooks, ...registeredClassLikeAnalysisHooks];
                 Map<int, RegisteredTargetedCallback> registeredClassLikeAnalysisHooksByIndex = [:];
                 for (const registeredHook of registeredClassLikeAnalysisHooks) {
                     registeredClassLikeAnalysisHooksByIndex[registeredHook.index] = registeredHook;
                 }
-                registeredPlugins.add(new RegisteredPlugin(
-                    registeredPlugins.count(),
-                    registeredExtension.identifier,
-                    plugin,
-                    definition,
-                    registeredFunctionProviders,
-                    registeredMethodProviders,
-                    registeredFunctionAssertionProviders,
-                    registeredMethodAssertionProviders,
-                    registeredPropertyProviders,
-                    registeredPropertyInitializationProviders,
-                    registeredClassInitializerProviders,
-                    registry.entryPoints,
-                    registry.attributedEntryPoints,
-                    registeredIssueFilterHooks,
-                    registry.initializationHooks,
-                    registeredCodebaseScanHooks,
-                    registry.beforeAnalysisHooks,
-                    registry.afterFileAnalysisHooks,
-                    registeredNodeAnalysisHooks,
-                    registeredNodeAnalysisHooksByNodeKind,
-                    registeredMethodCallAnalysisHooks,
-                    registeredMethodCallAnalysisHooksByIndex,
-                    registeredClassLikeAnalysisHooks,
-                    registeredClassLikeAnalysisHooksByIndex,
-                    registry.afterAnalysisHooks,
-                    registeredCallForwardingProviders,
-                ));
-                const providers = [
-                    ...registeredFunctionProviders,
-                    ...registeredMethodProviders,
-                    ...registeredFunctionAssertionProviders,
-                    ...registeredMethodAssertionProviders,
-                    ...registeredPropertyProviders,
-                    ...registeredPropertyInitializationProviders,
-                    ...registeredClassInitializerProviders,
-                    ...registeredCallForwardingProviders,
-                ];
+                registeredPlugins.add(
+                    new RegisteredPlugin(
+                        registeredPlugins.count(),
+                        registeredExtension.identifier,
+                        plugin,
+                        definition,
+                        registeredFunctionProviders,
+                        registeredMethodProviders,
+                        registeredFunctionAssertionProviders,
+                        registeredMethodAssertionProviders,
+                        registeredPropertyProviders,
+                        registeredPropertyInitializationProviders,
+                        registeredClassInitializerProviders,
+                        registry.entryPoints,
+                        registry.attributedEntryPoints,
+                        registeredIssueFilterHooks,
+                        registry.initializationHooks,
+                        registeredCodebaseScanHooks,
+                        registry.beforeAnalysisHooks,
+                        registry.afterFileAnalysisHooks,
+                        registeredNodeAnalysisHooks,
+                        registeredNodeAnalysisHooksByNodeKind,
+                        registeredMethodCallAnalysisHooks,
+                        registeredMethodCallAnalysisHooksByIndex,
+                        registeredClassLikeAnalysisHooks,
+                        registeredClassLikeAnalysisHooksByIndex,
+                        registry.afterAnalysisHooks,
+                        registeredCallForwardingProviders,
+                    ),
+                );
+                const providers =
+                    [
+                        ...registeredFunctionProviders,
+                        ...registeredMethodProviders,
+                        ...registeredFunctionAssertionProviders,
+                        ...registeredMethodAssertionProviders,
+                        ...registeredPropertyProviders,
+                        ...registeredPropertyInitializationProviders,
+                        ...registeredClassInitializerProviders,
+                        ...registeredCallForwardingProviders,
+                    ];
                 if (!providers.isEmpty() && !pluginsWithProviders.contains(pluginIdentifier)) {
                     pluginsWithProviders.add(pluginIdentifier);
                 }
@@ -379,8 +404,7 @@ public class Worker
         string plugin,
         string kind,
         Function<string(Any?)>? targetKey = null,
-    )
-    {
+    ) {
         List<RegisteredTargetedCallback> registered = [];
         for (const callback of callbacks) {
             List<FileAnalysisRequirement> requirements = [];
@@ -391,11 +415,12 @@ public class Worker
             } else if (callback is ClassLikeAnalysisHook classLikeHook) {
                 requirements = classLikeHook.requirements;
             }
-            List<Any?> targets = callback is TargetedProvider<Object> provider
-                ? provider.targets
-                : (callback is TargetedAnalysisHook<Object> analysisHook
-                    ? analysisHook.targets
-                    : (callback is CodebaseScanHook scanHook ? scanHook.targets : []));
+            List<Any?> targets =
+                callback is TargetedProvider<Object> provider
+                    ? provider.targets
+                    : (callback is TargetedAnalysisHook<Object> analysisHook
+                        ? analysisHook.targets
+                        : (callback is CodebaseScanHook scanHook ? scanHook.targets : []));
             if (targets.isEmpty()) {
                 throw new ArgumentException(`A ${kind} in \`${plugin}\` has no targets.`);
             }
@@ -412,7 +437,9 @@ public class Worker
             Map<string, bool> seenRequirements = [:];
             for (const requirement of requirements) {
                 if (seenRequirements.has(requirement.name)) {
-                    throw new ArgumentException(`A ${kind} in \`${plugin}\` requests \`${requirement.name}\` more than once.`);
+                    throw new ArgumentException(
+                        `A ${kind} in \`${plugin}\` requests \`${requirement.name}\` more than once.`,
+                    );
                 }
                 seenRequirements[requirement.name] = true;
             }
@@ -480,7 +507,9 @@ public class Worker
     private List<Any?> handleWorkerRequest(int kind, ValueReader reader)
     {
         if (kind == WorkerProtocol.CLASS_LOADS_REQUEST) {
-            return WorkerProtocol.writeClassLoadsResponse(Hosts.classLoads().holdsAny(WorkerProtocol.readClassLoadsRequest(reader)));
+            return WorkerProtocol.writeClassLoadsResponse(Hosts.classLoads().holdsAny(WorkerProtocol.readClassLoadsRequest(
+                reader,
+            )));
         }
         if (kind == WorkerProtocol.COLLECT_REQUEST) {
             reader.finish();
@@ -505,10 +534,13 @@ public class Worker
         for (const extensionIndex of this.workerReducerIndices) {
             const extension = this.extensions[extensionIndex];
             HostClient.progress(`the worker reducer of extension \`${extension.identifier}\``);
-            const context = new WorkerReductionContext(
-                payloadsByExtension[extensionIndex] ?? [],
-                (level, code, issue) => { this.pluginIssues.add([extensionIndex, new ReportedPluginIssue(level, code, issue), null]); },
-            );
+            const context = new WorkerReductionContext(payloadsByExtension[extensionIndex] ?? [], (
+                    level,
+                    code,
+                    issue,
+                ) => {
+                    this.pluginIssues.add([extensionIndex, new ReportedPluginIssue(level, code, issue), null]);
+                });
             try {
                 extension.workerReducer?.reduce(context);
             } catch (Exception exception) {
@@ -551,10 +583,15 @@ public class Worker
         if (request.activeRules != this.activeRuleIndices) {
             Map<string, List<RegisteredRule>> activeRulesByNodeKind = [:];
             for (const ruleIndex of request.activeRules) {
-                const registeredRule = this.rules.getOrNull(ruleIndex)
-                    ?? throw new ProtocolViolationException(`mago requested unregistered linter rule index ${ruleIndex}.`);
+                const registeredRule =
+                    this.rules.getOrNull(ruleIndex) ?? throw new ProtocolViolationException(
+                        `mago requested unregistered linter rule index ${ruleIndex}.`,
+                    );
                 for (const target of registeredRule.definition.targets) {
-                    activeRulesByNodeKind[target.value] = [...(activeRulesByNodeKind[target.value] ?? []), registeredRule];
+                    activeRulesByNodeKind[target.value] = [
+                        ...(activeRulesByNodeKind[target.value] ?? []),
+                        registeredRule,
+                    ];
                 }
             }
             this.activeRuleIndices = request.activeRules;
@@ -563,11 +600,9 @@ public class Worker
         this.lintIssues = [];
         for (const node of request.file.targetNodes()) {
             for (const registeredRule of this.activeRulesByNodeKind[node.kind.value] ?? []) {
-                const context = new LintContext(
-                    request.file,
-                    node,
-                    issue => { this.lintIssues.add([registeredRule.index, issue]); },
-                );
+                const context = new LintContext(request.file, node, issue => {
+                        this.lintIssues.add([registeredRule.index, issue]);
+                    });
                 try {
                     ruleTimes?.start();
                     registeredRule.rule.lint(context);
@@ -635,17 +670,19 @@ public class Worker
         CodebaseReads issueReads,
         CodebaseReads codeReads,
         RuleTimes? ruleTimes,
-    )
-    {
-        const recordCode = (int operation, int argument, List<string> names) => codeReads.recordAll(operation, argument, names);
-        const recordIssue = (int operation, int argument, List<string> names) => issueReads.recordAll(operation, argument, names);
+    ) {
+        const recordCode =
+            (int operation, int argument, List<string> names) => codeReads.recordAll(operation, argument, names);
+        const recordIssue =
+            (int operation, int argument, List<string> names) => issueReads.recordAll(operation, argument, names);
         if (kind == AnalyzerProtocol.PROPERTY_TYPE_REQUEST) {
             const request = AnalyzerProtocol.readPropertyTypeRequest(reader);
             this.generation = request.generation;
             const codebase = new Codebase(request.generation, this.phpVersion, this.nodeKinds, recordCode);
             const types = new TypeComparator(request.generation, recordCode);
             for (const providerIndex of request.providerIndices) {
-                const registered = Worker.registered(this.propertyTypeProviders, providerIndex, "property type provider");
+                const registered =
+                    Worker.registered(this.propertyTypeProviders, providerIndex, "property type provider");
                 const provider = registered.callback as PropertyTypeProvider ?? throw Worker.misregistered(registered);
                 PropertyType? type = null;
                 try {
@@ -667,18 +704,21 @@ public class Worker
         if (kind == AnalyzerProtocol.CALL_FORWARDING_REQUEST) {
             const request = AnalyzerProtocol.readCallForwardingRequest(reader);
             this.generation = request.generation;
-            const context = new CallForwardingProviderContext(
-                this.phpVersion,
-                new Codebase(request.generation, this.phpVersion, this.nodeKinds, recordCode),
-                request.className,
-                request.member,
-                request.property,
-                request.receiverType,
-                new TypeComparator(request.generation, recordCode),
-            );
+            const context =
+                new CallForwardingProviderContext(
+                    this.phpVersion,
+                    new Codebase(request.generation, this.phpVersion, this.nodeKinds, recordCode),
+                    request.className,
+                    request.member,
+                    request.property,
+                    request.receiverType,
+                    new TypeComparator(request.generation, recordCode),
+                );
             for (const providerIndex of request.providerIndices) {
-                const registered = Worker.registered(this.callForwardingProviders, providerIndex, "call forwarding provider");
-                const provider = registered.callback as CallForwardingProvider ?? throw Worker.misregistered(registered);
+                const registered =
+                    Worker.registered(this.callForwardingProviders, providerIndex, "call forwarding provider");
+                const provider =
+                    registered.callback as CallForwardingProvider ?? throw Worker.misregistered(registered);
                 ForwardedCall? forwarded = null;
                 try {
                     ruleTimes?.start();
@@ -700,12 +740,14 @@ public class Worker
             const codebase = new Codebase(request.generation, this.phpVersion, this.nodeKinds, recordCode);
             const types = new TypeComparator(request.generation, recordCode);
             for (const providerIndex of request.providerIndices) {
-                const registered = Worker.registered(
-                    this.propertyInitializationProviders,
-                    providerIndex,
-                    "property initialization provider",
-                );
-                const provider = registered.callback as PropertyInitializationProvider ?? throw Worker.misregistered(registered);
+                const registered =
+                    Worker.registered(
+                        this.propertyInitializationProviders,
+                        providerIndex,
+                        "property initialization provider",
+                    );
+                const provider =
+                    registered.callback as PropertyInitializationProvider ?? throw Worker.misregistered(registered);
                 let initialized = false;
                 try {
                     ruleTimes?.start();
@@ -735,13 +777,16 @@ public class Worker
             const codebase = new Codebase(request.generation, this.phpVersion, this.nodeKinds, recordCode);
             List<string> initializers = [];
             for (const providerIndex of request.providerIndices) {
-                const registered = Worker.registered(this.classInitializerProviders, providerIndex, "class initializer provider");
-                const provider = registered.callback as ClassInitializerProvider ?? throw Worker.misregistered(registered);
+                const registered =
+                    Worker.registered(this.classInitializerProviders, providerIndex, "class initializer provider");
+                const provider =
+                    registered.callback as ClassInitializerProvider ?? throw Worker.misregistered(registered);
                 try {
                     ruleTimes?.start();
-                    const provided = provider.classInitializers(
-                        new ClassInitializerProviderContext(this.phpVersion, codebase, request.classLike),
-                    );
+                    const provided =
+                        provider.classInitializers(
+                            new ClassInitializerProviderContext(this.phpVersion, codebase, request.classLike),
+                        );
                     ruleTimes?.stop(provider, "classInitializers", null);
                     for (const initializer of provided) {
                         DefinitionName.assertIdentifier(initializer, "A class initializer method name");
@@ -767,21 +812,23 @@ public class Worker
             for (let issueIndex = 0; issueIndex < request.issues.count(); issueIndex++) {
                 const issue = request.issues[issueIndex];
                 for (const hookIndex of request.hookIndices) {
-                    const registered = Worker.registered(this.issueFilterHooks, hookIndex, "analyzer issue-filter hook");
+                    const registered =
+                        Worker.registered(this.issueFilterHooks, hookIndex, "analyzer issue-filter hook");
                     const code = issue.code;
                     if (code == null || !registered.targets.contains(code)) {
                         continue;
                     }
                     const hook = registered.callback as IssueFilterHook ?? throw Worker.misregistered(registered);
                     const providing = this.pluginsWithProviders.contains(registered.plugin);
-                    const context = new IssueFilterContext(
-                        this.phpVersion,
-                        providing ? codeCodebase : issueCodebase,
-                        providing ? codeTypes : issueTypes,
-                        request.file,
-                        request.contents,
-                        issue,
-                    );
+                    const context =
+                        new IssueFilterContext(
+                            this.phpVersion,
+                            providing ? codeCodebase : issueCodebase,
+                            providing ? codeTypes : issueTypes,
+                            request.file,
+                            request.contents,
+                            issue,
+                        );
                     IssueFilterDecision decision = IssueFilterDecision.Keep;
                     try {
                         ruleTimes?.start();
@@ -822,7 +869,9 @@ public class Worker
                     const callback = registered.callback;
                     assertions = callback is FunctionAssertionProvider functionProvider
                         ? functionProvider.assertions(context)
-                        : (callback as MethodAssertionProvider ?? throw Worker.misregistered(registered)).assertions(context);
+                        : (callback as MethodAssertionProvider ?? throw Worker.misregistered(registered)).assertions(
+                            context,
+                        );
                     ruleTimes?.stop(callback, "assertions", null);
                 } catch (Exception exception) {
                     throw Worker.failed("Analyzer assertion provider", registered.plugin, exception);
@@ -841,8 +890,8 @@ public class Worker
                 const registered = Worker.registered(providers, providerIndex, "analyzer provider");
                 EffectiveCallableSignature? signature = null;
                 try {
-                    const provider = registered.callback as CallableSignatureProvider
-                        ?? throw new ProtocolViolationException(
+                    const provider =
+                        registered.callback as CallableSignatureProvider ?? throw new ProtocolViolationException(
                             `mago asked analyzer provider ${providerIndex} for a callable signature, and it gives none.`,
                         );
                     ruleTimes?.start();
@@ -867,7 +916,9 @@ public class Worker
                 const callback = registered.callback;
                 type = callback is FunctionReturnTypeProvider functionProvider
                     ? functionProvider.returnType(context)
-                    : (callback as MethodReturnTypeProvider ?? throw Worker.misregistered(registered)).returnType(context);
+                    : (callback as MethodReturnTypeProvider ?? throw Worker.misregistered(registered)).returnType(
+                        context,
+                    );
                 ruleTimes?.stop(callback, "returnType", null);
             } catch (Exception exception) {
                 throw Worker.failed("Analyzer provider", registered.plugin, exception);
@@ -881,12 +932,20 @@ public class Worker
     }
 
     // The callback registered at `index`, which mago names a `what` by.
-    private static RegisteredTargetedCallback registered(List<RegisteredTargetedCallback> callbacks, int index, string what) =>
-        callbacks.getOrNull(index) ?? throw new ProtocolViolationException(`mago requested unregistered ${what} index ${index}.`);
+    private static RegisteredTargetedCallback registered(
+        List<RegisteredTargetedCallback> callbacks,
+        int index,
+        string what,
+    ) =>
+        callbacks.getOrNull(index) ?? throw new ProtocolViolationException(
+            `mago requested unregistered ${what} index ${index}.`,
+        );
 
     // The error for a callback whose object no longer implements the hook it was registered as.
     private static ProtocolViolationException misregistered(RegisteredTargetedCallback registered) =>
-        new ProtocolViolationException(`A callback registered by \`${registered.plugin}\` is not the hook it was registered as.`);
+        new ProtocolViolationException(
+            `A callback registered by \`${registered.plugin}\` is not the hook it was registered as.`,
+        );
 
     // The error for a callback of `plugin`, a `what`, that threw `exception`.
     private static ProtocolViolationException failed(string what, string plugin, Exception exception) =>
@@ -897,8 +956,10 @@ public class Worker
         const pluginIndices = AnalyzerProtocol.readInitializationRequest(reader);
         Map<int, Map<string, string>> stubs = [:];
         for (const pluginIndex of pluginIndices) {
-            const registered = this.analyzerPlugins.getOrNull(pluginIndex)
-                ?? throw new ProtocolViolationException(`mago initialized unregistered analyzer plugin index ${pluginIndex}.`);
+            const registered =
+                this.analyzerPlugins.getOrNull(pluginIndex) ?? throw new ProtocolViolationException(
+                    `mago initialized unregistered analyzer plugin index ${pluginIndex}.`,
+                );
             const identifier = registered.definition.identifier;
             HostClient.progress(`the initialization hooks of plugin \`${identifier}\``);
             const added = new StubCollector();
@@ -924,17 +985,20 @@ public class Worker
         const [firstBatch, lastBatch, activeHooks, filesByHook] = AnalyzerProtocol.readCodebaseScanRequest(reader);
         const refinements = new RefinementCollector();
         for (const hookIndex of activeHooks) {
-            const registered = this.codebaseScanHooks.getOrNull(hookIndex)
-                ?? throw new ProtocolViolationException(`Codebase-scan request targets unknown hook ${hookIndex}.`);
+            const registered =
+                this.codebaseScanHooks.getOrNull(hookIndex) ?? throw new ProtocolViolationException(
+                    `Codebase-scan request targets unknown hook ${hookIndex}.`,
+                );
             const hook = registered.callback as CodebaseScanHook ?? throw Worker.misregistered(registered);
             HostClient.progress(`a codebase-scan hook of plugin \`${registered.plugin}\``);
-            const context = new CodebaseScanContext(
-                this.phpVersion,
-                filesByHook[registered.index] ?? [],
-                firstBatch,
-                lastBatch,
-                refinement => refinements.add(registered.index, refinement),
-            );
+            const context =
+                new CodebaseScanContext(
+                    this.phpVersion,
+                    filesByHook[registered.index] ?? [],
+                    firstBatch,
+                    lastBatch,
+                    refinement => refinements.add(registered.index, refinement),
+                );
             try {
                 hook.scan(context);
             } catch (Exception exception) {
@@ -967,9 +1031,10 @@ public class Worker
         } else {
             analyses.add(null);
         }
-        const projectHooks = kind == AnalyzerProtocol.BEFORE_ANALYSIS_REQUEST
-            ? "before-analysis"
-            : (kind == AnalyzerProtocol.AFTER_ANALYSIS_REQUEST ? "after-analysis" : null);
+        const projectHooks =
+            kind == AnalyzerProtocol.BEFORE_ANALYSIS_REQUEST
+                ? "before-analysis"
+                : (kind == AnalyzerProtocol.AFTER_ANALYSIS_REQUEST ? "after-analysis" : null);
         const recording = kind != AnalyzerProtocol.AFTER_ANALYSIS_REQUEST;
         for (const analysis of analyses) {
             const file = analysis is FileAnalysis fileAnalysis ? fileAnalysis.file : null;
@@ -982,15 +1047,19 @@ public class Worker
             // read there and answer each file from it. What a plugin with a provider reads can change the code.
             const issueReads = new CodebaseReads();
             const codeReads = new CodebaseReads();
-            const recordIssue = (int operation, int argument, List<string> names) => issueReads.recordAll(operation, argument, names);
-            const recordCode = (int operation, int argument, List<string> names) => codeReads.recordAll(operation, argument, names);
+            const recordIssue =
+                (int operation, int argument, List<string> names) => issueReads.recordAll(operation, argument, names);
+            const recordCode =
+                (int operation, int argument, List<string> names) => codeReads.recordAll(operation, argument, names);
             const issueCodebase = new Codebase(request.generation, this.phpVersion, this.nodeKinds, recordIssue);
             const issueTypes = new TypeComparator(request.generation, recordIssue);
             const codeCodebase = new Codebase(request.generation, this.phpVersion, this.nodeKinds, recordCode);
             const codeTypes = new TypeComparator(request.generation, recordCode);
             for (const pluginIndex of request.pluginIndices) {
-                const registered = this.analyzerPlugins.getOrNull(pluginIndex)
-                    ?? throw new ProtocolViolationException(`mago requested unregistered analyzer plugin index ${pluginIndex}.`);
+                const registered =
+                    this.analyzerPlugins.getOrNull(pluginIndex) ?? throw new ProtocolViolationException(
+                        `mago requested unregistered analyzer plugin index ${pluginIndex}.`,
+                    );
                 const identifier = registered.definition.identifier;
                 // One request runs every plugin's project-level hooks, so each plugin's start is progress of its own.
                 if (projectHooks != null) {
@@ -999,45 +1068,53 @@ public class Worker
                 const providing = this.pluginsWithProviders.contains(identifier);
                 const fileCodebase = !recording ? codebase : (providing ? codeCodebase : issueCodebase);
                 const fileTypes = !recording ? types : (providing ? codeTypes : issueTypes);
-                const report = (Level level, string code, Issue issue) => {
-                    this.pluginIssues.add([pluginIndex, new ReportedPluginIssue(level, code, issue), file]);
-                };
-                const references = new ReferenceRegistry((source, target, referenceKind) => {
-                    this.references.add([pluginIndex, source, target, referenceKind, file]);
-                });
+                const report =
+                    (Level level, string code, Issue issue) => {
+                        this.pluginIssues.add([pluginIndex, new ReportedPluginIssue(level, code, issue), file]);
+                    };
+                const references =
+                    new ReferenceRegistry((source, target, referenceKind) => {
+                        this.references.add([pluginIndex, source, target, referenceKind, file]);
+                    });
                 try {
                     if (kind == AnalyzerProtocol.BEFORE_ANALYSIS_REQUEST) {
-                        const context = new BeforeAnalysisContext(this.phpVersion, fileCodebase, fileTypes, report, references);
+                        const context =
+                            new BeforeAnalysisContext(this.phpVersion, fileCodebase, fileTypes, report, references);
                         for (const hook of registered.beforeAnalysisHooks) {
                             ruleTimes?.start();
                             hook.beforeAnalysis(context);
                             ruleTimes?.stop(hook, "beforeAnalysis", null);
                         }
                     } else if (kind == AnalyzerProtocol.AFTER_ANALYSIS_REQUEST) {
-                        const context = new AfterAnalysisContext(
-                            this.phpVersion,
-                            codebase,
-                            types,
-                            report,
-                            analysis as ProjectAnalysis
-                                ?? throw new ProtocolViolationException("An after-analysis request has no project analysis."),
-                        );
+                        const context =
+                            new AfterAnalysisContext(
+                                this.phpVersion,
+                                codebase,
+                                types,
+                                report,
+                                analysis as ProjectAnalysis ?? throw new ProtocolViolationException(
+                                    "An after-analysis request has no project analysis.",
+                                ),
+                            );
                         for (const hook of registered.afterAnalysisHooks) {
                             ruleTimes?.start();
                             hook.afterAnalysis(context);
                             ruleTimes?.stop(hook, "afterAnalysis", null);
                         }
                     } else {
-                        const fileAnalysis = analysis as FileAnalysis
-                            ?? throw new ProtocolViolationException("An after-file request has no file analysis.");
-                        const context = new AfterFileAnalysisContext(
-                            this.phpVersion,
-                            fileCodebase,
-                            fileTypes,
-                            report,
-                            references,
-                            fileAnalysis,
-                        );
+                        const fileAnalysis =
+                            analysis as FileAnalysis ?? throw new ProtocolViolationException(
+                                "An after-file request has no file analysis.",
+                            );
+                        const context =
+                            new AfterFileAnalysisContext(
+                                this.phpVersion,
+                                fileCodebase,
+                                fileTypes,
+                                report,
+                                references,
+                                fileAnalysis,
+                            );
                         for (const hook of registered.afterFileAnalysisHooks) {
                             ruleTimes?.start();
                             hook.afterFileAnalysis(context);
@@ -1078,8 +1155,7 @@ public class Worker
         AfterFileAnalysisContext context,
         NodeTargets targets,
         RuleTimes? ruleTimes,
-    )
-    {
+    ) {
         if (
             registered.nodeAnalysisHooks.isEmpty()
             && registered.methodCallAnalysisHooks.isEmpty()
@@ -1091,18 +1167,24 @@ public class Worker
         const nodes = targets.source.targetNodes();
         for (let targetIndex = 0; targetIndex < nodes.count(); targetIndex++) {
             const node = nodes[targetIndex];
-            const data = targets.data.getOrNull(targetIndex)
-                ?? throw new ProtocolViolationException(`This file analysis contains no target data at index ${targetIndex}.`);
+            const data =
+                targets.data.getOrNull(targetIndex) ?? throw new ProtocolViolationException(
+                    `This file analysis contains no target data at index ${targetIndex}.`,
+                );
             // A PHP# method call reaches the hooks of the node it means, as mago reads it: a hook that targets function
             // calls receives `global.max()`, as it receives `max()` in PHP, one that targets static calls receives
             // `Calc.make()`, whose receiver mago bound to a class, as it receives `Calc::make()`, and one that targets
             // instantiations receives `PaymentResult.Declined(…)`, as it receives `new PaymentResult\Declined(…)`.
             const meaning = data.meaning;
-            const hooks = meaning == null
-                ? registered.nodeAnalysisHooksByNodeKind[node.kind.value] ?? []
-                : (meaning == NodeKind.StaticMethodCall
-                    ? Worker.nodeAnalysisHooksTargeting(registered, [NodeKind.MethodCall, NodeKind.StaticMethodCall])
-                    : registered.nodeAnalysisHooksByNodeKind[meaning.value] ?? []);
+            const hooks =
+                meaning == null
+                    ? registered.nodeAnalysisHooksByNodeKind[node.kind.value] ?? []
+                    : (meaning == NodeKind.StaticMethodCall
+                        ? Worker.nodeAnalysisHooksTargeting(registered, [
+                            NodeKind.MethodCall,
+                            NodeKind.StaticMethodCall,
+                        ])
+                        : registered.nodeAnalysisHooksByNodeKind[meaning.value] ?? []);
             if (hooks.isEmpty() && data.targetedHookIndices.isEmpty()) {
                 continue;
             }
@@ -1114,16 +1196,17 @@ public class Worker
                 ruleTimes?.stop(analysisHook, "analyze", file);
             }
             const kind = node.kind;
-            const isClassLike = kind == NodeKind.ClassDeclaration
-                || kind == NodeKind.EnumDeclaration
-                || kind == NodeKind.InterfaceDeclaration
-                || kind == NodeKind.TraitDeclaration;
-            const isMethodCall = kind == NodeKind.MethodCall
-                || kind == NodeKind.NullSafeMethodCall
-                || kind == NodeKind.StaticMethodCall;
-            Map<int, RegisteredTargetedCallback> targetedHooks = isClassLike
-                ? registered.classLikeAnalysisHooksByIndex
-                : (isMethodCall ? registered.methodCallAnalysisHooksByIndex : [:]);
+            const isClassLike =
+                kind == NodeKind.ClassDeclaration
+                    || kind == NodeKind.EnumDeclaration
+                    || kind == NodeKind.InterfaceDeclaration
+                    || kind == NodeKind.TraitDeclaration;
+            const isMethodCall =
+                kind == NodeKind.MethodCall || kind == NodeKind.NullSafeMethodCall || kind == NodeKind.StaticMethodCall;
+            Map<int, RegisteredTargetedCallback> targetedHooks =
+                isClassLike
+                    ? registered.classLikeAnalysisHooksByIndex
+                    : (isMethodCall ? registered.methodCallAnalysisHooksByIndex : [:]);
             for (const hookIndex of data.targetedHookIndices) {
                 const hook = targetedHooks[hookIndex] ?? null;
                 if (hook == null) {
@@ -1142,6 +1225,8 @@ public class Worker
     }
 
     // The node analysis hooks that target any of `kinds`, each once, in registration order.
-    private static List<RegisteredTargetedCallback> nodeAnalysisHooksTargeting(RegisteredPlugin registered, List<NodeKind> kinds) =>
-        registered.nodeAnalysisHooks.filter(hook => kinds.any(kind => hook.targets.contains(kind)));
+    private static List<RegisteredTargetedCallback> nodeAnalysisHooksTargeting(
+        RegisteredPlugin registered,
+        List<NodeKind> kinds,
+    ) => registered.nodeAnalysisHooks.filter(hook => kinds.any(kind => hook.targets.contains(kind)));
 }

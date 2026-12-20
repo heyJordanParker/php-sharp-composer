@@ -12,8 +12,7 @@ public struct RefinementIssue
         public string code { get; },
         public string message { get; },
         public Span span { get; },
-    )
-    {
+    ) {
         if (code.isEmpty() || message.isEmpty()) {
             throw new ArgumentException("A refinement issue must have a code and a message.");
         }

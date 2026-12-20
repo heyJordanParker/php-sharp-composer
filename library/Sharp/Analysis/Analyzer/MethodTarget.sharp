@@ -4,8 +4,10 @@ namespace Sharp.Analysis.Analyzer;
 // subclasses and implementations, and a trailing `*` matches every name that starts with what comes before it.
 public struct MethodTarget
 {
-    public MethodTarget(public string className { get; }, public string method { get; })
-    {
+    public MethodTarget(
+        public string className { get; },
+        public string method { get; },
+    ) {
         if (className.isEmpty() || method.isEmpty()) {
             throw new ArgumentException("Analyzer method target class and method cannot be empty.");
         }

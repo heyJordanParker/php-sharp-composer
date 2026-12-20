@@ -5,8 +5,10 @@ internal class ValueReader
 {
     private int count { get; }
 
-    internal ValueReader(private List<Any?> values { get; }, private int position = 0)
-    {
+    internal ValueReader(
+        private List<Any?> values { get; },
+        private int position = 0,
+    ) {
         this.count = values.count();
     }
 
@@ -30,17 +32,23 @@ internal class ValueReader
     {
         const value = this.readI64();
         if (value < 0) {
-            throw new ProtocolViolationException("An unsigned protocol integer exceeds the largest integer supported by PHP.");
+            throw new ProtocolViolationException(
+                "An unsigned protocol integer exceeds the largest integer supported by PHP.",
+            );
         }
 
         return value;
     }
 
     internal int readI64() =>
-        this.next() is int value ? value : throw ValueReader.unexpected("an integer", this.values.getOrNull(this.position - 1));
+        this.next() is int value
+            ? value
+            : throw ValueReader.unexpected("an integer", this.values.getOrNull(this.position - 1));
 
     internal float readF64() =>
-        this.next() is float value ? value : throw ValueReader.unexpected("a float", this.values.getOrNull(this.position - 1));
+        this.next() is float value
+            ? value
+            : throw ValueReader.unexpected("a float", this.values.getOrNull(this.position - 1));
 
     internal List<int> readU32List(int count)
     {
@@ -53,20 +61,26 @@ internal class ValueReader
     }
 
     internal bool readBoolean() =>
-        this.next() is bool value ? value : throw ValueReader.unexpected("a boolean", this.values.getOrNull(this.position - 1));
+        this.next() is bool value
+            ? value
+            : throw ValueReader.unexpected("a boolean", this.values.getOrNull(this.position - 1));
 
     internal int readCount(int maximum)
     {
         const count = this.readU32();
         if (count > maximum) {
-            throw new ProtocolViolationException(`A protocol collection count ${count} exceeds the limit of ${maximum}.`);
+            throw new ProtocolViolationException(
+                `A protocol collection count ${count} exceeds the limit of ${maximum}.`,
+            );
         }
 
         return count;
     }
 
     internal string readBytes() =>
-        this.next() is string value ? value : throw ValueReader.unexpected("a string", this.values.getOrNull(this.position - 1));
+        this.next() is string value
+            ? value
+            : throw ValueReader.unexpected("a string", this.values.getOrNull(this.position - 1));
 
     internal string readString() => this.readBytes();
 
@@ -83,7 +97,9 @@ internal class ValueReader
 
     // Reads a field that holds a list of its own, such as a message inside this one.
     internal List<Any?> readList() =>
-        this.next() is List<Any?> value ? value : throw ValueReader.unexpected("a list", this.values.getOrNull(this.position - 1));
+        this.next() is List<Any?> value
+            ? value
+            : throw ValueReader.unexpected("a list", this.values.getOrNull(this.position - 1));
 
     // Reads a field that holds an object mago's engine built.
     internal Any? readObject() => this.next();
@@ -115,6 +131,8 @@ internal class ValueReader
 
     private static ProtocolViolationException unexpected(string expected, Any? value) =>
         new ProtocolViolationException(
-            `A protocol field holds ${expected}, but mago sent ${value == null ? "none" : global.get_debug_type(value)}.`,
+            `A protocol field holds ${expected}, but mago sent ${value == null
+                ? "none"
+                : global.get_debug_type(value)}.`,
         );
 }

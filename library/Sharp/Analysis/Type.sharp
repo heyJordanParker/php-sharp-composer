@@ -141,9 +141,10 @@ public class Type
         for (const parameter of parameters) {
             payload = [...payload, ...parameter.encode()];
         }
-        const description = parameters.isEmpty()
-            ? className
-            : `${className}<${parameters.map(parameter => parameter.toString()).join(", ")}>`;
+        const description =
+            parameters.isEmpty()
+                ? className
+                : `${className}<${parameters.map(parameter => parameter.toString()).join(", ")}>`;
 
         return new Type(
             payload,
@@ -195,13 +196,12 @@ public class Type
     public Type withFlags(TypeFlags flags) =>
         flags == this.flags ? this : new Type([], this.toString(), this.atomicTypes, flags);
 
-    public int? literalIntValue =>
-        this.single() is ScalarType atomic && atomic.refinement is IntegerType integer ? integer.literalValue : null;
+    public int? literalIntValue => this.single() is ScalarType atomic && atomic.refinement is IntegerType integer
+        ? integer.literalValue
+        : null;
 
-    public string? literalStringValue
-    {
-        get
-        {
+    public string? literalStringValue {
+        get {
             if (this.single() is not ScalarType atomic) {
                 return null;
             }
@@ -215,14 +215,15 @@ public class Type
         }
     }
 
-    public string? literalClassStringValue =>
-        this.single() is ScalarType atomic
+    public string? literalClassStringValue => this.single() is ScalarType atomic
         && atomic.refinement is ClassLikeStringType named
         && named.variant == ClassLikeStringVariant.Literal
             ? named.literal
             : null;
 
-    public bool? literalBoolValue => this.single() is ScalarType atomic && atomic.refinement is bool value ? value : null;
+    public bool? literalBoolValue => this.single() is ScalarType atomic && atomic.refinement is bool value
+        ? value
+        : null;
 
     internal List<Any?> encode()
     {

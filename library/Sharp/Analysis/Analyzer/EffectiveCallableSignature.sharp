@@ -10,8 +10,7 @@ public struct EffectiveCallableSignature
         public List<CallableParameter> parameters { get; },
         public bool allowsNamedArguments { get; } = true,
         public string? displayName { get; } = null,
-    )
-    {
+    ) {
         if (displayName != null && displayName.isEmpty()) {
             throw new ArgumentException("An effective callable display name cannot be empty.", "displayName");
         }
@@ -22,7 +21,10 @@ public struct EffectiveCallableSignature
             const name = parameter.name;
             if (name != null) {
                 if (names.contains(name)) {
-                    throw new ArgumentException(`Effective callable parameter \`${name}\` is duplicated.`, "parameters");
+                    throw new ArgumentException(
+                        `Effective callable parameter \`${name}\` is duplicated.`,
+                        "parameters",
+                    );
                 }
                 names.add(name);
             }
@@ -30,7 +32,10 @@ public struct EffectiveCallableSignature
                 throw new ArgumentException("An effective variadic callable parameter must be last.", "parameters");
             }
             if (parameter.variadic && parameter.hasDefault) {
-                throw new ArgumentException("An effective variadic callable parameter cannot have a default.", "parameters");
+                throw new ArgumentException(
+                    "An effective variadic callable parameter cannot have a default.",
+                    "parameters",
+                );
             }
             if (optional && !parameter.hasDefault && !parameter.variadic) {
                 throw new ArgumentException(

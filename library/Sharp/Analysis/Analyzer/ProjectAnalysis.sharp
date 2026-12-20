@@ -9,8 +9,7 @@ public struct ProjectAnalysis
         public List<FileAnalysis> files { get; },
         public int issueCount { get; },
         public SymbolReferences references { get; },
-    )
-    {
+    ) {
         Map<string, FileAnalysis> byFile = [:];
         for (const file of files) {
             byFile[file.file] = file;

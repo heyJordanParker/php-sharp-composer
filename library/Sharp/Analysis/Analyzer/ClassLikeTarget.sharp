@@ -5,8 +5,9 @@ import Sharp.Analysis.DefinitionName;
 // Selects the class-like declarations below a named ancestor. The ancestor itself never matches.
 public struct ClassLikeTarget
 {
-    private ClassLikeTarget(public string ancestor { get; })
-    {
+    private ClassLikeTarget(
+        public string ancestor { get; },
+    ) {
         if (ancestor.isEmpty()) {
             throw new ArgumentException("A class-like analysis target ancestor cannot be empty.", "ancestor");
         }

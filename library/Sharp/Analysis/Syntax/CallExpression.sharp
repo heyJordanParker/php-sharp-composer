@@ -29,10 +29,11 @@ public struct CallExpression
         }
         const children = source.children(node);
         const function = node.kind == NodeKind.FunctionCall || node.kind == NodeKind.NullSafeFunctionCall;
-        const callee = CallExpression.unwrapExpression(
-            source,
-            children.getOrNull(0) ?? throw new ArgumentException("A call node has no callee.", "node"),
-        );
+        const callee =
+            CallExpression.unwrapExpression(
+                source,
+                children.getOrNull(0) ?? throw new ArgumentException("A call node has no callee.", "node"),
+            );
         const member = function ? null : children.getOrNull(1);
         // A PHP# method call's type arguments come before its argument list, as `attributes<Action>()`.
         let next = function ? 1 : 2;
@@ -56,15 +57,11 @@ public struct CallExpression
         // `super<HasLabel>.label()`, as PHP's `parent::save()`.
         const staticCall =
             node.kind == NodeKind.StaticMethodCall
-            || node.kind == NodeKind.MethodCall
-            && !builds
-            && (
-                callee.kind == NodeKind.ConstantAccess
-                && source.resolvedName(callee)?.binding == Binding.ClassName
-                || callee.kind == NodeKind.Keyword
-                && ["Self", "super"].contains(source.text(callee))
-                || callee.kind == NodeKind.SuperOf
-            );
+                || node.kind == NodeKind.MethodCall
+                && !builds
+                && (callee.kind == NodeKind.ConstantAccess && source.resolvedName(callee)?.binding == Binding.ClassName
+                    || callee.kind == NodeKind.Keyword && ["Self", "super"].contains(source.text(callee))
+                    || callee.kind == NodeKind.SuperOf);
         // A PHP# call of a plain PHP function, `global.max()` or `Pdf.render()`, is a method call whose member Mago
         // names as the function.
         if (member != null && memberName != null && !builds) {
@@ -111,9 +108,9 @@ public struct CallExpression
 
     public bool isMethod() =>
         (this.node.kind == NodeKind.MethodCall || this.node.kind == NodeKind.NullSafeMethodCall)
-        && !this.staticCall
-        && !this.functionCall
-        && this.receiver != null;
+            && !this.staticCall
+            && !this.functionCall
+            && this.receiver != null;
 
     public string? name(SourceFile source)
     {
@@ -130,12 +127,13 @@ public struct CallExpression
 
             // A PHP# call of a local, `twice(1)`, calls the function value it holds, which has no name, as `$twice(1)`
             // has none: Mago names no function there.
-            const named = [
-                NodeKind.Identifier,
-                NodeKind.LocalIdentifier,
-                NodeKind.QualifiedIdentifier,
-                NodeKind.FullyQualifiedIdentifier,
-            ].contains(callee.kind);
+            const named =
+                [
+                    NodeKind.Identifier,
+                    NodeKind.LocalIdentifier,
+                    NodeKind.QualifiedIdentifier,
+                    NodeKind.FullyQualifiedIdentifier,
+                ].contains(callee.kind);
 
             return named && source.resolvedName(callee) != null ? source.text(callee) : null;
         }

@@ -4,8 +4,9 @@ namespace Sharp.Analysis;
 // in 8 bits each.
 public struct PHPVersion
 {
-    public PHPVersion(public int id { get; })
-    {
+    public PHPVersion(
+        public int id { get; },
+    ) {
         if (id < 0 || id > 4_294_967_295) {
             throw new ArgumentException("A PHP version identifier must fit in an unsigned 32-bit integer.");
         }

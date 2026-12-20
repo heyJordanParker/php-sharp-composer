@@ -10,8 +10,7 @@ public struct InheritedArguments
         public string ancestor { get; },
         public List<Type> arguments { get; },
         public Span span { get; },
-    )
-    {
+    ) {
         if (ancestor.isEmpty()) {
             throw new ArgumentException("Inherited arguments must name their parent.", "ancestor");
         }

@@ -10,8 +10,7 @@ public struct PluginDefinition
         public string description { get; },
         public List<string> aliases { get; } = [],
         public bool defaultEnabled { get; } = true,
-    )
-    {
+    ) {
         if (identifier.isEmpty() || name.isEmpty() || description.isEmpty()) {
             throw new ArgumentException("Analyzer plugin identifier, name, and description cannot be empty.");
         }

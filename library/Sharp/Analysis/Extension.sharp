@@ -14,8 +14,7 @@ public class Extension
         public List<Rule> linterRules { get; } = [],
         public List<Plugin> analyzerPlugins { get; } = [],
         public WorkerReducer? workerReducer { get; } = null,
-    )
-    {
+    ) {
         if (identifier.isEmpty()) {
             throw new ArgumentException("An extension identifier cannot be empty.", "identifier");
         }

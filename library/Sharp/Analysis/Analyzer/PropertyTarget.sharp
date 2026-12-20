@@ -5,8 +5,10 @@ namespace Sharp.Analysis.Analyzer;
 // no leading `$`.
 public struct PropertyTarget
 {
-    public PropertyTarget(public string className { get; }, public string property { get; })
-    {
+    public PropertyTarget(
+        public string className { get; },
+        public string property { get; },
+    ) {
         if (className.isEmpty() || property.isEmpty()) {
             throw new ArgumentException("Analyzer property target class and property cannot be empty.");
         }

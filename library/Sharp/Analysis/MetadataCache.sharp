@@ -20,7 +20,9 @@ internal class MetadataCache
 
     private static MetadataCache? current { get; set; } = null;
 
-    private MetadataCache(internal int generation { get; }) {}
+    private MetadataCache(
+        internal int generation { get; },
+    ) {}
 
     // The answers kept for `generation`, which start empty when mago analyzes the project again under a new one.
     internal static MetadataCache forGeneration(int generation)

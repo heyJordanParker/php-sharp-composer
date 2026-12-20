@@ -18,8 +18,7 @@ public struct ClassLikeRefinement
         public List<RefinementIssue> issues { get; } = [],
         public int? declaredAt { get; } = null,
         public List<string> requiredExtends { get; } = [],
-    )
-    {
+    ) {
         if (file.isEmpty() || className.isEmpty() == (declaredAt == null)) {
             throw new ArgumentException(
                 "A class-like refinement must name its file and either its class or where an anonymous class starts.",

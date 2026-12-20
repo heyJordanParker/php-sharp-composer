@@ -151,7 +151,9 @@ public struct MetadataFlags
     // A PHP# function parameter whose type states no effects, spec section 29. It is bit 63, PHP's `PHP_INT_MIN`.
     public const int TAKES_ON_EFFECTS = 1 << 63;
 
-    public MetadataFlags(public int bits { get; }) {}
+    public MetadataFlags(
+        public int bits { get; },
+    ) {}
 
     public bool contains(int flag) => (this.bits & flag) == flag;
 }

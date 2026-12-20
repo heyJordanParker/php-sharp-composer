@@ -17,7 +17,10 @@ public class InitializationContext
     public void addStub(string filename, string bytes)
     {
         if (filename.isEmpty() || filename.contains("\0")) {
-            throw new ArgumentException("An external stub filename must be non-empty and cannot contain NUL.", "filename");
+            throw new ArgumentException(
+                "An external stub filename must be non-empty and cannot contain NUL.",
+                "filename",
+            );
         }
         if (this.added.has(filename)) {
             throw new ArgumentException(`External stub \`${filename}\` was added more than once.`, "filename");

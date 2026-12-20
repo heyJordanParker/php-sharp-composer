@@ -29,8 +29,12 @@ public class NodeAnalysisContext : LifecycleContext
         public SourceFile source { get; },
         public Node node { get; },
         NodeAnalysisData data,
-    ) : super(context.phpVersion, context.codebase, context.types, (level, code, issue) => context.report(level, code, issue))
-    {
+    ) : super(
+        context.phpVersion,
+        context.codebase,
+        context.types,
+        (level, code, issue) => context.report(level, code, issue),
+    ) {
         this.analysis = context.analysis;
         this.references = context.references;
         this.targetType = data.targetType;

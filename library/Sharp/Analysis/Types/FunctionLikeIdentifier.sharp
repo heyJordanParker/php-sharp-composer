@@ -12,8 +12,7 @@ public struct FunctionLikeIdentifier
         public string? className { get; } = null,
         public bool sharp { get; } = false,
         public bool exactNames { get; } = false,
-    )
-    {
+    ) {
         if (name.isEmpty()) {
             throw new ArgumentException("A function-like identifier name cannot be empty.", "name");
         }
@@ -39,12 +38,14 @@ public struct FunctionLikeIdentifier
         if (this.kind == FunctionLikeKind.Closure) {
             return this.name == other.name;
         }
-        const name = this.exactNames || other.exactNames
-            ? this.name == other.name
-            : this.name.lowercase() == other.name.lowercase();
-        const className = this.sharp || other.sharp
-            ? this.className == other.className
-            : (this.className ?? "").lowercase() == (other.className ?? "").lowercase();
+        const name =
+            this.exactNames || other.exactNames
+                ? this.name == other.name
+                : this.name.lowercase() == other.name.lowercase();
+        const className =
+            this.sharp || other.sharp
+                ? this.className == other.className
+                : (this.className ?? "").lowercase() == (other.className ?? "").lowercase();
 
         return name && className;
     }

@@ -62,15 +62,20 @@ public class FileAnalysis
             }
         }
         if (!missing.isEmpty() && !this.hasLocalExpressionTypes) {
-            const response = HostClient.request(
-                AnalyzerProtocol.writeAnalysisTypeQuery(this.generation, this.file, AnalyzerProtocol.GET_EXPRESSION_TYPES, missing.values()),
-            );
-            const [types, prefetchedTypes] = AnalyzerProtocol.readOptionalAnalysisTypeQueryResponse(
-                response,
-                this.generation,
-                this.file,
-                AnalyzerProtocol.GET_EXPRESSION_TYPES,
-            );
+            const response =
+                HostClient.request(AnalyzerProtocol.writeAnalysisTypeQuery(
+                    this.generation,
+                    this.file,
+                    AnalyzerProtocol.GET_EXPRESSION_TYPES,
+                    missing.values(),
+                ));
+            const [types, prefetchedTypes] =
+                AnalyzerProtocol.readOptionalAnalysisTypeQueryResponse(
+                    response,
+                    this.generation,
+                    this.file,
+                    AnalyzerProtocol.GET_EXPRESSION_TYPES,
+                );
             const keys = missing.keys();
             for (let index = 0; index < keys.count(); index++) {
                 this.expressionTypes[keys[index]] = types[index];
@@ -89,18 +94,30 @@ public class FileAnalysis
 
     private SourceFile loadSourceFile()
     {
-        const response = HostClient.request(
-            AnalyzerProtocol.writeAnalysisTypeQuery(this.generation, this.file, AnalyzerProtocol.GET_SOURCE_FILE),
-        );
+        const response =
+            HostClient.request(AnalyzerProtocol.writeAnalysisTypeQuery(
+                this.generation,
+                this.file,
+                AnalyzerProtocol.GET_SOURCE_FILE,
+            ));
 
-        return AnalyzerProtocol.readSourceFileResponse(response, this.generation, this.file, this.phpVersion, this.nodeKinds);
+        return AnalyzerProtocol.readSourceFileResponse(
+            response,
+            this.generation,
+            this.file,
+            this.phpVersion,
+            this.nodeKinds,
+        );
     }
 
     public List<ExpressionType> allExpressionTypes()
     {
-        const response = HostClient.request(
-            AnalyzerProtocol.writeAnalysisTypeQuery(this.generation, this.file, AnalyzerProtocol.GET_ALL_EXPRESSION_TYPES),
-        );
+        const response =
+            HostClient.request(AnalyzerProtocol.writeAnalysisTypeQuery(
+                this.generation,
+                this.file,
+                AnalyzerProtocol.GET_ALL_EXPRESSION_TYPES,
+            ));
 
         return AnalyzerProtocol.readAllExpressionTypesResponse(response, this.generation, this.file);
     }
@@ -116,7 +133,8 @@ public class FileAnalysis
 
     private List<Type> inferred(int operation)
     {
-        const response = HostClient.request(AnalyzerProtocol.writeAnalysisTypeQuery(this.generation, this.file, operation));
+        const response =
+            HostClient.request(AnalyzerProtocol.writeAnalysisTypeQuery(this.generation, this.file, operation));
 
         return AnalyzerProtocol.readAnalysisTypeQueryResponse(response, this.generation, this.file, operation);
     }

@@ -5,8 +5,10 @@ import Sharp.Analysis.Type;
 // The methods a magic access runs, in order, starting on the receiver.
 public struct ForwardedCall
 {
-    public ForwardedCall(public Type receiver { get; }, public List<string> methods { get; })
-    {
+    public ForwardedCall(
+        public Type receiver { get; },
+        public List<string> methods { get; },
+    ) {
         if (methods.any(method => method.isEmpty())) {
             throw new ArgumentException("A forwarded call method name cannot be empty.", "methods");
         }

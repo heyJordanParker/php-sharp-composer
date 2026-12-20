@@ -13,8 +13,7 @@ public struct InvocationAssertions
         public Map<string, List<Assertion>> assertions { get; } = [:],
         public Map<string, List<Assertion>> ifTrueAssertions { get; } = [:],
         public Map<string, List<Assertion>> ifFalseAssertions { get; } = [:],
-    )
-    {
+    ) {
         InvocationAssertions.validate(assertions);
         InvocationAssertions.validate(ifTrueAssertions);
         InvocationAssertions.validate(ifFalseAssertions);

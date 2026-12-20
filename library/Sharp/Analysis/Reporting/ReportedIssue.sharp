@@ -12,8 +12,7 @@ public struct ReportedIssue
         public string? link { get; },
         public List<Annotation> annotations { get; },
         public List<TextEdit> edits { get; },
-    )
-    {
+    ) {
         if (code != null && code.isEmpty()) {
             throw new ArgumentException("A reported issue code cannot be empty.");
         }

@@ -4,8 +4,9 @@ namespace Sharp.Analysis.Analyzer;
 // implementations, and a trailing `*` matches every name that starts with what comes before it.
 public struct ClassTarget
 {
-    public ClassTarget(public string className { get; })
-    {
+    public ClassTarget(
+        public string className { get; },
+    ) {
         if (className.isEmpty()) {
             throw new ArgumentException("Analyzer class target cannot be empty.", "className");
         }

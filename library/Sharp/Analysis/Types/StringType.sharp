@@ -11,8 +11,7 @@ public struct StringType
         public bool nonEmpty { get; },
         public bool callable { get; },
         public StringCasing casing { get; },
-    )
-    {
+    ) {
         if ((literalKind == StringLiteralKind.Value) != (literalValue != null)) {
             throw new ArgumentException(
                 "Only a literal string type may carry a value, and it must carry one.",

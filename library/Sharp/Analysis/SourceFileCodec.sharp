@@ -15,16 +15,16 @@ internal class SourceFileCodec
         List<NodeKind> kinds,
         string path,
         string contents,
-    )
-    {
+    ) {
         const targetCount = reader.readU32();
         const targetIds = reader.readU32List(targetCount);
         const nodeCount = reader.readU32();
-        const nodes = new NodeStore(
-            kinds,
-            SourceFileCodec.readRecords(reader, "node", nodeCount, NodeStore.RECORD_SIZE),
-            nodeCount,
-        );
+        const nodes =
+            new NodeStore(
+                kinds,
+                SourceFileCodec.readRecords(reader, "node", nodeCount, NodeStore.RECORD_SIZE),
+                nodeCount,
+            );
         const nameCount = reader.readU32();
         const nameStarts = SourceFileCodec.readRecords(reader, "name start", nameCount, ResolvedNameStore.START_SIZE);
         const nameRecords = SourceFileCodec.readRecords(reader, "name", nameCount, ResolvedNameStore.RECORD_SIZE);

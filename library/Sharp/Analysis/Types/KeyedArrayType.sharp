@@ -9,8 +9,7 @@ public struct KeyedArrayType : AtomicType
         public Type? keyType { get; },
         public Type? valueType { get; },
         public bool nonEmpty { get; },
-    )
-    {
+    ) {
         if ((keyType == null) != (valueType == null)) {
             throw new ArgumentException("A keyed array fallback requires both its key and value types.");
         }

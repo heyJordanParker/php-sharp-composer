@@ -63,13 +63,19 @@ public class TypeComparator
         }
         const requests = pending.values();
         const first = requests[0];
-        const payload = requests.count() == 1
-            ? AnalyzerProtocol.writeTypeComparisonRequest(first.kind.value, first.left.encode(), first.right.encode())
-            : AnalyzerProtocol.writeTypeComparisonBatchRequest(requests);
+        const payload =
+            requests.count() == 1
+                ? AnalyzerProtocol.writeTypeComparisonRequest(
+                    first.kind.value,
+                    first.left.encode(),
+                    first.right.encode(),
+                )
+                : AnalyzerProtocol.writeTypeComparisonBatchRequest(requests);
         const response = HostClient.request(payload);
-        const found = requests.count() == 1
-            ? [AnalyzerProtocol.readTypeComparisonResponse(response)]
-            : AnalyzerProtocol.readTypeComparisonBatchResponse(response, requests.count());
+        const found =
+            requests.count() == 1
+                ? [AnalyzerProtocol.readTypeComparisonResponse(response)]
+                : AnalyzerProtocol.readTypeComparisonBatchResponse(response, requests.count());
         const keys = pending.keys();
         for (let index = 0; index < keys.count(); index++) {
             const key = keys[index];

@@ -17,8 +17,7 @@ public struct Invocation
         public Span span { get; },
         public List<Argument> arguments { get; },
         public FunctionLikeIdentifier? callingFunctionLike { get; } = null,
-    )
-    {
+    ) {
         if (name.isEmpty()) {
             throw new ArgumentException("An analyzer invocation name cannot be empty.", "name");
         }

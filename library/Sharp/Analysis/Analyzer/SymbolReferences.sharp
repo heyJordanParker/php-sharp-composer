@@ -22,8 +22,7 @@ public class SymbolReferences
 
     public int maps => this.summary.maps;
 
-    public List<SymbolReference> referencesTo(string|MemberIdentifier target) =>
-        this.multipleReferencesTo([target])[0];
+    public List<SymbolReference> referencesTo(string|MemberIdentifier target) => this.multipleReferencesTo([target])[0];
 
     public List<List<SymbolReference>> multipleReferencesTo(List<string|MemberIdentifier> targets)
     {
@@ -35,15 +34,19 @@ public class SymbolReferences
             }
         }
         if (!missing.isEmpty()) {
-            const response = HostClient.request(
-                AnalyzerProtocol.writeReferenceQuery(this.generation, AnalyzerProtocol.GET_REFERENCES_TO, missing.values()),
-            );
-            const found = AnalyzerProtocol.readReferenceQueryResponse(
-                response,
-                this.generation,
-                AnalyzerProtocol.GET_REFERENCES_TO,
-                missing.count(),
-            );
+            const response =
+                HostClient.request(AnalyzerProtocol.writeReferenceQuery(
+                    this.generation,
+                    AnalyzerProtocol.GET_REFERENCES_TO,
+                    missing.values(),
+                ));
+            const found =
+                AnalyzerProtocol.readReferenceQueryResponse(
+                    response,
+                    this.generation,
+                    AnalyzerProtocol.GET_REFERENCES_TO,
+                    missing.count(),
+                );
             const keys = missing.keys();
             for (let index = 0; index < keys.count(); index++) {
                 this.to[keys[index]] = found[index];
@@ -59,8 +62,8 @@ public class SymbolReferences
     public List<List<SymbolReference>> multipleReferencesFrom(List<string|MemberIdentifier|ReferenceOrigin> sources)
     {
         const origins = sources.map(source => source is ReferenceOrigin origin
-            ? origin
-            : ReferenceOrigin.fromSymbol(source as string|MemberIdentifier));
+                ? origin
+                : ReferenceOrigin.fromSymbol(source as string|MemberIdentifier));
         Map<string, ReferenceOrigin> missing = [:];
         for (const origin of origins) {
             const key = SymbolReferences.originKey(origin);
@@ -69,15 +72,19 @@ public class SymbolReferences
             }
         }
         if (!missing.isEmpty()) {
-            const response = HostClient.request(
-                AnalyzerProtocol.writeReferenceQuery(this.generation, AnalyzerProtocol.GET_REFERENCES_FROM, missing.values()),
-            );
-            const found = AnalyzerProtocol.readReferenceQueryResponse(
-                response,
-                this.generation,
-                AnalyzerProtocol.GET_REFERENCES_FROM,
-                missing.count(),
-            );
+            const response =
+                HostClient.request(AnalyzerProtocol.writeReferenceQuery(
+                    this.generation,
+                    AnalyzerProtocol.GET_REFERENCES_FROM,
+                    missing.values(),
+                ));
+            const found =
+                AnalyzerProtocol.readReferenceQueryResponse(
+                    response,
+                    this.generation,
+                    AnalyzerProtocol.GET_REFERENCES_FROM,
+                    missing.count(),
+                );
             const keys = missing.keys();
             for (let index = 0; index < keys.count(); index++) {
                 this.from[keys[index]] = found[index];

@@ -6,8 +6,7 @@ public struct VariableAssertion : Assertion
     public VariableAssertion(
         public VariableAssertionKind kind { get; },
         public string variable { get; },
-    )
-    {
+    ) {
         if (variable.isEmpty()) {
             throw new ArgumentException("An assertion variable cannot be empty.", "variable");
         }

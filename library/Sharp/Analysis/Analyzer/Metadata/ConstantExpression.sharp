@@ -25,8 +25,9 @@ public class ConstantExpression
             ConstantExpressionKind.Array => this.evaluateArray(),
             ConstantExpressionKind.New => this.evaluateNew(),
             // The host's issue carries `location`, which mago prints as `file:line`.
-            ConstantExpressionKind.Unsupported =>
-                throw new InvalidOperationException("The expression is not a constant expression Mago evaluates."),
+            ConstantExpressionKind.Unsupported => throw new InvalidOperationException(
+                "The expression is not a constant expression Mago evaluates.",
+            ),
         };
 
     // Evaluates `arguments` into what a call takes: each positional value by its position and each named one by its name.
@@ -53,11 +54,14 @@ public class ConstantExpression
     private Object evaluateNew()
     {
         const name = `${this.value ?? ""}`;
-        const named = name as Class<Object>
-            ?? throw new InvalidOperationException(`The class \`${name}\` does not exist.`);
+        const named =
+            name as Class<Object> ?? throw new InvalidOperationException(`The class \`${name}\` does not exist.`);
 
-        return new ReflectionClass(named).newInstanceArgs(ConstantExpression.evaluateArguments(this.arguments))
-            ?? throw new InvalidOperationException(`The class \`${name}\` was not created.`);
+        return new ReflectionClass(
+            named,
+        ).newInstanceArgs(ConstantExpression.evaluateArguments(this.arguments)) ?? throw new InvalidOperationException(
+            `The class \`${name}\` was not created.`,
+        );
     }
 
     private Map<int|string, Any?> evaluateArray()
@@ -70,8 +74,10 @@ public class ConstantExpression
                 position++;
                 continue;
             }
-            const evaluatedKey = key.evaluate() as int|string
-                ?? throw new InvalidOperationException("An array key is neither an int nor a string.");
+            const evaluatedKey =
+                key.evaluate() as int|string ?? throw new InvalidOperationException(
+                    "An array key is neither an int nor a string.",
+                );
             array[evaluatedKey] = item.evaluate();
         }
 

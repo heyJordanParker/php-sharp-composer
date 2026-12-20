@@ -6,8 +6,10 @@ import Sharp.Analysis.Type;
 // least one side is there.
 public struct PropertyType
 {
-    public PropertyType(public Type? readType { get; } = null, public Type? writeType { get; } = null)
-    {
+    public PropertyType(
+        public Type? readType { get; } = null,
+        public Type? writeType { get; } = null,
+    ) {
         if (readType == null && writeType == null) {
             throw new ArgumentException("An analyzer property type must be readable, writable, or both.");
         }

@@ -11,15 +11,17 @@ public struct FunctionLikeRefinement
         public SignatureRefinement signature { get; },
         public List<RefinementIssue> issues { get; } = [],
         public int? declaredAt { get; } = null,
-    )
-    {
+    ) {
         if (file.isEmpty() || function.isEmpty() == (declaredAt == null)) {
             throw new ArgumentException(
                 "A function-like refinement must name its file and either its function or where a closure starts.",
             );
         }
         if (signature.receiver != null && declaredAt == null) {
-            throw new ArgumentException("Only a closure or arrow function declares the `$this` it runs with.", "signature");
+            throw new ArgumentException(
+                "Only a closure or arrow function declares the `$this` it runs with.",
+                "signature",
+            );
         }
     }
 }

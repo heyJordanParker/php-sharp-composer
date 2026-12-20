@@ -9,8 +9,7 @@ public struct ListType : AtomicType
         public List<ListElement>? knownElements { get; },
         public int? knownCount { get; },
         public bool nonEmpty { get; },
-    )
-    {
+    ) {
         if (knownCount is int count && count < 0) {
             throw new ArgumentOutOfRangeException("knownCount", "A known list count cannot be negative.");
         }

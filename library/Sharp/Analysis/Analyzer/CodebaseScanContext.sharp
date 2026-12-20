@@ -22,7 +22,10 @@ public class CodebaseScanContext
     public void refine(ClassLikeRefinement|FunctionLikeRefinement refinement)
     {
         if (!this.files.any(file => file.path == refinement.file)) {
-            throw new ArgumentException(`A refinement names \`${refinement.file}\`, which is not in this batch.`, "refinement");
+            throw new ArgumentException(
+                `A refinement names \`${refinement.file}\`, which is not in this batch.`,
+                "refinement",
+            );
         }
         this.receiveRefinement(refinement);
     }

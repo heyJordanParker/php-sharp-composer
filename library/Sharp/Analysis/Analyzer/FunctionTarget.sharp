@@ -4,8 +4,10 @@ namespace Sharp.Analysis.Analyzer;
 // names in a namespace.
 public struct FunctionTarget
 {
-    private FunctionTarget(public FunctionTargetKind kind { get; }, public string value { get; })
-    {
+    private FunctionTarget(
+        public FunctionTargetKind kind { get; },
+        public string value { get; },
+    ) {
         if (value.isEmpty()) {
             throw new ArgumentException("An analyzer function target cannot be empty.", "value");
         }
