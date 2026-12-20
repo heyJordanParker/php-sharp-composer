@@ -3,7 +3,7 @@ namespace Sharp.Analysis.Analyzer.Metadata;
 import Sharp.Analysis.Analyzer.Assertion.Assertion;
 import Sharp.Analysis.SourceLocation;
 import Sharp.Analysis.Types.FunctionLikeIdentifier;
-import Sharp.Analysis.Types.Visibility;
+import Sharp.Visibility;
 
 // A snapshot of a function, method or closure signature. `isGenerated` tells whether the compiler added it, with no source declaring it, as `flags` holding `MetadataFlags.GENERATED` does.
 public struct FunctionLikeMetadata

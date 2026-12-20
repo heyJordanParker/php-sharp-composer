@@ -51,7 +51,7 @@ import Sharp.Analysis.Types.StringType;
 import Sharp.Analysis.Types.TypeFlags;
 import Sharp.Analysis.Types.VariableType;
 import Sharp.Analysis.Types.Variance;
-import Sharp.Analysis.Types.Visibility;
+import Sharp.Visibility;
 
 // Reads and writes types in the layout mago's engine reads and writes them.
 internal class TypeCodec
@@ -598,6 +598,7 @@ internal class TypeCodec
             const visibility = derived.visibility;
             writer.writeU8(visibility == null ? 0 : match (visibility) {
                 Visibility.Public => 1,
+                Visibility.Internal => 1,
                 Visibility.Protected => 2,
                 Visibility.Private => 3,
             });
