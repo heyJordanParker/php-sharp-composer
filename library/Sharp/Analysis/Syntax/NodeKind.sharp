@@ -1,10 +1,5 @@
 namespace Sharp.Analysis.Syntax;
 
-import Sharp.Analysis.Analyzer.Argument;
-import Sharp.Analysis.Analyzer.Declaration.TypeParameter;
-import Sharp.Analysis.Analyzer.PropertyAccess;
-import Sharp.Analysis.Extension;
-
 // Stable names of concrete syntax tree nodes exposed to extensions, generated from the Rust `NodeKind` by
 // scripts/regen-sdk-node-kinds.php.
 public enum NodeKind : string
