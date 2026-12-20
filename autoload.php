@@ -55,9 +55,6 @@ $includeFile = Closure::bind(static function (string $file): void {
 
 $findFile = static function (string $class): ?string {
     $path = strtr($class, '\\', DIRECTORY_SEPARATOR) . '.sharp';
-    if (str_starts_with($class, 'Sharp\\Psr\\')) {
-        return is_file($file = __DIR__ . '/src/Psr/' . strtr(substr($class, 10), '\\', '/') . '.php') ? $file : null;
-    }
     if (str_starts_with($class, 'Sharp\\') && is_file($file = __DIR__ . '/library/' . $path)) {
         return $file;
     }
