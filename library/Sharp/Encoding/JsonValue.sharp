@@ -30,7 +30,10 @@ public struct JsonValue : JsonSerializable
             return `${whole}`;
         }
         if (value is float fraction) {
-            return global.is_finite(fraction) && global.floor(fraction) == fraction && global.abs(fraction) < 1.0e15
+            return global.is_finite(fraction)
+            && global.floor(fraction) == fraction
+            && fraction >= -9.223372036854775808E18
+            && fraction < 9.223372036854775808E18
                 ? `${global.intval(fraction)}`
                 : JsonValue.encoded(fraction);
         }
@@ -55,7 +58,11 @@ public struct JsonValue : JsonSerializable
 
     private static string encoded(Any? value)
     {
-        const text = global.json_encode(value, 2368);
+        const text =
+            global.json_encode(
+                value,
+                global.JSON_UNESCAPED_SLASHES | global.JSON_UNESCAPED_UNICODE | global.JSON_UNESCAPED_LINE_TERMINATORS,
+            );
 
         return text is string written ? written : "null";
     }
