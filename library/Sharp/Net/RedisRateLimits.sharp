@@ -1,0 +1,48 @@
+namespace Sharp.Net;
+
+import Sharp.Data.RedisConnection;
+import Sharp.Time.Duration;
+
+// Rate limits in Redis, which every process and machine that reaches the server shares, as RedisRateLimiting for
+// ASP.NET Core keeps them: System.Threading.RateLimiting's RateLimiter over Redis, a fixed window per key counted by one
+// Lua script. The integer `sharp:rate:<key>` holds the window's count and expires when the window ends, so the count
+// outlives a restart and no key is left without its expiry.
+public effect class RedisRateLimits : RateLimits
+{
+    public RedisRateLimits(
+        private RedisConnection redis,
+    ) {}
+
+    // The script counts as php-http's does: it spends `permitCount` only while `count + max(permitCount, 1)` fits in
+    // `permits`, so a refused take spends nothing, starts the window with `PEXPIRE` on its first count only, so a take
+    // of no permit starts none, and answers a refusal with the key's `PTTL`, at least 1 ms.
+    public override Duration? take(string key, int permits, Duration window, int permitCount = 1)
+    {
+        RateLimits.checkPermitCount(permits, permitCount);
+        const milliseconds =
+            this.redis.command([
+                "EVAL",
+                "local count = tonumber(redis.call('GET', KEYS[1]) or '0') "
+                    + "local taken = tonumber(ARGV[2]) "
+                    + "if count + math.max(taken, 1) <= tonumber(ARGV[1]) then "
+                    + "if taken > 0 and redis.call('INCRBY', KEYS[1], taken) == taken then "
+                    + "redis.call('PEXPIRE', KEYS[1], ARGV[3]) end "
+                    + "return 0 end "
+                    + "return math.max(redis.call('PTTL', KEYS[1]), 1)",
+                "1",
+                RedisRateLimits.key(key),
+                `${permits}`,
+                `${permitCount}`,
+                `${window.milliseconds}`,
+            ]) as int ?? 0;
+
+        return milliseconds == 0 ? null : Duration.ofMilliseconds(milliseconds);
+    }
+
+    public override void reset(string key)
+    {
+        this.redis.command(["DEL", RedisRateLimits.key(key)]);
+    }
+
+    private static string key(string key) => "sharp:rate:" + key;
+}

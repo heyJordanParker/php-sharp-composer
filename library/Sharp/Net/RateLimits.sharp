@@ -6,7 +6,8 @@ import Sharp.Time.Duration;
 
 // How often a client may call a route, spec section 27. A key stands for one client's count, which the app names in its
 // own filter, so two route groups with different prefixes never share one. A module binds `SystemRateLimits`, whose
-// count holds across every worker thread of php-http, and a test passes a `Sharp.Testing.FakeRateLimits`.
+// count holds across every thread of its process, or `RedisRateLimits`, whose count every process and machine that
+// reaches its Redis shares, and a test passes a `Sharp.Testing.FakeRateLimits`.
 public effect abstract class RateLimits
 {
     // Null when the request may go on, which spends `permitCount` of `key`'s `permits` in a window that starts at the
