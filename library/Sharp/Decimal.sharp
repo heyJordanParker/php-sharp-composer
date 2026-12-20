@@ -10,11 +10,27 @@ import RoundingMode as PhpRoundingMode;
 public struct Decimal : string
 {
     private Decimal(
-        private Number number { get; },
+        private string text { get; },
     ) {}
 
+    private Number number => Decimal.numberOf(this.text);
+
+    private static Number numberOf(string text) =>
+        global.is_numeric(text) ? new Number(text) : throw new ArgumentException(`Decimal: ${text} is not a number`);
+
+    private static int compared(string a, string b, int scale) =>
+        scale >= 0 && global.is_numeric(a) && global.is_numeric(b)
+            ? global.bccomp(a, b, scale)
+            : throw new ArgumentException(`Decimal: ${a} and ${b} are not numbers`);
+
+    private static Decimal from(Number number) => new Decimal(number.value);
+
+    // The digits without the zeros that end the fraction, which one number has at every scale.
+    private static string trimmed(string text) =>
+        global.str_contains(text, ".") ? global.rtrim(global.rtrim(text, "0"), ".") : text;
+
     // The digits it is stored as, which `parse` reads back.
-    public string value => this.toString();
+    public string value => this.text;
 
     public static Result<Decimal, ParseError> parse(string text) =>
         Decimal.read(text) is Decimal value
@@ -25,10 +41,10 @@ public struct Decimal : string
     // so "1.50" has a scale of 2.
     private static Decimal? read(string text) =>
         global.preg_match("/\\A[+-]?[0-9]+(?:\\.[0-9]+)?\\z/", text) == 1 && global.is_numeric(text)
-            ? new Decimal(new Number(text))
+            ? Decimal.from(new Number(text))
             : null;
 
-    public static Decimal of(int value) => new Decimal(new Number(value));
+    public static Decimal of(int value) => Decimal.from(new Number(value));
 
     // The count of digits after the point.
     public int scale => this.number.scale;
@@ -38,24 +54,24 @@ public struct Decimal : string
 
     // The exact sum and difference, whose scale is the larger of both scales.
     public static Decimal operator +(Decimal a, Decimal b) =>
-        new Decimal(new Number(a.number.value).add(b.number.value));
+        Decimal.from(new Number(a.number.value).add(b.number.value));
 
     public static Decimal operator -(Decimal a, Decimal b) =>
-        new Decimal(new Number(a.number.value).sub(b.number.value));
+        Decimal.from(new Number(a.number.value).sub(b.number.value));
 
     // The exact product, whose scale is the sum of both scales.
     public static Decimal operator *(Decimal a, Decimal b) =>
-        new Decimal(new Number(a.number.value).mul(b.number.value));
+        Decimal.from(new Number(a.number.value).mul(b.number.value));
 
-    public static int operator <=>(Decimal a, Decimal b) => new Number(a.number.value).compare(b.number.value);
+    public static int operator <=>(Decimal a, Decimal b) =>
+        Decimal.trimmed(a.text) == Decimal.trimmed(b.text)
+            ? 0
+            : Decimal.compared(a.text, b.text, global.max(global.strlen(a.text), global.strlen(b.text)));
 
-    public static bool operator ==(Decimal a, Decimal b) => new Number(a.number.value).compare(b.number.value) == 0;
+    public static bool operator ==(Decimal a, Decimal b) => Decimal.trimmed(a.text) == Decimal.trimmed(b.text);
 
     // One number hashes alike at every scale, so the digits hash without the zeros that end the fraction.
-    public int hash() =>
-        global.crc32(
-            this.number.scale == 0 ? this.number.value : global.rtrim(global.rtrim(this.number.value, "0"), "."),
-        );
+    public int hash() => global.crc32(Decimal.trimmed(this.text));
 
     // The quotient with `scale` digits after the point, rounded by `mode`. A divisor of 0 throws `DivideByZeroException`.
     public Decimal divide(Decimal divisor, int scale, RoundingMode mode = RoundingMode.HalfEven)
@@ -74,7 +90,7 @@ public struct Decimal : string
         const last = new Number(10).pow(-(scale + 2), scale + 2);
         const decided = exact ? quotient : negative ? quotient.sub(last) : quotient.add(last);
 
-        return new Decimal(decided.round(scale, Decimal.phpMode(mode)));
+        return Decimal.from(decided.round(scale, Decimal.phpMode(mode)));
     }
 
     // The number with `scale` digits after the point, rounded by `mode` where it had more.
@@ -84,7 +100,7 @@ public struct Decimal : string
             throw new ArgumentException(`Decimal.round takes a scale of 0 or more, and ${scale} is not one.`);
         }
 
-        return new Decimal(this.number.round(scale, Decimal.phpMode(mode)));
+        return Decimal.from(this.number.round(scale, Decimal.phpMode(mode)));
     }
 
     // The digits, with a `-` before a negative number, as "-12.50".

@@ -7,11 +7,25 @@ import BcMath.Number;
 public struct BigInteger : string
 {
     private BigInteger(
-        private Number number { get; },
+        private string digits { get; },
     ) {}
 
+    private Number number => BigInteger.numberOf(this.digits);
+
+    private static Number numberOf(string digits) =>
+        global.is_numeric(digits)
+            ? new Number(digits)
+            : throw new ArgumentException(`BigInteger: ${digits} is not a number`);
+
+    private static int compared(string a, string b, int scale) =>
+        scale >= 0 && global.is_numeric(a) && global.is_numeric(b)
+            ? global.bccomp(a, b, scale)
+            : throw new ArgumentException(`BigInteger: ${a} and ${b} are not numbers`);
+
+    private static BigInteger from(Number number) => new BigInteger(number.value);
+
     // The decimal digits it is stored as, which `parse` reads back.
-    public string value => this.toString();
+    public string value => this.digits;
 
     public static Result<BigInteger, ParseError> parse(string text) =>
         BigInteger.read(text) is BigInteger value
@@ -21,34 +35,34 @@ public struct BigInteger : string
     // Decimal digits with an optional sign, as "12", "-7" and "+9223372036854775808".
     private static BigInteger? read(string text) =>
         global.preg_match("/\\A[+-]?[0-9]+\\z/", text) == 1 && global.is_numeric(text)
-            ? new BigInteger(new Number(text))
+            ? BigInteger.from(new Number(text))
             : null;
 
-    public static BigInteger of(int value) => new BigInteger(new Number(value));
+    public static BigInteger of(int value) => BigInteger.from(new Number(value));
 
     // An operator's operands are readonly, and PHP# checks no plain PHP class's methods, so each operator runs on a
     // `Number` of its own, made from the first operand's digits.
     public static BigInteger operator +(BigInteger a, BigInteger b) =>
-        new BigInteger(new Number(a.number.value).add(b.number.value));
+        BigInteger.from(new Number(a.number.value).add(b.number.value));
 
     public static BigInteger operator -(BigInteger a, BigInteger b) =>
-        new BigInteger(new Number(a.number.value).sub(b.number.value));
+        BigInteger.from(new Number(a.number.value).sub(b.number.value));
 
     public static BigInteger operator *(BigInteger a, BigInteger b) =>
-        new BigInteger(new Number(a.number.value).mul(b.number.value));
+        BigInteger.from(new Number(a.number.value).mul(b.number.value));
 
     public static BigInteger operator /(BigInteger a, BigInteger b) =>
-        new BigInteger(new Number(a.number.value).div(b.number.value, 0));
+        BigInteger.from(new Number(a.number.value).div(b.number.value, 0));
 
     public static BigInteger operator %(BigInteger a, BigInteger b) =>
-        new BigInteger(new Number(a.number.value).mod(b.number.value, 0));
+        BigInteger.from(new Number(a.number.value).mod(b.number.value, 0));
 
-    public static int operator <=>(BigInteger a, BigInteger b) => new Number(a.number.value).compare(b.number.value);
+    public static int operator <=>(BigInteger a, BigInteger b) =>
+        a.digits == b.digits ? 0 : BigInteger.compared(a.digits, b.digits, 0);
 
-    public static bool operator ==(BigInteger a, BigInteger b) =>
-        new Number(a.number.value).compare(b.number.value) == 0;
+    public static bool operator ==(BigInteger a, BigInteger b) => a.digits == b.digits;
 
-    public int hash() => global.crc32(this.number.value);
+    public int hash() => global.crc32(this.digits);
 
     // The number to the power `exponent`. A negative exponent throws `OverflowException`, as an `int`'s `**` does.
     public BigInteger pow(int exponent) =>
@@ -56,7 +70,7 @@ public struct BigInteger : string
             ? throw new OverflowException(
                 `BigInteger.pow: ${exponent} is a negative exponent, and an integer raised to it is no integer`,
             )
-            : new BigInteger(this.number.pow(exponent));
+            : BigInteger.from(this.number.pow(exponent));
 
     // The digits in `radix`, from 2 to 36, with the letters a to z past 9: 255 in 16 is "ff".
     public string toString(int radix = 10)

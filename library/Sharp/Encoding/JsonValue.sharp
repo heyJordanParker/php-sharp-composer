@@ -2,17 +2,70 @@ namespace Sharp.Encoding;
 
 import Sharp.Internal;
 
-extern Internal.equals uses none;
 extern Internal.jsonProblem uses none;
 
 // The value JSON text holds, as `Json.parse` gives it, spec section 24: `null`, a `bool`, an `int`, a `float`, a
-// `string`, a `List` or a `Map<string, …>` of them. Two compare by structure at every depth, so decoded settings or
-// payloads compare without encoding them again. `Json.encode` writes the value it holds.
+// `string`, a `List` or a `Map<string, …>` of them. Two are equal when their JSON is, as RFC 8785 reads it: 1 and 1.0
+// are, and so are two maps with the same entries in another order, so decoded settings or payloads compare without
+// encoding them again. `Json.encode` writes the value it holds.
 public struct JsonValue : JsonSerializable
 {
-    public JsonValue(
-        public Any? value { get; },
-    ) {}
+    public Any? value { get; }
+    private string canonical;
+
+    public JsonValue(Any? value)
+    {
+        this.value = value;
+        this.canonical = JsonValue.canonicalOf(value);
+    }
+
+    // The value as RFC 8785 writes it: object keys sorted by UTF-16 code units, a number of either kind as one number,
+    // and no whitespace.
+    private static string canonicalOf(Any? value)
+    {
+        if (value is bool flag) {
+            return flag ? "true" : "false";
+        }
+        if (value is int whole) {
+            return `${whole}`;
+        }
+        if (value is float fraction) {
+            return global.is_finite(fraction) && global.floor(fraction) == fraction && global.abs(fraction) < 1.0e15
+                ? `${global.intval(fraction)}`
+                : JsonValue.encoded(fraction);
+        }
+        if (value is string text) {
+            return JsonValue.encoded(text);
+        }
+        if (value is List<Any?> items) {
+            return "[" + items.map((Any? item) => JsonValue.canonicalOf(item)).join(",") + "]";
+        }
+        if (value is Map<string, Any?> fields) {
+            return "{"
+            + fields
+                .keys()
+                .sortedBy((string key) => JsonValue.units(key))
+                .map((string key) => JsonValue.encoded(key) + ":" + JsonValue.canonicalOf(fields.get(key)))
+                .join(",")
+            + "}";
+        }
+
+        return "null";
+    }
+
+    private static string encoded(Any? value)
+    {
+        const text = global.json_encode(value, 2368);
+
+        return text is string written ? written : "null";
+    }
+
+    private static string units(string key)
+    {
+        const converted = global.mb_convert_encoding(key, "UTF-16BE", "UTF-8");
+
+        return converted is string text ? text : key;
+    }
 
     // A value JSON can hold, as a field `parse` reads gives it, spec section 10: a `JsonValue` field holds the value
     // under its key, whatever JSON value it is. An `Err` names the first part JSON can't hold by its path, as
@@ -33,11 +86,9 @@ public struct JsonValue : JsonSerializable
         return new ParseError(fields);
     }
 
-    public static bool operator ==(JsonValue a, JsonValue b) => Internal.equals(a.value, b.value);
+    public static bool operator ==(JsonValue a, JsonValue b) => a.canonical == b.canonical;
 
-    // Equal values are of one kind, a number of either kind, so they hash alike.
-    public int hash() =>
-        global.is_int(this.value) || global.is_float(this.value) ? 1 : global.crc32(global.gettype(this.value));
+    public int hash() => global.crc32(this.canonical);
 
     public Any? jsonSerialize() => this.value;
 }
