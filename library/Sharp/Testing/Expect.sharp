@@ -1,5 +1,7 @@
 namespace Sharp.Testing;
 
+import Sharp.Encoding.Json;
+
 // The checks of a test, as Swift Testing's `#expect`, `#require` and `#expect(throws:)` are: each one fails its test with
 // an `ExpectationFailed`, whose line `sharp test` reports.
 public static class Expect
@@ -9,6 +11,41 @@ public static class Expect
     {
         if (!condition) {
             throw new ExpectationFailed("Expectation failed");
+        }
+    }
+
+    // What the compiler makes of `Expect.that(left == right)` and of the other comparisons: the same check, whose failure
+    // prints each operand that is not a literal with its value, as `(Codes.format(123456) → "123-654") == "123-456"`.
+    public static void compared(
+        bool condition,
+        string left,
+        Any? leftValue,
+        string symbol,
+        string right,
+        Any? rightValue
+    ) {
+        if (!condition) {
+            throw new ExpectationFailed(
+                "Expectation failed: " + Expect.operand(left, leftValue) + " " + symbol + " " + Expect.operand(right, rightValue)
+            );
+        }
+    }
+
+    private static string operand(string source, Any? value)
+    {
+        if (source.isEmpty()) {
+            return Expect.show(value);
+        }
+
+        return "(" + source + " → " + Expect.show(value) + ")";
+    }
+
+    private static string show(Any? value)
+    {
+        try {
+            return Json.encode(value, escapeHtml: false);
+        } catch (Throwable) {
+            return "an instance";
         }
     }
 
