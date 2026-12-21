@@ -48,11 +48,14 @@ public class RedisConnection
         if (this.opened is int id) {
             return id;
         }
+        const input =
+            RedisConnection.fields([
+                this.url,
+                `${this.syncTimeout.milliseconds}`,
+                `${this.connectTimeout.milliseconds}`,
+            ]);
         try {
-            const id =
-                global.intval(RedisConnection.answered(Internal.request(
-                    `redis\nopen\n0\n${RedisConnection.field(this.url)}${RedisConnection.field(`${this.syncTimeout.milliseconds}`)}${RedisConnection.field(`${this.connectTimeout.milliseconds}`)}`,
-                )));
+            const id = global.intval(RedisConnection.answered(Internal.request(`redis\nopen\n0\n${input}`)));
             this.opened = id;
 
             return id;
