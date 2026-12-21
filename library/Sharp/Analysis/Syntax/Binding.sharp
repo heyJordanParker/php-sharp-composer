@@ -6,4 +6,6 @@ public enum Binding : string
     case ClassName = "ClassName";
     case Constant = "Constant";
     case Member = "Member";
+
+    law aBindingIsOneTheSnapshotCanCarry() => Binding.cases() == [Binding.ClassName, Binding.Constant, Binding.Member];
 }

@@ -1,0 +1,76 @@
+namespace Sharp.Analysis.Analyzer;
+
+import Sharp.Analysis.Analyzer.Metadata.MemberIdentifier;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class ReferenceRegistryTest
+{
+    [Test]
+    public void referencesAreCollectedWithoutLosingTheirKinds()
+    {
+        List<Any?> references = [];
+        const registry = new ReferenceRegistry((source, target, kind) => {
+            references.add(source);
+            references.add(target);
+            references.add(kind);
+        });
+        const method = new MemberIdentifier("App\\Controller", "index");
+        const property = new MemberIdentifier("App\\Controller", "$state");
+        const overridden = new MemberIdentifier("App\\BaseController", "index");
+
+        registry.add("Symfony\\Kernel", method);
+        registry.add(method, "Symfony\\Request", ReferenceKind.Signature);
+        const file = ReferenceOrigin.fromFile("config/routes.php");
+        registry.add(file, method);
+        registry.addPropertyRead(method, property);
+        registry.addPropertyWrite("Doctrine\\Hydrator", property);
+        registry.addOverriddenMember(method, overridden);
+        registry.addFunctionLikeReturn(method, "load_controller");
+
+        List<Any?> expected = [
+            "Symfony\\Kernel",
+            method,
+            ReferenceKind.Body,
+            method,
+            "Symfony\\Request",
+            ReferenceKind.Signature,
+            file,
+            method,
+            ReferenceKind.Body,
+            method,
+            property,
+            ReferenceKind.PropertyRead,
+            "Doctrine\\Hydrator",
+            property,
+            ReferenceKind.PropertyWrite,
+            method,
+            overridden,
+            ReferenceKind.OverriddenMember,
+            method,
+            "load_controller",
+            ReferenceKind.FunctionLikeReturn,
+        ];
+        Expect.that(references == expected);
+    }
+
+    [Test]
+    public void anEmptySymbolReferenceIsRejected()
+    {
+        Expect.throws<ArgumentException>(() => {
+            new ReferenceRegistry((source, target, kind) => {}).add("", "App\\Controller");
+        });
+    }
+
+    [Test]
+    public void referenceOriginsDistinguishSymbolsAndFiles()
+    {
+        const symbol = ReferenceOrigin.fromSymbol(new MemberIdentifier("App\\Controller", "index"));
+        const file = ReferenceOrigin.fromFile("src/controller.php");
+
+        Expect.that(!symbol.isFile());
+        Expect.that(symbol.file == null);
+        Expect.that(file.isFile());
+        Expect.that(file.symbol == null);
+    }
+}

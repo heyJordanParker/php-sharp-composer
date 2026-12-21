@@ -1,0 +1,60 @@
+namespace Sharp.Analysis;
+
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class InvocationTest
+{
+    [Test]
+    public void aRequestThatHoldsNoRequestObjectIsRejected()
+    {
+        const [kind, reader] = AnalyzerProtocol.readRequest([
+            AnalyzerProtocol.NAME,
+            AnalyzerProtocol.RETURN_TYPE_REQUEST,
+            1,
+            2,
+            0,
+        ]);
+
+        Expect.throws<ProtocolViolationException>(() => {
+            AnalyzerProtocol.readReturnTypeRequest(reader);
+        });
+    }
+
+    [Test]
+    public void aMessageOfAnotherProtocolIsRejected()
+    {
+        const refusal = Expect.throws<ProtocolViolationException>(() => {
+            AnalyzerProtocol.readRequest(["linter", AnalyzerProtocol.DESCRIBE_REQUEST]);
+        });
+
+        Expect.that(refusal.getMessage() == "The message is no analyzer message.");
+    }
+
+    [Test]
+    public void anUnhandledReturnTypeResponseSaysItHandledNothing()
+    {
+        Expect.that(InvocationTest.saysNothingHandled(AnalyzerProtocol.writeReturnTypeResponse(null), 0x8002));
+    }
+
+    [Test]
+    public void anUnhandledCallableSignatureResponseSaysItHandledNothing()
+    {
+        Expect.that(InvocationTest.saysNothingHandled(AnalyzerProtocol.writeCallableSignatureResponse(null), 0x800C));
+    }
+
+    [Test]
+    public void anUnhandledAssertionResponseSaysItHandledNothing()
+    {
+        Expect.that(InvocationTest.saysNothingHandled(AnalyzerProtocol.writeAssertionResponse(null), 0x8012));
+    }
+
+    private static bool saysNothingHandled(List<Any?> response, int expected)
+    {
+        const [decodedKind, reader] = AnalyzerProtocol.readRequest(response);
+        const handled = reader.readBoolean();
+        reader.finish();
+
+        return decodedKind == expected && !handled;
+    }
+}

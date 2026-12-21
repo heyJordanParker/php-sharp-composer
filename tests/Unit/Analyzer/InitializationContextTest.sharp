@@ -1,0 +1,52 @@
+namespace Sharp.Analysis.Analyzer;
+
+import Sharp.Analysis.PHPVersion;
+import Sharp.Analysis.StubCollector;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class InitializationContextTest
+{
+    [Test]
+    public void stubsAreCollectedInInsertionOrder()
+    {
+        const stubs = new StubCollector();
+        const context = new InitializationContext(PHPVersion.fromParts(8, 5), stubs.add);
+        context.addStub("first.php", "<?php class First {}");
+        context.addMultipleStubs([
+            "second.php": "<?php class Second {}",
+            "third.php": "<?php class Third {}",
+        ]);
+
+        Expect.that(
+            stubs.stubs
+                == [
+                    "first.php": "<?php class First {}",
+                    "second.php": "<?php class Second {}",
+                    "third.php": "<?php class Third {}",
+                ],
+        );
+        Expect.that(stubs.stubs.keys() == ["first.php", "second.php", "third.php"]);
+    }
+
+    [Test]
+    public void aDuplicateStubFilenameIsRejected()
+    {
+        const context = new InitializationContext(PHPVersion.fromParts(8, 5), (filename, bytes) => {});
+        context.addStub("duplicate.php", "first");
+
+        Expect.throws<ArgumentException>(() => {
+            context.addStub("duplicate.php", "second");
+        });
+    }
+
+    [Test]
+    public void anInvalidStubFilenameIsRejected()
+    {
+        const context = new InitializationContext(PHPVersion.fromParts(8, 5), (filename, bytes) => {});
+
+        Expect.throws<ArgumentException>(() => {
+            context.addStub("invalid\x00name.php", "<?php");
+        });
+    }
+}

@@ -1,0 +1,12 @@
+namespace Sharp.Analysis.Analyzer.Metadata;
+
+public final class AttributeFixture
+{
+    public const int FLAGS = 2;
+
+    public AttributeFixture(
+        public List<Any?> items { get; } = [],
+        public int flags { get; } = 0,
+        public string iteratorClass { get; } = "",
+    ) {}
+}

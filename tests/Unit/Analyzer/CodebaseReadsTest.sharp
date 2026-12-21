@@ -1,0 +1,72 @@
+namespace Sharp.Analysis;
+
+import Sharp.Analysis.Analyzer.Codebase;
+import Sharp.Analysis.Types.FunctionLikeIdentifier;
+import Sharp.Analysis.Types.FunctionLikeKind;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class CodebaseReadsTest
+{
+    [Test]
+    public void aQueryOfSeveralNamesReadsWhatAQueryPerNameReads()
+    {
+        const together = new CodebaseReads();
+        together.recordAll(1, 0, ["App\\Order", "App\\Line", "App\\Order"]);
+        together.record(3, 0, "LIMIT");
+        const apart = new CodebaseReads();
+        apart.record(1, 0, "App\\Order");
+        apart.record(1, 0, "App\\Line");
+        apart.record(3, 0, "LIMIT");
+        const other = new CodebaseReads();
+        other.record(1, 0, "App\\Order");
+
+        Expect.that(
+            CodebaseReadsTest.reads(together) == ["1,0,App\\Order", "1,0,App\\Line", "3,0,LIMIT"],
+        );
+        Expect.that(CodebaseReadsTest.reads(apart) == CodebaseReadsTest.reads(together));
+        Expect.that(apart.key() == together.key());
+        Expect.that(other.key() != together.key());
+    }
+
+    [Test]
+    public void aMemberQueryReadsTheMemberNotItsClass()
+    {
+        const reads = new CodebaseReads();
+        const cache = MetadataCache.forGeneration(1);
+        CodebaseReadsTest.cache(cache, AnalyzerProtocol.GET_METHODS << 4, "App\\Order\x00total");
+        CodebaseReadsTest.cache(cache, AnalyzerProtocol.GET_PROPERTIES << 4, "App\\Order\x00id");
+        const codebase = new Codebase(1, PHPVersion.fromParts(8, 4), [], reads.recordAll);
+
+        codebase.method("App\\Order", "total");
+        codebase.property("App\\Order", "id");
+
+        Expect.that(
+            CodebaseReadsTest.reads(reads)
+                == [`${AnalyzerProtocol.GET_METHODS},0,App\\Order\x00total`, `${AnalyzerProtocol.GET_PROPERTIES},0,App\\Order\x00id`],
+        );
+    }
+
+    [Test]
+    public void aFunctionLikeQueryOfAMethodReadsTheMethod()
+    {
+        const reads = new CodebaseReads();
+        const cache = MetadataCache.forGeneration(1);
+        CodebaseReadsTest.cache(cache, AnalyzerProtocol.GET_FUNCTION_LIKES << 4, "m\x00App\\Order\x00total");
+        const codebase = new Codebase(1, PHPVersion.fromParts(8, 4), [], reads.recordAll);
+
+        codebase.functionLike(new FunctionLikeIdentifier(FunctionLikeKind.Method, "total", "App\\Order"));
+
+        Expect.that(CodebaseReadsTest.reads(reads) == [`${AnalyzerProtocol.GET_METHODS},0,App\\Order\x00total`]);
+    }
+
+    private static void cache(MetadataCache cache, int query, string name)
+    {
+        Map<string, Any?> answers = cache.values[query] ?? [:];
+        answers[name] = null;
+        cache.values[query] = answers;
+    }
+
+    private static List<string> reads(CodebaseReads reads) =>
+        reads.all().map(read => `${read.operation},${read.argument},${read.name}`);
+}

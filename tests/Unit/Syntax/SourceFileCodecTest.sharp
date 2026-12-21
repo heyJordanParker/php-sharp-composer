@@ -1,0 +1,64 @@
+namespace Sharp.Analysis;
+
+import Sharp.Analysis.Syntax.NodeKind;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class SourceFileCodecTest
+{
+    private const string FIX = ". Reinstall PHP#: the analysis code beside sharp is from another release.";
+
+    [Test]
+    public void aMagoWithAnotherNumberOfNodeKindsNamesBothCountsAndTheFix()
+    {
+        const kinds = NodeKind.cases();
+        const sent = kinds.slice(0, kinds.count() - 1).map(kind => kind.value);
+
+        const refusal = Expect.throws<ProtocolViolationException>(() => {
+            SourceFileCodec.readNodeKinds(SourceFileCodecTest.table(sent));
+        });
+
+        Expect.that(
+            refusal.getMessage()
+                == `mago sent ${sent.count()} node kinds, and the analysis SDK knows ${kinds.count()}${SourceFileCodecTest.FIX}`,
+        );
+    }
+
+    [Test]
+    public void aMagoThatNamesANodeKindOtherwiseNamesThePlaceAndBothNames()
+    {
+        const kinds = NodeKind.cases();
+        const names = kinds.map(kind => kind.value);
+        const sent = [...names.slice(0, 2), "Renamed", ...names.slice(3)];
+
+        const refusal = Expect.throws<ProtocolViolationException>(() => {
+            SourceFileCodec.readNodeKinds(SourceFileCodecTest.table(sent));
+        });
+
+        Expect.that(
+            refusal.getMessage()
+                == `mago names node kind 2 \`Renamed\`, and the analysis SDK names it \`${names[2]}\`${SourceFileCodecTest.FIX}`,
+        );
+    }
+
+    [Test]
+    public void theSameTableReadsAsTheSdkNodeKinds()
+    {
+        const kinds = NodeKind.cases();
+        const reader = SourceFileCodecTest.table(kinds.map(kind => kind.value));
+
+        Expect.that(SourceFileCodec.readNodeKinds(reader) == kinds);
+        reader.finish();
+    }
+
+    private static ValueReader table(List<string> names)
+    {
+        const writer = new ValueWriter();
+        writer.writeCount(names);
+        for (const name of names) {
+            writer.writeString(name);
+        }
+
+        return new ValueReader(writer.finish());
+    }
+}

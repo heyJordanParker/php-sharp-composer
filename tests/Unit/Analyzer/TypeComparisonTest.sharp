@@ -1,0 +1,33 @@
+namespace Sharp.Analysis.Analyzer;
+
+import Sharp.Analysis.Type;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class TypeComparisonTest
+{
+    [Test]
+    public void factoriesPreserveTheRequestedRelationship()
+    {
+        const integer = Type.int();
+        const string = Type.string();
+        const equal = TypeComparison.equal(integer, string);
+        const contained = TypeComparison.containedBy(integer, string);
+        const identical = TypeComparison.canBeIdentical(integer, string);
+
+        Expect.that(equal.kind == TypeComparisonKind.Equal);
+        Expect.that(contained.kind == TypeComparisonKind.ContainedBy);
+        Expect.that(identical.kind == TypeComparisonKind.CanBeIdentical);
+        Expect.that(contained.left.encode() == integer.encode());
+        Expect.that(contained.right.encode() == string.encode());
+    }
+
+    [Test]
+    public void eachSideEncodesTheSameEveryTime()
+    {
+        const comparison = TypeComparison.equal(Type.array(Type.int(), Type.string()), Type.mixed());
+
+        Expect.that(comparison.left.encode() == comparison.left.encode());
+        Expect.that(comparison.right.encode() == comparison.right.encode());
+    }
+}

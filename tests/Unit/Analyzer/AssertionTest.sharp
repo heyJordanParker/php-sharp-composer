@@ -1,0 +1,96 @@
+namespace Sharp.Analysis.Analyzer;
+
+import Sharp.Analysis.Analyzer.Assertion.ArrayKeyAssertion;
+import Sharp.Analysis.Analyzer.Assertion.ArrayKeyAssertionKind;
+import Sharp.Analysis.Analyzer.Assertion.Assertion;
+import Sharp.Analysis.Analyzer.Assertion.CountabilityAssertion;
+import Sharp.Analysis.Analyzer.Assertion.CountabilityAssertionKind;
+import Sharp.Analysis.Analyzer.Assertion.IntegerAssertion;
+import Sharp.Analysis.Analyzer.Assertion.IntegerAssertionKind;
+import Sharp.Analysis.Analyzer.Assertion.SimpleAssertion;
+import Sharp.Analysis.Analyzer.Assertion.SimpleAssertionKind;
+import Sharp.Analysis.Analyzer.Assertion.TypeAssertion;
+import Sharp.Analysis.Analyzer.Assertion.TypeAssertionKind;
+import Sharp.Analysis.Analyzer.Assertion.VariableAssertion;
+import Sharp.Analysis.Analyzer.Assertion.VariableAssertionKind;
+import Sharp.Analysis.Type;
+import Sharp.Analysis.Types.ArrayKey;
+import Sharp.Analysis.Types.ArrayKeyKind;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class AssertionTest
+{
+    [Test]
+    public void assertionVariantsRetainTypedPayloads()
+    {
+        const simple = new SimpleAssertion(SimpleAssertionKind.Truthy);
+        const type = new TypeAssertion(TypeAssertionKind.IsType, Type.string());
+        const key = new ArrayKeyAssertion(
+            ArrayKeyAssertionKind.HasNonnullEntryForKey,
+            new ArrayKey(ArrayKeyKind.String, "name"),
+        );
+        const integer = new IntegerAssertion(IntegerAssertionKind.IsGreaterThan, -1);
+        const length = new IntegerAssertion(IntegerAssertionKind.StringLengthGreaterThanOrEqual, 1);
+        const variable = new VariableAssertion(VariableAssertionKind.IsLessThan, "$limit");
+        const countability = new CountabilityAssertion(CountabilityAssertionKind.NonEmpty, false);
+
+        Expect.that(simple.kind == SimpleAssertionKind.Truthy);
+        Expect.that(type.type.toString() == "string");
+        Expect.that(key.key.value == "name");
+        Expect.that(integer.value == -1);
+        Expect.that(length.value == 1);
+        Expect.that(variable.variable == "$limit");
+        Expect.that(!countability.negatable);
+    }
+
+    [Test]
+    public void countAssertionsRejectNegativeValues()
+    {
+        Expect.throws<ArgumentException>(() => {
+            new IntegerAssertion(IntegerAssertionKind.HasExactCount, -1);
+        });
+    }
+
+    [Test]
+    public void variableAssertionsRejectEmptyNames()
+    {
+        Expect.throws<ArgumentException>(() => {
+            new VariableAssertion(VariableAssertionKind.IsGreaterThan, "");
+        });
+    }
+
+    [Test]
+    public void invocationAssertionsRetainImmediateAndConditionalFacts()
+    {
+        const string = new TypeAssertion(TypeAssertionKind.IsType, Type.string());
+        const assertions = new InvocationAssertions(
+            assertions: ["$value": [string]],
+            ifTrueAssertions: ["$truthy": [new SimpleAssertion(SimpleAssertionKind.Truthy)]],
+            ifFalseAssertions: ["$falsy": [new SimpleAssertion(SimpleAssertionKind.Falsy)]],
+        );
+
+        Expect.that(assertions.assertions.count() == 1);
+        Expect.that((assertions.assertions.get("$value") ?? []).count() == 1);
+        Expect.that((assertions.assertions.get("$value") ?? [])[0] is TypeAssertion first && first.type.toString() == "string");
+        Expect.that(!assertions.isEmpty());
+    }
+
+    [Test]
+    public void invocationAssertionsExposeReceiverTarget()
+    {
+        const string = new TypeAssertion(TypeAssertionKind.IsType, Type.string());
+        const assertions = new InvocationAssertions(assertions: [InvocationAssertions.RECEIVER: [string]]);
+
+        Expect.that(assertions.assertions.has("$this"));
+        Expect.that((assertions.assertions.get("$this") ?? []).count() == 1);
+    }
+
+    [Test]
+    public void invocationAssertionsRejectEmptyFactLists()
+    {
+        Expect.throws<ArgumentException>(() => {
+            new InvocationAssertions(assertions: ["$value": []]);
+        });
+    }
+}

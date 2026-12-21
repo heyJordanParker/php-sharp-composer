@@ -1,0 +1,202 @@
+namespace Sharp.Analysis.Analyzer.Metadata;
+
+import Sharp.Analysis.SourceLocation;
+import Sharp.Analysis.Span;
+import Sharp.Analysis.Type;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class AttributeMetadataTest
+{
+    private const string FIXTURE = "Sharp\\Analysis\\Analyzer\\Metadata\\AttributeFixture";
+
+    [Test]
+    public void argumentsCanBeReadByPositionOrName()
+    {
+        const location = new SourceLocation("example.php", new Span(10, 20));
+        const positional = new AttributeArgumentMetadata(
+            null,
+            location,
+            null,
+            location,
+            Type.literalString("provider"),
+            null,
+        );
+        const named = new AttributeArgumentMetadata("enabled", location, location, location, Type.false(), null);
+        const attribute = new AttributeMetadata("Example", location, [positional, named]);
+
+        Expect.that(AttributeMetadataTest.describe(attribute.argument(0, "methodName")) == "positional");
+        Expect.that(AttributeMetadataTest.describe(attribute.argument(1, "enabled")) == "enabled");
+        Expect.that(AttributeMetadataTest.describe(attribute.argument(1)) == "none");
+        Expect.that(AttributeMetadataTest.describe(attribute.argument(0, "missing")) == "positional");
+        Expect.that(AttributeMetadataTest.describe(attribute.argument(1, "missing")) == "none");
+    }
+
+    [Test]
+    public void argumentsEvaluateAsReflectionDoes()
+    {
+        const location = new SourceLocation("example.php", new Span(10, 20));
+        const list = new ConstantExpression(
+            ConstantExpressionKind.Array,
+            items: [
+                [null, AttributeMetadataTest.literal("first")],
+                [AttributeMetadataTest.literal(1), AttributeMetadataTest.literal(1.5)],
+                [
+                    new ConstantExpression(ConstantExpressionKind.Constant, "PHP_INT_MAX"),
+                    AttributeMetadataTest.literal(null),
+                ],
+            ],
+        );
+        const attribute = new AttributeMetadata(AttributeMetadataTest.FIXTURE, location, [
+            new AttributeArgumentMetadata(null, location, null, location, null, list),
+            new AttributeArgumentMetadata(
+                "flags",
+                location,
+                location,
+                location,
+                null,
+                new ConstantExpression(
+                    ConstantExpressionKind.ClassConstant,
+                    AttributeMetadataTest.FIXTURE,
+                    "FLAGS",
+                ),
+            ),
+            new AttributeArgumentMetadata(
+                "iteratorClass",
+                location,
+                location,
+                location,
+                null,
+                new ConstantExpression(ConstantExpressionKind.ClassName, "Iterator"),
+            ),
+        ]);
+
+        const arguments = attribute.evaluateArguments();
+
+        Expect.that(arguments.count() == 3);
+        Expect.that(arguments.get(0) == AttributeMetadataTest.expectedList());
+        Expect.that(arguments.get("flags") == 2);
+        Expect.that(arguments.get("iteratorClass") == "Iterator");
+    }
+
+    [Test]
+    public void aNestedNewEvaluatesToTheInstance()
+    {
+        const nested = new ConstantExpression(
+            ConstantExpressionKind.New,
+            AttributeMetadataTest.FIXTURE,
+            arguments: [
+                [
+                    null,
+                    new ConstantExpression(
+                        ConstantExpressionKind.Array,
+                        items: [[null, AttributeMetadataTest.literal(true)]],
+                    ),
+                ],
+            ],
+        );
+
+        const instance = Expect.require(nested.evaluate() as AttributeFixture);
+
+        Expect.that(instance.items == [true]);
+    }
+
+    [Test]
+    public void anAttributeCreatesItsInstanceFromItsEvaluatedArguments()
+    {
+        const location = new SourceLocation("example.php", new Span(10, 20));
+        const attribute = new AttributeMetadata(AttributeMetadataTest.FIXTURE, location, [
+            new AttributeArgumentMetadata(
+                "flags",
+                location,
+                location,
+                location,
+                null,
+                new ConstantExpression(
+                    ConstantExpressionKind.ClassConstant,
+                    AttributeMetadataTest.FIXTURE,
+                    "FLAGS",
+                ),
+            ),
+            new AttributeArgumentMetadata(
+                "iteratorClass",
+                location,
+                location,
+                location,
+                null,
+                new ConstantExpression(ConstantExpressionKind.ClassName, "Iterator"),
+            ),
+        ]);
+
+        const instance = Expect.require(attribute.newInstance() as AttributeFixture);
+
+        Expect.that(instance.flags == 2);
+        Expect.that(instance.iteratorClass == "Iterator");
+    }
+
+    [Test]
+    public void anUnsupportedExpressionFailsLoudly()
+    {
+        const location = new SourceLocation("example.php", new Span(10, 20));
+        const unsupported = new AttributeMetadata("Example", location, [
+            new AttributeArgumentMetadata(
+                null,
+                location,
+                null,
+                location,
+                null,
+                new ConstantExpression(ConstantExpressionKind.Unsupported, location: location),
+            ),
+        ]);
+
+        const refusal = Expect.throws<InvalidOperationException>(() => {
+            unsupported.evaluateArguments();
+        });
+
+        Expect.that(refusal.getMessage().contains("not a constant expression Mago evaluates"));
+    }
+
+    [Test]
+    public void aPlaceholderFailsLoudly()
+    {
+        const location = new SourceLocation("example.php", new Span(10, 20));
+        const placeholder = new AttributeMetadata("Example", location, [
+            new AttributeArgumentMetadata(null, location, null, null, null, null),
+        ]);
+
+        const refusal = Expect.throws<InvalidOperationException>(() => {
+            placeholder.evaluateArguments();
+        });
+
+        Expect.that(refusal.getMessage().contains("is a placeholder"));
+    }
+
+    [Test]
+    public void anUnsupportedExpressionSaysSoWithoutItsOffset()
+    {
+        const location = new SourceLocation("app/Shop/NotFoundException.sharp", new Span(141, 152));
+        const unsupported = new ConstantExpression(ConstantExpressionKind.Unsupported, location: location);
+
+        const refusal = Expect.throws<InvalidOperationException>(() => {
+            unsupported.evaluate();
+        });
+
+        Expect.that(refusal.getMessage() == "The expression is not a constant expression Mago evaluates.");
+    }
+
+    private static string describe(AttributeArgumentMetadata? argument) =>
+        argument == null ? "none" : argument.name ?? "positional";
+
+    private static ConstantExpression literal((bool|int|float|string)? value) =>
+        new ConstantExpression(ConstantExpressionKind.Literal, value);
+
+    private static Map<int|string, Any?> expectedList()
+    {
+        Map<int|string, Any?> expected = [:];
+        expected[0] = "first";
+        expected[1] = 1.5;
+        expected[9223372036854775807] = null;
+
+        return expected;
+    }
+}

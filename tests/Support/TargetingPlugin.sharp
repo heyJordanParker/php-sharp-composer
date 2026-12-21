@@ -1,0 +1,17 @@
+namespace Sharp.Analysis.Analyzer;
+
+public final class TargetingPlugin : Plugin
+{
+    public TargetingPlugin(
+        private List<MethodTarget> methods,
+        private List<ClassLikeTarget> classLikes,
+    ) {}
+
+    public PluginDefinition definition => new PluginDefinition("twins", "Twins", "Hooks names that differ only in case.");
+
+    public void register(PluginRegistry registry)
+    {
+        registry.registerMethodCallAnalysisHook(new MethodHook(this.methods));
+        registry.registerClassLikeAnalysisHook(new ClassLikeHook(this.classLikes));
+    }
+}

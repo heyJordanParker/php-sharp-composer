@@ -1,0 +1,36 @@
+namespace Sharp.Analysis;
+
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class SentReadsTest
+{
+    [Test]
+    public void aListOfReadsGoesWholeOnceAGenerationAndByItsNumberAfter()
+    {
+        const sent = new SentReads();
+        const order = SentReadsTest.reads("App\\Order");
+
+        Expect.that(SentReadsTest.written(sent, 7, order) == [0, true, 1, 1, 0, "App\\Order"]);
+        Expect.that(SentReadsTest.written(sent, 7, SentReadsTest.reads("App\\Order")) == [0, false]);
+        Expect.that(SentReadsTest.written(sent, 7, SentReadsTest.reads("App\\Line")) == [1, true, 1, 1, 0, "App\\Line"]);
+        Expect.that(SentReadsTest.written(sent, 8, order) == [2, true, 1, 1, 0, "App\\Order"]);
+        Expect.that(SentReadsTest.written(sent, 8, order) == [2, false]);
+    }
+
+    private static CodebaseReads reads(string className)
+    {
+        const reads = new CodebaseReads();
+        reads.record(1, 0, className);
+
+        return reads;
+    }
+
+    private static List<Any?> written(SentReads sent, int generation, CodebaseReads reads)
+    {
+        const writer = new ValueWriter();
+        sent.write(writer, generation, reads);
+
+        return writer.finish();
+    }
+}

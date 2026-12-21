@@ -1,0 +1,57 @@
+namespace Sharp.Analysis.Reporting;
+
+import Sharp.Analysis.SourceLocation;
+import Sharp.Analysis.Span;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class IssueTest
+{
+    [Test]
+    public void aSourceLocationRejectsAnEmptyFileName()
+    {
+        Expect.throws<ArgumentException>(() => {
+            new SourceLocation("", new Span(0, 0));
+        });
+    }
+
+    [Test]
+    public void anIssueRetainsImmutableSuggestedEdits()
+    {
+        const location = new SourceLocation("src/example.php", new Span(4, 8));
+        const edit = TextEdit.replaceAt(location, "fixed").withSafety(Safety.PotentiallyUnsafe);
+        const original = Issue.at("Replace this expression.", location);
+        const issue = original.withEdit(edit);
+
+        Expect.that(original.edits.count() == 0);
+        Expect.that(issue.edits.count() == 1);
+        Expect.that(issue.edits[0].newText == "fixed");
+        Expect.that(edit.file == "src/example.php");
+        Expect.that(edit.span.start == 4);
+        Expect.that(edit.span.end == 8);
+        Expect.that(edit.newText == "fixed");
+        Expect.that(edit.safety == Safety.PotentiallyUnsafe);
+    }
+
+    [Test]
+    public void deleteAndInsertFactoriesUseSafeCurrentFileEdits()
+    {
+        const delete = TextEdit.delete(new Span(1, 2));
+        const insert = TextEdit.insert(3, "value");
+
+        Expect.that(delete.newText == "");
+        Expect.that(delete.file == null);
+        Expect.that(delete.safety == Safety.Safe);
+        Expect.that(insert.span.start == 3);
+        Expect.that(insert.span.end == 3);
+        Expect.that(insert.newText == "value");
+    }
+
+    [Test]
+    public void anEmptyEditFileIsRejected()
+    {
+        Expect.throws<ArgumentException>(() => {
+            TextEdit.delete(new Span(0, 1)).withFile("");
+        });
+    }
+}

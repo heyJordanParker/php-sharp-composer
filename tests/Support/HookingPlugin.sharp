@@ -1,0 +1,16 @@
+namespace Sharp.Analysis.Analyzer;
+
+public final class HookingPlugin : Plugin
+{
+    public HookingPlugin(
+        public PluginDefinition definition { get; },
+        private List<AfterFileAnalysisHook> hooks = [],
+    ) {}
+
+    public void register(PluginRegistry registry)
+    {
+        for (const hook of this.hooks) {
+            registry.registerAfterFileAnalysisHook(hook);
+        }
+    }
+}

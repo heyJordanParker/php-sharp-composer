@@ -1,0 +1,97 @@
+namespace Sharp.Analysis;
+
+import Sharp.Analysis.Analyzer.ClassLikeHook;
+import Sharp.Analysis.Analyzer.ClassLikeTarget;
+import Sharp.Analysis.Analyzer.ClassTarget;
+import Sharp.Analysis.Analyzer.KindHook;
+import Sharp.Analysis.Analyzer.MethodHook;
+import Sharp.Analysis.Analyzer.MethodTarget;
+import Sharp.Analysis.Analyzer.PatternScanHook;
+import Sharp.Analysis.Syntax.NodeKind;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class PluginRegistryTest
+{
+    [Test]
+    public void nodeAnalysisHooksPreserveRegistrationOrder()
+    {
+        const registry = new RecordingPluginRegistry();
+        const first = new KindHook(NodeKind.FunctionCall);
+        const second = new KindHook(NodeKind.MethodCall);
+
+        registry.registerNodeAnalysisHook(first);
+        registry.registerNodeAnalysisHook(second);
+
+        Expect.that(registry.nodeAnalysisHooks.count() == 2);
+        Expect.that(registry.nodeAnalysisHooks[0] === first);
+        Expect.that(registry.nodeAnalysisHooks[1] === second);
+    }
+
+    [Test]
+    public void codebaseScanHooksPreserveRegistrationOrder()
+    {
+        const registry = new RecordingPluginRegistry();
+        const first = new PatternScanHook("database/migrations/**/*.php");
+        const second = new PatternScanHook("config/*.php");
+
+        registry.registerCodebaseScanHook(first);
+        registry.registerCodebaseScanHook(second);
+
+        Expect.that(registry.codebaseScanHooks.count() == 2);
+        Expect.that(registry.codebaseScanHooks[0] === first);
+        Expect.that(registry.codebaseScanHooks[1] === second);
+    }
+
+    [Test]
+    public void methodCallAnalysisHooksPreserveRegistrationOrder()
+    {
+        const registry = new RecordingPluginRegistry();
+        const first = new MethodHook([MethodTarget.exact("FrameworkTestCase", "assert*")]);
+        const second = new MethodHook([MethodTarget.exact("MockObject", "method")]);
+
+        registry.registerMethodCallAnalysisHook(first);
+        registry.registerMethodCallAnalysisHook(second);
+
+        Expect.that(registry.methodCallAnalysisHooks.count() == 2);
+        Expect.that(registry.methodCallAnalysisHooks[0] === first);
+        Expect.that(registry.methodCallAnalysisHooks[1] === second);
+    }
+
+    [Test]
+    public void classLikeAnalysisHooksPreserveRegistrationOrder()
+    {
+        const registry = new RecordingPluginRegistry();
+        const first = new ClassLikeHook([ClassLikeTarget.descendantsOf("FrameworkTestCase")]);
+        const second = new ClassLikeHook([ClassLikeTarget.descendantsOf("FrameworkExtension")]);
+
+        registry.registerClassLikeAnalysisHook(first);
+        registry.registerClassLikeAnalysisHook(second);
+
+        Expect.that(registry.classLikeAnalysisHooks.count() == 2);
+        Expect.that(registry.classLikeAnalysisHooks[0] === first);
+        Expect.that(registry.classLikeAnalysisHooks[1] === second);
+    }
+
+    [Test]
+    public void frameworkEntryPointsPreserveRegistrationOrder()
+    {
+        const registry = new RecordingPluginRegistry();
+        const first = MethodTarget.exact("FrameworkTestCase", "test*");
+        const second = MethodTarget.exact("FrameworkTestCase", "setUp");
+
+        registry.registerEntryPoint(first);
+        registry.registerEntryPoint(second);
+        registry.registerAttributedEntryPoint("FrameworkTestCase", "FrameworkTest");
+        registry.registerAttributedEntryPoint(ClassTarget.exact("FrameworkTestCase"), "FrameworkDataProvider");
+
+        Expect.that(registry.entryPoints == [first, second]);
+
+        const attributed = registry.attributedEntryPoints;
+        Expect.that(attributed.count() == 2);
+        Expect.that(attributed[0].target.className == "FrameworkTestCase");
+        Expect.that(attributed[0].attribute == "FrameworkTest");
+        Expect.that(attributed[1].target.className == "FrameworkTestCase");
+        Expect.that(attributed[1].attribute == "FrameworkDataProvider");
+    }
+}

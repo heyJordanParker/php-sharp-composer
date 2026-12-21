@@ -1,0 +1,100 @@
+namespace Sharp.Analysis.Tests.Unit;
+
+import Sharp.Analysis.PHPVersion;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class PHPVersionTest
+{
+    [Test]
+    public void aPackedIdentifierIsDecoded()
+    {
+        const version = new PHPVersion(0x08_05_11);
+
+        Expect.that(version.id == 0x08_05_11);
+        Expect.that(version.major() == 8);
+        Expect.that(version.minor() == 5);
+        Expect.that(version.patch() == 17);
+        Expect.that(version.toString() == "8.5.17");
+    }
+
+    [Test]
+    public void partsArePackedForTheWire()
+    {
+        const version = PHPVersion.fromParts(8, 4, 2);
+
+        Expect.that(version.id == 0x08_04_02);
+        Expect.that(version.toString() == "8.4.2");
+    }
+
+    [Test]
+    public void semanticOrderingMatchesPackedOrdering()
+    {
+        Expect.that(PHPVersion.fromParts(8, 5).isAtLeast(PHPVersion.fromParts(8, 4, 255)));
+        Expect.that(!PHPVersion.fromParts(8, 4, 1).isAtLeast(PHPVersion.fromParts(8, 4, 2)));
+    }
+
+    [Test]
+    public void aNegativeIdentifierIsRejected()
+    {
+        Expect.throws<ArgumentException>(() => {
+            new PHPVersion(-1);
+        });
+    }
+
+    [Test]
+    public void anIdentifierLargerThanU32IsRejected()
+    {
+        Expect.throws<ArgumentException>(() => {
+            new PHPVersion(0x1_0000_0000);
+        });
+    }
+
+    [Test]
+    public void aNegativeMajorIsRejected()
+    {
+        Expect.throws<ArgumentException>(() => {
+            PHPVersion.fromParts(-1, 0, 0);
+        });
+    }
+
+    [Test]
+    public void aMajorOverflowIsRejected()
+    {
+        Expect.throws<ArgumentException>(() => {
+            PHPVersion.fromParts(65_536, 0, 0);
+        });
+    }
+
+    [Test]
+    public void aNegativeMinorIsRejected()
+    {
+        Expect.throws<ArgumentException>(() => {
+            PHPVersion.fromParts(8, -1, 0);
+        });
+    }
+
+    [Test]
+    public void aMinorOverflowIsRejected()
+    {
+        Expect.throws<ArgumentException>(() => {
+            PHPVersion.fromParts(8, 256, 0);
+        });
+    }
+
+    [Test]
+    public void aNegativePatchIsRejected()
+    {
+        Expect.throws<ArgumentException>(() => {
+            PHPVersion.fromParts(8, 5, -1);
+        });
+    }
+
+    [Test]
+    public void aPatchOverflowIsRejected()
+    {
+        Expect.throws<ArgumentException>(() => {
+            PHPVersion.fromParts(8, 5, 256);
+        });
+    }
+}

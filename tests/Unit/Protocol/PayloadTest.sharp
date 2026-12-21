@@ -1,0 +1,23 @@
+namespace Sharp.Analysis;
+
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class PayloadTest
+{
+    [Test]
+    public void eachFieldPacksAsMagoReadsIt()
+    {
+        const writer = new PayloadWriter();
+        writer.writeU8(7);
+        writer.writeU32(0x0405_0607);
+        writer.writeBoolean(true);
+        writer.writeBoolean(false);
+        writer.writeCount(["a", "b"]);
+        writer.writeBytes("by\x00tes");
+
+        Expect.that(
+            writer.finish() == "\x07\x04\x05\x06\x07\x01\x00\x00\x00\x00\x02\x00\x00\x00\x06by\x00tes",
+        );
+    }
+}

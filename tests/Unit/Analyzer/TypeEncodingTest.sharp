@@ -1,0 +1,57 @@
+namespace Sharp.Analysis;
+
+import Sharp.Analysis.Types.DerivedType;
+import Sharp.Analysis.Types.DerivedTypeKind;
+import Sharp.Analysis.Types.ListType;
+import Sharp.Analysis.Types.NamedObjectType;
+import Sharp.Analysis.Types.TypeFlags;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class TypeEncodingTest
+{
+    [Test]
+    public void aStructuredTypeUsesCompleteEncoding()
+    {
+        const type = Type.fromAtomic(new ListType(Type.string(), null, null, true)).withFlags(
+            new TypeFlags(possiblyUndefined: true),
+        );
+        const reader = new ValueReader(type.encode());
+
+        Expect.that(reader.readU8() == 20);
+        Expect.that(reader.readU16() == 1 << 4);
+        Expect.that(reader.readU32() == 1);
+        Expect.that(reader.readU8() == 5);
+        Expect.that(reader.readU8() == 1);
+        Expect.that(reader.readU16() == 0);
+        Expect.that(reader.readU32() == 1);
+        Expect.that(reader.readU8() == 1);
+        Expect.that(reader.readU8() == 7);
+        Expect.that(reader.readU8() == 0);
+        Expect.that(reader.readU8() == 0);
+        Expect.that(reader.readU8() == 0);
+        Expect.that(!reader.readBoolean());
+        Expect.that(!reader.readBoolean());
+        Expect.that(reader.readBoolean());
+        reader.finish();
+    }
+
+    [Test]
+    public void aMemberNameTypeEncodesAsAKeyOfItsClass()
+    {
+        const order = new NamedObjectType("App\\Order", null, null, false, false, null, false);
+        const type = Type.fromAtomic(new DerivedType(DerivedTypeKind.KeyOf, [Type.fromAtomic(order)]));
+        const reader = new ValueReader(type.encode());
+
+        Expect.that(reader.readU8() == 20);
+        Expect.that(reader.readU16() == 0);
+        Expect.that(reader.readU32() == 1);
+        Expect.that(reader.readU8() == 12);
+        Expect.that(reader.readU8() == 1);
+        Expect.that(reader.readU16() == 0);
+        Expect.that(reader.readU32() == 1);
+        Expect.that(reader.readU8() == 4);
+        Expect.that(reader.readU8() == 2);
+        Expect.that(reader.readBytes() == "App\\Order");
+    }
+}

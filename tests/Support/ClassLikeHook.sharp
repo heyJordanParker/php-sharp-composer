@@ -1,0 +1,12 @@
+namespace Sharp.Analysis.Analyzer;
+
+public final class ClassLikeHook : ClassLikeAnalysisHook
+{
+    public ClassLikeHook(
+        public List<ClassLikeTarget> targets { get; },
+    ) {}
+
+    public List<FileAnalysisRequirement> requirements => [];
+
+    public void analyze(NodeAnalysisContext context) {}
+}

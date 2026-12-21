@@ -1,0 +1,61 @@
+namespace Sharp.Analysis;
+
+import Sharp.Analysis.Reporting.Issue;
+import Sharp.Analysis.Reporting.Level;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class WorkerReductionContextTest
+{
+    [Test]
+    public void preservesOrderedPayloads()
+    {
+        const context = new WorkerReductionContext(["first", "", "third"], (level, code, issue) => {});
+
+        Expect.that(context.workerPayloads == ["first", "", "third"]);
+    }
+
+    [Test]
+    public void anExtensionRetainsItsWorkerReducer()
+    {
+        const reducer = new NoopReducer();
+
+        const extension = new Extension("acme/reducer", "Reducer", "1.0.0", workerReducer: reducer);
+
+        Expect.that(extension.workerReducer === reducer);
+    }
+
+    [Test]
+    public void aReducerReportsIssuesTheWorkerTakesOnce()
+    {
+        List<Level> levels = [];
+        List<string> codes = [];
+        List<Issue> issues = [];
+        const context = new WorkerReductionContext(["first"], (level, code, issue) => {
+            levels.add(level);
+            codes.add(code);
+            issues.add(issue);
+        });
+        const issue = Issue.at("This body repeats another.", new SourceLocation("src/Second.php", new Span(3, 9)));
+        context.report(Level.Error, "duplicate-body", issue);
+        context.report(Level.Warning, "near-duplicate", issue);
+
+        Expect.that(levels == [Level.Error, Level.Warning]);
+        Expect.that(codes == ["duplicate-body", "near-duplicate"]);
+        Expect.that(issues == [issue, issue]);
+    }
+
+    [Test]
+    public void aReducerIssueNeedsACode()
+    {
+        const refusal = Expect.throws<ArgumentException>(() => {
+            new WorkerReductionContext(["first"], (level, code, issue) => {}).report(
+                Level.Error,
+                "",
+                Issue.at("This body repeats another.", new SourceLocation("src/Second.php", new Span(3, 9))),
+            );
+        });
+
+        Expect.that(refusal.getMessage() == "A worker reducer issue code cannot be empty.");
+    }
+}

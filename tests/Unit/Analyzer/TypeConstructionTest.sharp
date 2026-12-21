@@ -1,0 +1,144 @@
+namespace Sharp.Analysis;
+
+import Sharp.Analysis.Types.ArrayKey;
+import Sharp.Analysis.Types.ArrayKeyKind;
+import Sharp.Analysis.Types.CallableType;
+import Sharp.Analysis.Types.FloatType;
+import Sharp.Analysis.Types.FloatTypeKind;
+import Sharp.Analysis.Types.FunctionLikeIdentifier;
+import Sharp.Analysis.Types.FunctionLikeKind;
+import Sharp.Analysis.Types.GenericParent;
+import Sharp.Analysis.Types.GenericParentKind;
+import Sharp.Analysis.Types.IntegerType;
+import Sharp.Analysis.Types.IntegerTypeKind;
+import Sharp.Analysis.Types.KeyedArrayType;
+import Sharp.Analysis.Types.ListElement;
+import Sharp.Analysis.Types.ListType;
+import Sharp.Analysis.Types.NamedObjectType;
+import Sharp.Analysis.Types.StringCasing;
+import Sharp.Analysis.Types.StringLiteralKind;
+import Sharp.Analysis.Types.StringType;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class TypeConstructionTest
+{
+    [Test]
+    public void aCallableParameterClosureThisTypeDecodesFromSnapshot()
+    {
+        const writer = new ValueWriter();
+        writer.writeU32(0);
+        writer.writeU16(0);
+        writer.writeLength(1);
+        writer.writeU8(2);
+        writer.writeU8(1);
+        writer.writeBoolean(false);
+        writer.writeBoolean(true);
+        writer.writeLength(1);
+        writer.writeBoolean(true);
+        writer.writeBytes("$callback");
+        writer.writeBoolean(false);
+        writer.writeBoolean(true);
+        writer.writeU32(1);
+        writer.writeU16(0);
+        writer.writeLength(1);
+        writer.writeU8(4);
+        writer.writeU8(2);
+        writer.writeBytes("ClosureCommand");
+        for (let index = 0; index < 11; index++) {
+            writer.writeBoolean(false);
+        }
+        writer.writeLength(0);
+
+        const decoded = TypeCodec.readComplete(new ValueReader(writer.finish()));
+        const callable = Expect.require(decoded.atomicTypes[0] as CallableType);
+        const signature = Expect.require(callable.signature);
+        const closureThisType = Expect.require(signature.parameters[0].closureThisType);
+
+        Expect.that(closureThisType.toString() == "ClosureCommand");
+    }
+
+    [Test]
+    public void invalidStructuredTypesFailBeforeEncoding()
+    {
+        List<Function<void()>> invalid = [
+            () => {
+                new IntegerType(IntegerTypeKind.Literal);
+            },
+            () => {
+                new IntegerType(IntegerTypeKind.Range, 2, 1);
+            },
+            () => {
+                new IntegerType(IntegerTypeKind.General, 0);
+            },
+            () => {
+                new FloatType(FloatTypeKind.Literal);
+            },
+            () => {
+                new FloatType(FloatTypeKind.General, 1.0);
+            },
+            () => {
+                new StringType(StringLiteralKind.Value, null, false, false, false, false, StringCasing.Unspecified);
+            },
+            () => {
+                new ArrayKey(ArrayKeyKind.Integer, "1");
+            },
+            () => {
+                new ArrayKey(ArrayKeyKind.ClassLikeConstant, "Example", "");
+            },
+            () => {
+                new CallableType(null, null);
+            },
+            () => {
+                new KeyedArrayType(null, Type.int(), null, false);
+            },
+            () => {
+                new ListElement(-1, false, Type.mixed());
+            },
+            () => {
+                new ListType(Type.mixed(), null, -1, false);
+            },
+            () => {
+                new NamedObjectType("", null, null, false, false, null, false);
+            },
+            () => {
+                new FunctionLikeIdentifier(FunctionLikeKind.Method, "run");
+            },
+            () => {
+                new FunctionLikeIdentifier(FunctionLikeKind.Function, "run", "Example");
+            },
+            () => {
+                new FunctionLikeIdentifier(FunctionLikeKind.Function, "run", exactNames: true);
+            },
+            () => {
+                new FunctionLikeIdentifier(FunctionLikeKind.Method, "run", "Example", sharp: true);
+            },
+            () => {
+                new GenericParent(GenericParentKind.ClassLike, "");
+            },
+            () => {
+                new GenericParent(GenericParentKind.ClassLike, "Example", "run");
+            },
+            () => {
+                new GenericParent(GenericParentKind.FunctionLike, "run");
+            },
+            () => {
+                new GenericParent(GenericParentKind.FunctionLike, "Example", "");
+            },
+        ];
+
+        for (const construct of invalid) {
+            const refusal = Expect.throws<ArgumentException>(construct);
+            Expect.that(refusal.getMessage() != "");
+        }
+    }
+
+    [Test]
+    public void aGlobalFunctionGenericParentAllowsAnEmptyClassComponent()
+    {
+        const parent = new GenericParent(GenericParentKind.FunctionLike, "", "run");
+
+        Expect.that(parent.name == "");
+        Expect.that(parent.member == "run");
+    }
+}

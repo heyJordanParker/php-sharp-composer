@@ -25,6 +25,11 @@
             "autoload.php"
         ]
     },
+    "autoload-dev": {
+        "psr-4": {
+            "Sharp\\Analysis\\Tests\\": "tests/"
+        }
+    },
     "config": {
         "vendor-dir": "../build/php-sharp-composer/vendor",
         "lock": false

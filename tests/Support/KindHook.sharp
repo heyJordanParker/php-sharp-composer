@@ -1,0 +1,16 @@
+namespace Sharp.Analysis.Analyzer;
+
+import Sharp.Analysis.Syntax.NodeKind;
+
+public final class KindHook : NodeAnalysisHook
+{
+    public KindHook(
+        private NodeKind target,
+    ) {}
+
+    public List<NodeKind> targets => [this.target];
+
+    public List<FileAnalysisRequirement> requirements => [];
+
+    public void analyze(NodeAnalysisContext context) {}
+}

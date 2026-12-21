@@ -1,0 +1,8 @@
+namespace Sharp.Analysis;
+
+public final class NoopReducer : WorkerReducer
+{
+    public string collect() => "";
+
+    public void reduce(WorkerReductionContext context) {}
+}

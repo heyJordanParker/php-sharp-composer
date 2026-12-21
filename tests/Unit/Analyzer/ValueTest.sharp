@@ -1,0 +1,150 @@
+namespace Sharp.Analysis.Analyzer;
+
+import Sharp.Analysis.Span;
+import Sharp.Analysis.Type;
+import Sharp.Analysis.Types.ClassLikeStringType;
+import Sharp.Analysis.Types.ClassLikeStringVariant;
+import Sharp.Analysis.Types.FunctionLikeIdentifier;
+import Sharp.Analysis.Types.FunctionLikeKind;
+import Sharp.Analysis.Types.ScalarType;
+import Sharp.Analysis.Types.ScalarTypeKind;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class ValueTest
+{
+    [Test]
+    public void anInvalidSpanIsRejected()
+    {
+        Expect.throws<ArgumentException>(() => {
+            new Span(2, 1);
+        });
+    }
+
+    [Test]
+    public void analyzerValuesRetainTheirData()
+    {
+        const plugin = new PluginDefinition("demo", "Demo", "Demo analyzer plugin.", ["example"]);
+
+        Expect.that(plugin.aliases == ["example"]);
+        Expect.that(FunctionTarget.exact("demo").value == "demo");
+        Expect.that(ClassTarget.exact("Model").className == "Model");
+        Expect.that(ClassLikeTarget.descendantsOf("FrameworkTestCase").ancestor == "FrameworkTestCase");
+        Expect.that(ClassTarget.any().className == "*");
+        Expect.that(MethodTarget.anyClass("create").className == "*");
+        Expect.that(PropertyTarget.allProperties("Model").property == "*");
+        const entryPoint = new AttributedEntryPoint("FrameworkTestCase", "FrameworkTest");
+        Expect.that(entryPoint.target.className == "FrameworkTestCase");
+        Expect.that(entryPoint.attribute == "FrameworkTest");
+
+        const method = new FunctionLikeIdentifier(FunctionLikeKind.Method, "run", "Job");
+        Expect.that(method.equals(new FunctionLikeIdentifier(FunctionLikeKind.Method, "RUN", "job")));
+        Expect.that(!method.equals(new FunctionLikeIdentifier(FunctionLikeKind.Method, "stop", "Job")));
+
+        const property = new PropertyType(Type.string(), Type.int());
+        Expect.that(Expect.require(property.readType).toString() == "string");
+        Expect.that(Expect.require(property.writeType).toString() == "int");
+    }
+
+    [Test]
+    public void aMethodOfAClassWithExactNamesEqualsOnlyItsDeclaredName()
+    {
+        const total = new FunctionLikeIdentifier(FunctionLikeKind.Method, "total", "Demo\\Box", true, true);
+
+        Expect.that(total.equals(new FunctionLikeIdentifier(FunctionLikeKind.Method, "total", "Demo\\Box")));
+        Expect.that(!total.equals(new FunctionLikeIdentifier(FunctionLikeKind.Method, "Total", "Demo\\Box", true, true)));
+        Expect.that(!new FunctionLikeIdentifier(FunctionLikeKind.Method, "Total", "Demo\\Box").equals(total));
+        Expect.that(!total.equals(new FunctionLikeIdentifier(FunctionLikeKind.Method, "total", "Demo\\BOX")));
+
+        const synced = new FunctionLikeIdentifier(FunctionLikeKind.Method, "syncedId", "Room", exactNames: true);
+        Expect.that(synced.equals(new FunctionLikeIdentifier(FunctionLikeKind.Method, "syncedId", "room")));
+        Expect.that(!synced.equals(new FunctionLikeIdentifier(FunctionLikeKind.Method, "syncedid", "Room")));
+    }
+
+    [Test]
+    public void onlyAMethodCarriesItsClassRule()
+    {
+        Expect.throws<ArgumentException>(() => {
+            new FunctionLikeIdentifier(FunctionLikeKind.Function, "total", exactNames: true);
+        });
+    }
+
+    [Test]
+    public void aPhpSharpClassHasExactNames()
+    {
+        Expect.throws<ArgumentException>(() => {
+            new FunctionLikeIdentifier(FunctionLikeKind.Method, "total", "Demo\\Box", sharp: true);
+        });
+    }
+
+    [Test]
+    public void aPropertyTypeRequiresAtLeastOneAccessType()
+    {
+        Expect.throws<ArgumentException>(() => {
+            new PropertyType();
+        });
+    }
+
+    [Test]
+    public void aPropertyTargetRejectsDollarPrefixedNames()
+    {
+        Expect.throws<ArgumentException>(() => {
+            PropertyTarget.exact("Model", "$name");
+        });
+    }
+
+    [Test]
+    public void aClassTargetRejectsEmbeddedWildcards()
+    {
+        Expect.throws<ArgumentException>(() => {
+            new ClassTarget("App\\*\\Model");
+        });
+    }
+
+    [Test]
+    public void aClassLikeTargetRejectsInvalidAncestors()
+    {
+        Expect.throws<ArgumentException>(() => {
+            ClassLikeTarget.descendantsOf("App\\Invalid-Class");
+        });
+    }
+
+    [Test]
+    public void anAttributedEntryPointRejectsAnEmptyAttribute()
+    {
+        Expect.throws<ArgumentException>(() => {
+            new AttributedEntryPoint("FrameworkTestCase", "");
+        });
+    }
+
+    [Test]
+    public void typeFactoriesBuildExpectedTypes()
+    {
+        Expect.that(Type.namedObject("Box", Type.string()).toString() == "Box<string>");
+        Expect.that(Type.union(Type.string(), Type.null()).toString() == "string|null");
+        Expect.that(Type.nonNegativeInt().toString() == "non-negative-int");
+        Expect.that(Type.nonEmptyString().toString() == "non-empty-string");
+        Expect.that(Type.literalInt(-42).toString() == "int(-42)");
+    }
+
+    [Test]
+    public void literalValuesCanBeReadWithoutInspectingAtomicTypes()
+    {
+        const classString = Type.fromAtomics(
+            new ScalarType(
+                ScalarTypeKind.ClassLikeString,
+                new ClassLikeStringType(ClassLikeStringVariant.Literal, literal: "App\\Example"),
+            ),
+        );
+
+        Expect.that(Type.literalInt(-42).literalIntValue == -42);
+        Expect.that(Type.literalString("value").literalStringValue == "value");
+        Expect.that(Type.true().literalBoolValue == true);
+        Expect.that(Type.false().literalBoolValue == false);
+        Expect.that(classString.literalStringValue == "App\\Example");
+        Expect.that(classString.literalClassStringValue == "App\\Example");
+        Expect.that(Type.literalString("App\\Example").literalClassStringValue == null);
+        Expect.that(Type.string().literalStringValue == null);
+        Expect.that(Type.bool().literalBoolValue == null);
+    }
+}

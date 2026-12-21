@@ -1,0 +1,12 @@
+namespace Sharp.Analysis.Analyzer;
+
+public final class MethodHook : MethodCallAnalysisHook
+{
+    public MethodHook(
+        public List<MethodTarget> targets { get; },
+    ) {}
+
+    public List<FileAnalysisRequirement> requirements => [];
+
+    public void analyze(NodeAnalysisContext context) {}
+}

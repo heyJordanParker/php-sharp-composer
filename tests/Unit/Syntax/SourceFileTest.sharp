@@ -1,0 +1,25 @@
+namespace Sharp.Analysis;
+
+import Sharp.Analysis.Syntax.NodeKind;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class SourceFileTest
+{
+    [Test]
+    public void aSnapshotWhoseNodeRecordsEndEarlyIsRefused()
+    {
+        const noNode = 4_294_967_295;
+        const nodes = global.pack("nNNNNN", 0, 0, 10, noNode, noNode, noNode);
+
+        Expect.throws<ProtocolViolationException>(() => {
+            SourceFileCodec.readValues(
+                new ValueReader([0, 2, nodes]),
+                PHPVersion.fromParts(8, 4),
+                [NodeKind.Program],
+                "a.php",
+                "",
+            );
+        });
+    }
+}

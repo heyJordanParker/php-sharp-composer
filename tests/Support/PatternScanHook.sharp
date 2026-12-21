@@ -1,0 +1,12 @@
+namespace Sharp.Analysis.Analyzer;
+
+public final class PatternScanHook : CodebaseScanHook
+{
+    public PatternScanHook(
+        private string pattern,
+    ) {}
+
+    public List<string> targets => [this.pattern];
+
+    public void scan(CodebaseScanContext context) {}
+}
