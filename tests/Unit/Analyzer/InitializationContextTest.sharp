@@ -19,12 +19,11 @@ public final class InitializationContextTest
         ]);
 
         Expect.that(
-            stubs.stubs
-                == [
-                    "first.php": "<?php class First {}",
-                    "second.php": "<?php class Second {}",
-                    "third.php": "<?php class Third {}",
-                ],
+            stubs.stubs == [
+                "first.php": "<?php class First {}",
+                "second.php": "<?php class Second {}",
+                "third.php": "<?php class Third {}",
+            ],
         );
         Expect.that(stubs.stubs.keys() == ["first.php", "second.php", "third.php"]);
     }

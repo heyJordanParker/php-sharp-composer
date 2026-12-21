@@ -52,7 +52,9 @@ public final class ValueTest
         const total = new FunctionLikeIdentifier(FunctionLikeKind.Method, "total", "Demo\\Box", true, true);
 
         Expect.that(total.equals(new FunctionLikeIdentifier(FunctionLikeKind.Method, "total", "Demo\\Box")));
-        Expect.that(!total.equals(new FunctionLikeIdentifier(FunctionLikeKind.Method, "Total", "Demo\\Box", true, true)));
+        Expect.that(!total.equals(
+            new FunctionLikeIdentifier(FunctionLikeKind.Method, "Total", "Demo\\Box", true, true),
+        ));
         Expect.that(!new FunctionLikeIdentifier(FunctionLikeKind.Method, "Total", "Demo\\Box").equals(total));
         Expect.that(!total.equals(new FunctionLikeIdentifier(FunctionLikeKind.Method, "total", "Demo\\BOX")));
 
@@ -130,12 +132,13 @@ public final class ValueTest
     [Test]
     public void literalValuesCanBeReadWithoutInspectingAtomicTypes()
     {
-        const classString = Type.fromAtomics(
-            new ScalarType(
-                ScalarTypeKind.ClassLikeString,
-                new ClassLikeStringType(ClassLikeStringVariant.Literal, literal: "App\\Example"),
-            ),
-        );
+        const classString =
+            Type.fromAtomics(
+                new ScalarType(
+                    ScalarTypeKind.ClassLikeString,
+                    new ClassLikeStringType(ClassLikeStringVariant.Literal, literal: "App\\Example"),
+                ),
+            );
 
         Expect.that(Type.literalInt(-42).literalIntValue == -42);
         Expect.that(Type.literalString("value").literalStringValue == "value");

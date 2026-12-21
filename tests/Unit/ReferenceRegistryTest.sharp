@@ -10,11 +10,12 @@ public final class ReferenceRegistryTest
     public void referencesAreCollectedWithoutLosingTheirKinds()
     {
         List<Any?> references = [];
-        const registry = new ReferenceRegistry((source, target, kind) => {
-            references.add(source);
-            references.add(target);
-            references.add(kind);
-        });
+        const registry =
+            new ReferenceRegistry((source, target, kind) => {
+                references.add(source);
+                references.add(target);
+                references.add(kind);
+            });
         const method = new MemberIdentifier("App\\Controller", "index");
         const property = new MemberIdentifier("App\\Controller", "$state");
         const overridden = new MemberIdentifier("App\\BaseController", "index");
@@ -28,29 +29,30 @@ public final class ReferenceRegistryTest
         registry.addOverriddenMember(method, overridden);
         registry.addFunctionLikeReturn(method, "load_controller");
 
-        List<Any?> expected = [
-            "Symfony\\Kernel",
-            method,
-            ReferenceKind.Body,
-            method,
-            "Symfony\\Request",
-            ReferenceKind.Signature,
-            file,
-            method,
-            ReferenceKind.Body,
-            method,
-            property,
-            ReferenceKind.PropertyRead,
-            "Doctrine\\Hydrator",
-            property,
-            ReferenceKind.PropertyWrite,
-            method,
-            overridden,
-            ReferenceKind.OverriddenMember,
-            method,
-            "load_controller",
-            ReferenceKind.FunctionLikeReturn,
-        ];
+        List<Any?> expected =
+            [
+                "Symfony\\Kernel",
+                method,
+                ReferenceKind.Body,
+                method,
+                "Symfony\\Request",
+                ReferenceKind.Signature,
+                file,
+                method,
+                ReferenceKind.Body,
+                method,
+                property,
+                ReferenceKind.PropertyRead,
+                "Doctrine\\Hydrator",
+                property,
+                ReferenceKind.PropertyWrite,
+                method,
+                overridden,
+                ReferenceKind.OverriddenMember,
+                method,
+                "load_controller",
+                ReferenceKind.FunctionLikeReturn,
+            ];
         Expect.that(references == expected);
     }
 

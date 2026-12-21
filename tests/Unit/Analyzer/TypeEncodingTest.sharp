@@ -13,9 +13,10 @@ public final class TypeEncodingTest
     [Test]
     public void aStructuredTypeUsesCompleteEncoding()
     {
-        const type = Type.fromAtomic(new ListType(Type.string(), null, null, true)).withFlags(
-            new TypeFlags(possiblyUndefined: true),
-        );
+        const type =
+            Type.fromAtomic(new ListType(Type.string(), null, null, true)).withFlags(
+                new TypeFlags(possiblyUndefined: true),
+            );
         const reader = new ValueReader(type.encode());
 
         Expect.that(reader.readU8() == 20);

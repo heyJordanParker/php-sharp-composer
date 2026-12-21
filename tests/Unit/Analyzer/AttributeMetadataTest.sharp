@@ -14,14 +14,8 @@ public final class AttributeMetadataTest
     public void argumentsCanBeReadByPositionOrName()
     {
         const location = new SourceLocation("example.php", new Span(10, 20));
-        const positional = new AttributeArgumentMetadata(
-            null,
-            location,
-            null,
-            location,
-            Type.literalString("provider"),
-            null,
-        );
+        const positional =
+            new AttributeArgumentMetadata(null, location, null, location, Type.literalString("provider"), null);
         const named = new AttributeArgumentMetadata("enabled", location, location, location, Type.false(), null);
         const attribute = new AttributeMetadata("Example", location, [positional, named]);
 
@@ -36,40 +30,37 @@ public final class AttributeMetadataTest
     public void argumentsEvaluateAsReflectionDoes()
     {
         const location = new SourceLocation("example.php", new Span(10, 20));
-        const list = new ConstantExpression(
-            ConstantExpressionKind.Array,
-            items: [
+        const list = new ConstantExpression(ConstantExpressionKind.Array, items: [
                 [null, AttributeMetadataTest.literal("first")],
                 [AttributeMetadataTest.literal(1), AttributeMetadataTest.literal(1.5)],
                 [
                     new ConstantExpression(ConstantExpressionKind.Constant, "PHP_INT_MAX"),
                     AttributeMetadataTest.literal(null),
                 ],
-            ],
-        );
+            ]);
         const attribute = new AttributeMetadata(AttributeMetadataTest.FIXTURE, location, [
-            new AttributeArgumentMetadata(null, location, null, location, null, list),
-            new AttributeArgumentMetadata(
-                "flags",
-                location,
-                location,
-                location,
-                null,
-                new ConstantExpression(
-                    ConstantExpressionKind.ClassConstant,
-                    AttributeMetadataTest.FIXTURE,
-                    "FLAGS",
+                new AttributeArgumentMetadata(null, location, null, location, null, list),
+                new AttributeArgumentMetadata(
+                    "flags",
+                    location,
+                    location,
+                    location,
+                    null,
+                    new ConstantExpression(
+                        ConstantExpressionKind.ClassConstant,
+                        AttributeMetadataTest.FIXTURE,
+                        "FLAGS",
+                    ),
                 ),
-            ),
-            new AttributeArgumentMetadata(
-                "iteratorClass",
-                location,
-                location,
-                location,
-                null,
-                new ConstantExpression(ConstantExpressionKind.ClassName, "Iterator"),
-            ),
-        ]);
+                new AttributeArgumentMetadata(
+                    "iteratorClass",
+                    location,
+                    location,
+                    location,
+                    null,
+                    new ConstantExpression(ConstantExpressionKind.ClassName, "Iterator"),
+                ),
+            ]);
 
         const arguments = attribute.evaluateArguments();
 
@@ -82,19 +73,15 @@ public final class AttributeMetadataTest
     [Test]
     public void aNestedNewEvaluatesToTheInstance()
     {
-        const nested = new ConstantExpression(
-            ConstantExpressionKind.New,
-            AttributeMetadataTest.FIXTURE,
-            arguments: [
+        const nested = new ConstantExpression(ConstantExpressionKind.New, AttributeMetadataTest.FIXTURE, arguments: [
                 [
                     null,
-                    new ConstantExpression(
-                        ConstantExpressionKind.Array,
-                        items: [[null, AttributeMetadataTest.literal(true)]],
-                    ),
+                    new ConstantExpression(ConstantExpressionKind.Array, items: [[
+                        null,
+                        AttributeMetadataTest.literal(true),
+                    ]]),
                 ],
-            ],
-        );
+            ]);
 
         const instance = Expect.require(nested.evaluate() as AttributeFixture);
 
@@ -106,27 +93,27 @@ public final class AttributeMetadataTest
     {
         const location = new SourceLocation("example.php", new Span(10, 20));
         const attribute = new AttributeMetadata(AttributeMetadataTest.FIXTURE, location, [
-            new AttributeArgumentMetadata(
-                "flags",
-                location,
-                location,
-                location,
-                null,
-                new ConstantExpression(
-                    ConstantExpressionKind.ClassConstant,
-                    AttributeMetadataTest.FIXTURE,
-                    "FLAGS",
+                new AttributeArgumentMetadata(
+                    "flags",
+                    location,
+                    location,
+                    location,
+                    null,
+                    new ConstantExpression(
+                        ConstantExpressionKind.ClassConstant,
+                        AttributeMetadataTest.FIXTURE,
+                        "FLAGS",
+                    ),
                 ),
-            ),
-            new AttributeArgumentMetadata(
-                "iteratorClass",
-                location,
-                location,
-                location,
-                null,
-                new ConstantExpression(ConstantExpressionKind.ClassName, "Iterator"),
-            ),
-        ]);
+                new AttributeArgumentMetadata(
+                    "iteratorClass",
+                    location,
+                    location,
+                    location,
+                    null,
+                    new ConstantExpression(ConstantExpressionKind.ClassName, "Iterator"),
+                ),
+            ]);
 
         const instance = Expect.require(attribute.newInstance() as AttributeFixture);
 
@@ -139,19 +126,20 @@ public final class AttributeMetadataTest
     {
         const location = new SourceLocation("example.php", new Span(10, 20));
         const unsupported = new AttributeMetadata("Example", location, [
-            new AttributeArgumentMetadata(
-                null,
-                location,
-                null,
-                location,
-                null,
-                new ConstantExpression(ConstantExpressionKind.Unsupported, location: location),
-            ),
-        ]);
+                new AttributeArgumentMetadata(
+                    null,
+                    location,
+                    null,
+                    location,
+                    null,
+                    new ConstantExpression(ConstantExpressionKind.Unsupported, location: location),
+                ),
+            ]);
 
-        const refusal = Expect.throws<InvalidOperationException>(() => {
-            unsupported.evaluateArguments();
-        });
+        const refusal =
+            Expect.throws<InvalidOperationException>(() => {
+                unsupported.evaluateArguments();
+            });
 
         Expect.that(refusal.getMessage().contains("not a constant expression Mago evaluates"));
     }
@@ -161,12 +149,13 @@ public final class AttributeMetadataTest
     {
         const location = new SourceLocation("example.php", new Span(10, 20));
         const placeholder = new AttributeMetadata("Example", location, [
-            new AttributeArgumentMetadata(null, location, null, null, null, null),
-        ]);
+                new AttributeArgumentMetadata(null, location, null, null, null, null),
+            ]);
 
-        const refusal = Expect.throws<InvalidOperationException>(() => {
-            placeholder.evaluateArguments();
-        });
+        const refusal =
+            Expect.throws<InvalidOperationException>(() => {
+                placeholder.evaluateArguments();
+            });
 
         Expect.that(refusal.getMessage().contains("is a placeholder"));
     }
@@ -177,9 +166,10 @@ public final class AttributeMetadataTest
         const location = new SourceLocation("app/Shop/NotFoundException.sharp", new Span(141, 152));
         const unsupported = new ConstantExpression(ConstantExpressionKind.Unsupported, location: location);
 
-        const refusal = Expect.throws<InvalidOperationException>(() => {
-            unsupported.evaluate();
-        });
+        const refusal =
+            Expect.throws<InvalidOperationException>(() => {
+                unsupported.evaluate();
+            });
 
         Expect.that(refusal.getMessage() == "The expression is not a constant expression Mago evaluates.");
     }

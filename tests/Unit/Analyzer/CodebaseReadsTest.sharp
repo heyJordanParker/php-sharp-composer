@@ -21,9 +21,7 @@ public final class CodebaseReadsTest
         const other = new CodebaseReads();
         other.record(1, 0, "App\\Order");
 
-        Expect.that(
-            CodebaseReadsTest.reads(together) == ["1,0,App\\Order", "1,0,App\\Line", "3,0,LIMIT"],
-        );
+        Expect.that(CodebaseReadsTest.reads(together) == ["1,0,App\\Order", "1,0,App\\Line", "3,0,LIMIT"]);
         Expect.that(CodebaseReadsTest.reads(apart) == CodebaseReadsTest.reads(together));
         Expect.that(apart.key() == together.key());
         Expect.that(other.key() != together.key());
@@ -42,8 +40,10 @@ public final class CodebaseReadsTest
         codebase.property("App\\Order", "id");
 
         Expect.that(
-            CodebaseReadsTest.reads(reads)
-                == [`${AnalyzerProtocol.GET_METHODS},0,App\\Order\x00total`, `${AnalyzerProtocol.GET_PROPERTIES},0,App\\Order\x00id`],
+            CodebaseReadsTest.reads(reads) == [
+                `${AnalyzerProtocol.GET_METHODS},0,App\\Order\x00total`,
+                `${AnalyzerProtocol.GET_PROPERTIES},0,App\\Order\x00id`,
+            ],
         );
     }
 

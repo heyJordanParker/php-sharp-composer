@@ -16,8 +16,6 @@ public final class PayloadTest
         writer.writeCount(["a", "b"]);
         writer.writeBytes("by\x00tes");
 
-        Expect.that(
-            writer.finish() == "\x07\x04\x05\x06\x07\x01\x00\x00\x00\x00\x02\x00\x00\x00\x06by\x00tes",
-        );
+        Expect.that(writer.finish() == "\x07\x04\x05\x06\x07\x01\x00\x00\x00\x00\x02\x00\x00\x00\x06by\x00tes");
     }
 }

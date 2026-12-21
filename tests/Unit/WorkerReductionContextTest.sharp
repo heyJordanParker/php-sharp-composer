@@ -31,11 +31,12 @@ public final class WorkerReductionContextTest
         List<Level> levels = [];
         List<string> codes = [];
         List<Issue> issues = [];
-        const context = new WorkerReductionContext(["first"], (level, code, issue) => {
-            levels.add(level);
-            codes.add(code);
-            issues.add(issue);
-        });
+        const context =
+            new WorkerReductionContext(["first"], (level, code, issue) => {
+                levels.add(level);
+                codes.add(code);
+                issues.add(issue);
+            });
         const issue = Issue.at("This body repeats another.", new SourceLocation("src/Second.php", new Span(3, 9)));
         context.report(Level.Error, "duplicate-body", issue);
         context.report(Level.Warning, "near-duplicate", issue);
@@ -48,13 +49,14 @@ public final class WorkerReductionContextTest
     [Test]
     public void aReducerIssueNeedsACode()
     {
-        const refusal = Expect.throws<ArgumentException>(() => {
-            new WorkerReductionContext(["first"], (level, code, issue) => {}).report(
-                Level.Error,
-                "",
-                Issue.at("This body repeats another.", new SourceLocation("src/Second.php", new Span(3, 9))),
-            );
-        });
+        const refusal =
+            Expect.throws<ArgumentException>(() => {
+                new WorkerReductionContext(["first"], (level, code, issue) => {}).report(
+                    Level.Error,
+                    "",
+                    Issue.at("This body repeats another.", new SourceLocation("src/Second.php", new Span(3, 9))),
+                );
+            });
 
         Expect.that(refusal.getMessage() == "A worker reducer issue code cannot be empty.");
     }

@@ -26,10 +26,11 @@ public final class AssertionTest
     {
         const simple = new SimpleAssertion(SimpleAssertionKind.Truthy);
         const type = new TypeAssertion(TypeAssertionKind.IsType, Type.string());
-        const key = new ArrayKeyAssertion(
-            ArrayKeyAssertionKind.HasNonnullEntryForKey,
-            new ArrayKey(ArrayKeyKind.String, "name"),
-        );
+        const key =
+            new ArrayKeyAssertion(
+                ArrayKeyAssertionKind.HasNonnullEntryForKey,
+                new ArrayKey(ArrayKeyKind.String, "name"),
+            );
         const integer = new IntegerAssertion(IntegerAssertionKind.IsGreaterThan, -1);
         const length = new IntegerAssertion(IntegerAssertionKind.StringLengthGreaterThanOrEqual, 1);
         const variable = new VariableAssertion(VariableAssertionKind.IsLessThan, "$limit");
@@ -64,15 +65,18 @@ public final class AssertionTest
     public void invocationAssertionsRetainImmediateAndConditionalFacts()
     {
         const string = new TypeAssertion(TypeAssertionKind.IsType, Type.string());
-        const assertions = new InvocationAssertions(
-            assertions: ["$value": [string]],
-            ifTrueAssertions: ["$truthy": [new SimpleAssertion(SimpleAssertionKind.Truthy)]],
-            ifFalseAssertions: ["$falsy": [new SimpleAssertion(SimpleAssertionKind.Falsy)]],
-        );
+        const assertions =
+            new InvocationAssertions(
+                assertions: ["$value" : [string]],
+                ifTrueAssertions: ["$truthy" : [new SimpleAssertion(SimpleAssertionKind.Truthy)]],
+                ifFalseAssertions: ["$falsy" : [new SimpleAssertion(SimpleAssertionKind.Falsy)]],
+            );
 
         Expect.that(assertions.assertions.count() == 1);
         Expect.that((assertions.assertions.get("$value") ?? []).count() == 1);
-        Expect.that((assertions.assertions.get("$value") ?? [])[0] is TypeAssertion first && first.type.toString() == "string");
+        Expect.that(
+            (assertions.assertions.get("$value") ?? [])[0] is TypeAssertion first && first.type.toString() == "string",
+        );
         Expect.that(!assertions.isEmpty());
     }
 
@@ -90,7 +94,7 @@ public final class AssertionTest
     public void invocationAssertionsRejectEmptyFactLists()
     {
         Expect.throws<ArgumentException>(() => {
-            new InvocationAssertions(assertions: ["$value": []]);
+            new InvocationAssertions(assertions: ["$value" : []]);
         });
     }
 }

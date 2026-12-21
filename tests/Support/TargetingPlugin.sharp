@@ -7,7 +7,11 @@ public final class TargetingPlugin : Plugin
         private List<ClassLikeTarget> classLikes,
     ) {}
 
-    public PluginDefinition definition => new PluginDefinition("twins", "Twins", "Hooks names that differ only in case.");
+    public PluginDefinition definition => new PluginDefinition(
+        "twins",
+        "Twins",
+        "Hooks names that differ only in case.",
+    );
 
     public void register(PluginRegistry registry)
     {

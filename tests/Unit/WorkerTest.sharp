@@ -13,9 +13,10 @@ public final class WorkerTest
     [Test]
     public void extensionIdentifiersAreCaseInsensitive()
     {
-        const refusal = Expect.throws<ArgumentException>(() => {
-            new Worker(new Extension("Acme/Tools", "Acme", "1.0.0"), new Extension("acme/tools", "Acme", "2.0.0"));
-        });
+        const refusal =
+            Expect.throws<ArgumentException>(() => {
+                new Worker(new Extension("Acme/Tools", "Acme", "1.0.0"), new Extension("acme/tools", "Acme", "2.0.0"));
+            });
 
         Expect.that(refusal.getMessage().contains("registered more than once"));
     }
@@ -23,26 +24,14 @@ public final class WorkerTest
     [Test]
     public void pluginAliasesAreUniqueAcrossExtensions()
     {
-        const refusal = Expect.throws<ArgumentException>(() => {
-            new Worker(
-                new Extension(
-                    "acme/first",
-                    "First",
-                    "1.0.0",
-                    analyzerPlugins: [
-                        new HookingPlugin(new PluginDefinition("first", "First", "First plugin.", ["shared"])),
-                    ],
-                ),
-                new Extension(
-                    "acme/second",
-                    "Second",
-                    "1.0.0",
-                    analyzerPlugins: [
-                        new HookingPlugin(new PluginDefinition("second", "Second", "Second plugin.", ["SHARED"])),
-                    ],
-                ),
-            );
-        });
+        const refusal =
+            Expect.throws<ArgumentException>(() => {
+                new Worker(new Extension("acme/first", "First", "1.0.0", analyzerPlugins: [
+                    new HookingPlugin(new PluginDefinition("first", "First", "First plugin.", ["shared"])),
+                ]), new Extension("acme/second", "Second", "1.0.0", analyzerPlugins: [
+                    new HookingPlugin(new PluginDefinition("second", "Second", "Second plugin.", ["SHARED"])),
+                ]));
+            });
 
         Expect.that(refusal.getMessage().contains("selector `SHARED` is shared by plugins `first` and `second`"));
     }
@@ -50,19 +39,12 @@ public final class WorkerTest
     [Test]
     public void aHookTargetsTwoNamesThatDifferOnlyInCase()
     {
-        const worker = new Worker(
-            new Extension(
-                "acme/twins",
-                "Twins",
-                "1.0.0",
-                analyzerPlugins: [
-                    new TargetingPlugin(
-                        [MethodTarget.exact("Demo\\Box", "open"), MethodTarget.exact("Demo\\Box", "Open")],
-                        [ClassLikeTarget.descendantsOf("Demo\\Order"), ClassLikeTarget.descendantsOf("Demo\\ORDER")],
-                    ),
-                ],
-            ),
-        );
+        const worker = new Worker(new Extension("acme/twins", "Twins", "1.0.0", analyzerPlugins: [
+                new TargetingPlugin([
+                    MethodTarget.exact("Demo\\Box", "open"),
+                    MethodTarget.exact("Demo\\Box", "Open"),
+                ], [ClassLikeTarget.descendantsOf("Demo\\Order"), ClassLikeTarget.descendantsOf("Demo\\ORDER")]),
+            ]));
 
         Expect.that(Expect.require(worker) === worker);
     }
@@ -70,25 +52,19 @@ public final class WorkerTest
     [Test]
     public void aHookTargetingOneNameTwiceIsRefused()
     {
-        const refusal = Expect.throws<ArgumentException>(() => {
-            new Worker(
-                new Extension(
-                    "acme/twins",
-                    "Twins",
-                    "1.0.0",
-                    analyzerPlugins: [
-                        new TargetingPlugin(
-                            [MethodTarget.exact("Demo\\Box", "open"), MethodTarget.exact("Demo\\Box", "open")],
-                            [ClassLikeTarget.descendantsOf("Demo\\Order")],
-                        ),
-                    ],
-                ),
-            );
-        });
+        const refusal =
+            Expect.throws<ArgumentException>(() => {
+                new Worker(new Extension("acme/twins", "Twins", "1.0.0", analyzerPlugins: [
+                    new TargetingPlugin([
+                        MethodTarget.exact("Demo\\Box", "open"),
+                        MethodTarget.exact("Demo\\Box", "open"),
+                    ], [ClassLikeTarget.descendantsOf("Demo\\Order")]),
+                ]));
+            });
 
         Expect.that(
             refusal.getMessage()
-                == "A analyzer method-call analysis hook in `twins` targets `Demo\\Box::open` more than once.",
+            == "A analyzer method-call analysis hook in `twins` targets `Demo\\Box::open` more than once.",
         );
     }
 }

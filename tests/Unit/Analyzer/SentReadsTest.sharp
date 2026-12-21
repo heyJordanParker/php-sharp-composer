@@ -13,7 +13,9 @@ public final class SentReadsTest
 
         Expect.that(SentReadsTest.written(sent, 7, order) == [0, true, 1, 1, 0, "App\\Order"]);
         Expect.that(SentReadsTest.written(sent, 7, SentReadsTest.reads("App\\Order")) == [0, false]);
-        Expect.that(SentReadsTest.written(sent, 7, SentReadsTest.reads("App\\Line")) == [1, true, 1, 1, 0, "App\\Line"]);
+        Expect.that(
+            SentReadsTest.written(sent, 7, SentReadsTest.reads("App\\Line")) == [1, true, 1, 1, 0, "App\\Line"],
+        );
         Expect.that(SentReadsTest.written(sent, 8, order) == [2, true, 1, 1, 0, "App\\Order"]);
         Expect.that(SentReadsTest.written(sent, 8, order) == [2, false]);
     }

@@ -11,13 +11,8 @@ public final class EffectiveCallableSignatureTest
     public void aValidSignatureRetainsItsContract()
     {
         const closureThisType = Type.namedObject("ClosureCommand");
-        const parameter = new CallableParameter(
-            "$value",
-            Type.string(),
-            closureThisType,
-            byReference: true,
-            hasDefault: true,
-        );
+        const parameter =
+            new CallableParameter("$value", Type.string(), closureThisType, byReference: true, hasDefault: true);
         const signature = new EffectiveCallableSignature([parameter], false, "Subject::knownMethod");
 
         Expect.that(signature.parameters.count() == 1);
@@ -31,9 +26,10 @@ public final class EffectiveCallableSignatureTest
     [Test]
     public void anEmptyDisplayNameIsRejected()
     {
-        const refusal = Expect.throws<ArgumentException>(() => {
-            new EffectiveCallableSignature([], displayName: "");
-        });
+        const refusal =
+            Expect.throws<ArgumentException>(() => {
+                new EffectiveCallableSignature([], displayName: "");
+            });
 
         Expect.that(refusal.getMessage().contains("display name cannot be empty"));
     }
@@ -41,9 +37,10 @@ public final class EffectiveCallableSignatureTest
     [Test]
     public void aCallableParameterRejectsAnInvalidVariableName()
     {
-        const refusal = Expect.throws<ArgumentException>(() => {
-            new CallableParameter("$");
-        });
+        const refusal =
+            Expect.throws<ArgumentException>(() => {
+                new CallableParameter("$");
+            });
 
         Expect.that(refusal.getMessage().contains("must be a valid PHP variable name"));
     }
@@ -51,9 +48,10 @@ public final class EffectiveCallableSignatureTest
     [Test]
     public void aDuplicateParameterNameIsRejected()
     {
-        const refusal = Expect.throws<ArgumentException>(() => {
-            new EffectiveCallableSignature([new CallableParameter("$value"), new CallableParameter("$value")]);
-        });
+        const refusal =
+            Expect.throws<ArgumentException>(() => {
+                new EffectiveCallableSignature([new CallableParameter("$value"), new CallableParameter("$value")]);
+            });
 
         Expect.that(refusal.getMessage().contains("is duplicated"));
     }
@@ -61,12 +59,13 @@ public final class EffectiveCallableSignatureTest
     [Test]
     public void aVariadicParameterMustBeLast()
     {
-        const refusal = Expect.throws<ArgumentException>(() => {
-            new EffectiveCallableSignature([
-                new CallableParameter("$values", variadic: true),
-                new CallableParameter("$next"),
-            ]);
-        });
+        const refusal =
+            Expect.throws<ArgumentException>(() => {
+                new EffectiveCallableSignature([
+                    new CallableParameter("$values", variadic: true),
+                    new CallableParameter("$next"),
+                ]);
+            });
 
         Expect.that(refusal.getMessage().contains("must be last"));
     }
@@ -74,12 +73,13 @@ public final class EffectiveCallableSignatureTest
     [Test]
     public void aRequiredParameterCannotFollowAnOptionalParameter()
     {
-        const refusal = Expect.throws<ArgumentException>(() => {
-            new EffectiveCallableSignature([
-                new CallableParameter("$optional", hasDefault: true),
-                new CallableParameter("$required"),
-            ]);
-        });
+        const refusal =
+            Expect.throws<ArgumentException>(() => {
+                new EffectiveCallableSignature([
+                    new CallableParameter("$optional", hasDefault: true),
+                    new CallableParameter("$required"),
+                ]);
+            });
 
         Expect.that(refusal.getMessage().contains("cannot follow an optional one"));
     }
@@ -87,9 +87,10 @@ public final class EffectiveCallableSignatureTest
     [Test]
     public void aVariadicParameterCannotHaveADefault()
     {
-        const refusal = Expect.throws<ArgumentException>(() => {
-            new EffectiveCallableSignature([new CallableParameter("$values", variadic: true, hasDefault: true)]);
-        });
+        const refusal =
+            Expect.throws<ArgumentException>(() => {
+                new EffectiveCallableSignature([new CallableParameter("$values", variadic: true, hasDefault: true)]);
+            });
 
         Expect.that(refusal.getMessage().contains("cannot have a default"));
     }

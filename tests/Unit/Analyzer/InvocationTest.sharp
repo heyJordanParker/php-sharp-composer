@@ -8,13 +8,14 @@ public final class InvocationTest
     [Test]
     public void aRequestThatHoldsNoRequestObjectIsRejected()
     {
-        const [kind, reader] = AnalyzerProtocol.readRequest([
-            AnalyzerProtocol.NAME,
-            AnalyzerProtocol.RETURN_TYPE_REQUEST,
-            1,
-            2,
-            0,
-        ]);
+        const [kind, reader] =
+            AnalyzerProtocol.readRequest([
+                AnalyzerProtocol.NAME,
+                AnalyzerProtocol.RETURN_TYPE_REQUEST,
+                1,
+                2,
+                0,
+            ]);
 
         Expect.throws<ProtocolViolationException>(() => {
             AnalyzerProtocol.readReturnTypeRequest(reader);
@@ -24,9 +25,10 @@ public final class InvocationTest
     [Test]
     public void aMessageOfAnotherProtocolIsRejected()
     {
-        const refusal = Expect.throws<ProtocolViolationException>(() => {
-            AnalyzerProtocol.readRequest(["linter", AnalyzerProtocol.DESCRIBE_REQUEST]);
-        });
+        const refusal =
+            Expect.throws<ProtocolViolationException>(() => {
+                AnalyzerProtocol.readRequest(["linter", AnalyzerProtocol.DESCRIBE_REQUEST]);
+            });
 
         Expect.that(refusal.getMessage() == "The message is no analyzer message.");
     }

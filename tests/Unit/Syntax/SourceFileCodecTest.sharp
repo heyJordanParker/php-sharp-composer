@@ -14,13 +14,14 @@ public final class SourceFileCodecTest
         const kinds = NodeKind.cases();
         const sent = kinds.slice(0, kinds.count() - 1).map(kind => kind.value);
 
-        const refusal = Expect.throws<ProtocolViolationException>(() => {
-            SourceFileCodec.readNodeKinds(SourceFileCodecTest.table(sent));
-        });
+        const refusal =
+            Expect.throws<ProtocolViolationException>(() => {
+                SourceFileCodec.readNodeKinds(SourceFileCodecTest.table(sent));
+            });
 
         Expect.that(
             refusal.getMessage()
-                == `mago sent ${sent.count()} node kinds, and the analysis SDK knows ${kinds.count()}${SourceFileCodecTest.FIX}`,
+            == `mago sent ${sent.count()} node kinds, and the analysis SDK knows ${kinds.count()}${SourceFileCodecTest.FIX}`,
         );
     }
 
@@ -31,13 +32,14 @@ public final class SourceFileCodecTest
         const names = kinds.map(kind => kind.value);
         const sent = [...names.slice(0, 2), "Renamed", ...names.slice(3)];
 
-        const refusal = Expect.throws<ProtocolViolationException>(() => {
-            SourceFileCodec.readNodeKinds(SourceFileCodecTest.table(sent));
-        });
+        const refusal =
+            Expect.throws<ProtocolViolationException>(() => {
+                SourceFileCodec.readNodeKinds(SourceFileCodecTest.table(sent));
+            });
 
         Expect.that(
             refusal.getMessage()
-                == `mago names node kind 2 \`Renamed\`, and the analysis SDK names it \`${names[2]}\`${SourceFileCodecTest.FIX}`,
+            == `mago names node kind 2 \`Renamed\`, and the analysis SDK names it \`${names[2]}\`${SourceFileCodecTest.FIX}`,
         );
     }
 
