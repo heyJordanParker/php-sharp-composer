@@ -1,12 +1,15 @@
 namespace Sharp.Data;
 
 import Sharp.Internal;
+import Sharp.Time.Duration;
 
 extern Internal.request uses Cache, Locks;
 
 // A connection to Redis, reached through the I/O thread's Redis driver, spec section 34: the request's thread sleeps
 // until Redis answers. It connects on its first command, since building an object has no effect, spec section 29. A
-// command Redis refuses throws `IOException` with Redis' message.
+// command Redis refuses throws `IOException` with Redis' message, and so does one Redis doesn't answer within
+// `syncTimeout`, or a connection that doesn't open within `connectTimeout`, each 5 seconds as StackExchange.Redis has
+// them.
 public class RedisConnection
 {
     private int? opened = null;
@@ -14,6 +17,8 @@ public class RedisConnection
     // A `redis://` or `rediss://` URL, as "rediss://:secret@cache:6380/2", with its password and database number.
     public RedisConnection(
         private string url,
+        private Duration syncTimeout = Duration.ofSeconds(5),
+        private Duration connectTimeout = Duration.ofSeconds(5),
     ) {}
 
     // Runs one command, its name then its arguments, and gives Redis' reply: a string, an int, null, or a list.
@@ -46,7 +51,7 @@ public class RedisConnection
         try {
             const id =
                 global.intval(RedisConnection.answered(Internal.request(
-                    `redis\nopen\n0\n${RedisConnection.field(this.url)}`,
+                    `redis\nopen\n0\n${RedisConnection.field(this.url)}${RedisConnection.field(`${this.syncTimeout.milliseconds}`)}${RedisConnection.field(`${this.connectTimeout.milliseconds}`)}`,
                 )));
             this.opened = id;
 
