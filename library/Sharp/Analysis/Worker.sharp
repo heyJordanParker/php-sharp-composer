@@ -506,11 +506,6 @@ public class Worker
 
     private List<Any?> handleWorkerRequest(int kind, ValueReader reader)
     {
-        if (kind == WorkerProtocol.CLASS_LOADS_REQUEST) {
-            return WorkerProtocol.writeClassLoadsResponse(Hosts.classLoads().holdsAny(WorkerProtocol.readClassLoadsRequest(
-                reader,
-            )));
-        }
         if (kind == WorkerProtocol.COLLECT_REQUEST) {
             reader.finish();
             Map<int, string> payloads = [:];

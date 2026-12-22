@@ -10,28 +10,18 @@ internal class WorkerProtocol
 
     internal const int REDUCE_REQUEST = 2;
 
-    internal const int CLASS_LOADS_REQUEST = 3;
-
     private const int COLLECT_RESPONSE = 0x8001;
 
     private const int REDUCE_RESPONSE = 0x8002;
-
-    private const int CLASS_LOADS_RESPONSE = 0x8003;
 
     private const int MAXIMUM_WORKERS = 0x0001_0000;
 
     private const int MAXIMUM_REDUCERS = 0x0000_4000;
 
-    private const int MAXIMUM_CLASSES = 0x0010_0000;
-
     internal static [int, ValueReader] readRequest(List<Any?> payload)
     {
         const [kind, reader] = WorkerProtocol.readMessage(payload);
-        if (
-            kind != WorkerProtocol.COLLECT_REQUEST
-            && kind != WorkerProtocol.REDUCE_REQUEST
-            && kind != WorkerProtocol.CLASS_LOADS_REQUEST
-        ) {
+        if (kind != WorkerProtocol.COLLECT_REQUEST && kind != WorkerProtocol.REDUCE_REQUEST) {
             throw new ProtocolViolationException(`Unknown worker management request kind ${kind}.`);
         }
 
@@ -39,27 +29,7 @@ internal class WorkerProtocol
     }
 
     // Reads the classes a class loads request asks after, each a lowercase class name.
-    internal static List<string> readClassLoadsRequest(ValueReader reader)
-    {
-        const count = reader.readCount(WorkerProtocol.MAXIMUM_CLASSES);
-        List<string> classes = [];
-        for (let index = 0; index < count; index++) {
-            classes.add(reader.readBytes());
-        }
-        reader.finish();
-
-        return classes;
-    }
-
     // Answers whether the worker's class loads hold one of the classes asked after.
-    internal static List<Any?> writeClassLoadsResponse(bool holds)
-    {
-        const writer = WorkerProtocol.createMessage(WorkerProtocol.CLASS_LOADS_RESPONSE);
-        writer.writeBoolean(holds);
-
-        return writer.finish();
-    }
-
     // Each payload is keyed by the index of the extension whose reducer collected it.
     internal static List<Any?> writeCollectResponse(Map<int, string> payloadsByExtension)
     {
