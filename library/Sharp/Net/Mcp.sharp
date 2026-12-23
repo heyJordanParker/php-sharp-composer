@@ -1,5 +1,6 @@
 namespace Sharp.Net;
 
+import Sharp.Async;
 import Sharp.Encoding.Json;
 import Sharp.Encoding.JsonValue;
 import Sharp.Internal;
@@ -7,13 +8,16 @@ import Sharp.JsonSchema;
 
 extern Internal.mcpTools uses none;
 extern Internal.callTool uses none;
+extern Internal.reportException uses none;
 
 // An MCP server's answer to one request, spec section 29: JSON-RPC 2.0 over Streamable HTTP, stateless. `initialize`,
 // `tools/list` and `tools/call` read the table `mago compile` writes of each `[McpTool]` method of the tools' class, and
-// `tools/call` calls the method directly. Its effects are those of the `routes.mcp` call that serves the tools.
+// `tools/call` calls the method directly and awaits it. A tool that gives a struct, or a `Result` of one, lists its
+// JSON Schema as its `outputSchema` and answers it as `structuredContent` too. A `Result.Err` and a throw answer an
+// error the agent reads. Its effects are those of the `routes.mcp` call that serves the tools.
 internal static class Mcp
 {
-    internal static HttpResponse answer(HttpContext context, Object tools)
+    internal static async HttpResponse answer(HttpContext context, Object tools)
     {
         const parsed = Json.parse<JsonValue>(context.request.body?.toText() ?? "").ok()?.value;
         if (parsed is not Map<string, Any?> message) {
@@ -25,6 +29,10 @@ internal static class Mcp
         }
         const parameters = message.get("params") as Map<string, Any?> ?? [:];
 
+        if (message.get("method") == "tools/call") {
+            return await Mcp.call(id, tools, parameters);
+        }
+
         return match (message.get("method")) {
             "initialize" => Mcp.result(id, [
                 "protocolVersion": parameters.get("protocolVersion") as string ?? "2025-06-18",
@@ -33,19 +41,53 @@ internal static class Mcp
             ]),
             "ping" => Mcp.result(id, new JsonValue([:])),
             "tools/list" => Mcp.result(id, [
-                "tools": Internal.mcpTools(tools).map((McpToolRow row) => [
-                    "name": row.name,
-                    "description": row.description,
-                    "inputSchema": JsonSchema.of(row.argument),
-                ]),
+                "tools": Internal.mcpTools(tools).map((McpToolRow row) => Mcp.listed(tools, row)),
             ]),
-            "tools/call" => Mcp.call(id, tools, parameters),
             default => Mcp.error(id, -32601, "Method not found", null),
         };
     }
 
+    // What a tool that isn't `async` gave, as `callTool` gives it to be awaited.
+    internal static async Any? ready(Any? value) => value;
+
+    // What `tools/list` gives of the tool `row` of `tools`.
+    private static Map<string, Any?> listed(Object tools, McpToolRow row)
+    {
+        Map<string, Any?> listed =
+            [
+                "name": row.name,
+                "description": row.description,
+                "inputSchema": JsonSchema.of(row.argument),
+            ];
+        const output = Mcp.structured(tools, row);
+        if (output != null) {
+            listed["outputSchema"] = JsonSchema.of(output);
+        }
+
+        return listed;
+    }
+
+    // The struct with fields that the method of `row` gives, from inside `Async` and `Result`, and null for a method
+    // that gives any other type, a struct stored as its value among them.
+    private static Class<Any?>? structured(Object tools, McpToolRow row)
+    {
+        const method =
+            Class.of(tools).method(row.method) ?? throw new InvalidOperationException(
+                `${row.method} is no method of the MCP tools`,
+            );
+        Class<Any?> type = method.type;
+        if (type.genericDefinition() == typeof(Async)) {
+            type = type.typeArguments()[0];
+        }
+        if (type.genericDefinition() == typeof(Result)) {
+            type = type.typeArguments()[0];
+        }
+
+        return type.isStruct() && Internal.backingType(type) == null ? type : null;
+    }
+
     // Runs the tool `parameters` names with its arguments, read as the struct the tool takes.
-    private static HttpResponse call(Any? id, Object tools, Map<string, Any?> parameters)
+    private static async HttpResponse call(Any? id, Object tools, Map<string, Any?> parameters)
     {
         const name = parameters.get("name") as string ?? "";
         const row = Internal.mcpTools(tools).firstOrNull((McpToolRow each) => each.name == name);
@@ -56,10 +98,34 @@ internal static class Mcp
         if (read is Result.Err(ParseError problem)) {
             return Mcp.error(id, -32602, "Invalid params", ["errors": problem.fields]);
         }
-        const returned = Internal.callTool(tools, name, read.ok());
+        Any? returned = null;
+        try {
+            returned = await Internal.callTool(tools, name, read.ok());
+        } catch (Throwable thrown) {
+            Internal.reportException(thrown);
+
+            return Mcp.content(id, `An error occurred invoking '${name}'.`, true, null);
+        }
+        if (returned is Result<Any?, Error> outcome) {
+            if (outcome is Result.Err(Error error)) {
+                return Mcp.content(id, error.message, true, null);
+            }
+            returned = outcome.ok();
+        }
         const text = returned is string written ? written : Json.encode(returned, escapeHtml: false);
 
-        return Mcp.result(id, ["content": [["type": "text", "text": text]], "isError": false]);
+        return Mcp.content(id, text, false, Mcp.structured(tools, row) == null ? null : returned);
+    }
+
+    // A `tools/call`'s result: `text`, whether the tool failed, and its struct when it gives one.
+    private static HttpResponse content(Any? id, string text, bool isError, Any? structured)
+    {
+        Map<string, Any?> result = ["content": [["type": "text", "text": text]], "isError": isError];
+        if (structured != null) {
+            result["structuredContent"] = structured;
+        }
+
+        return Mcp.result(id, result);
     }
 
     private static HttpResponse result(Any? id, Any? result) =>

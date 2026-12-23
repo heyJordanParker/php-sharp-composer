@@ -4,13 +4,15 @@ import Attribute;
 import Sharp.DynamicallyAccessed;
 
 // A method an MCP server exposes as a tool, spec section 29: `routes.mcp(path, tools)` lists each method of `tools`
-// marked `[McpTool("what it does")]` under its name, with `description` and the JSON Schema of the one struct it takes
-// as its `inputSchema`, and runs it for `tools/call`.
+// marked `[McpTool("what it does")]`, its own and those it inherits, under `name` or else the method's name, with
+// `description` and the JSON Schema of the one struct it takes as its `inputSchema`, and runs it for `tools/call`. A
+// name has 1 to 128 of the characters A-Z, a-z, 0-9, `_`, `-` and `.`.
 [Attribute(Attribute.TARGET_METHOD)]
 [DynamicallyAccessed]
 public class McpTool
 {
     public McpTool(
         public string description { get; },
+        public string? name { get; } = null,
     ) {}
 }

@@ -4,6 +4,7 @@ import Sharp.Encoding.Description;
 import Sharp.Encoding.JsonValue;
 
 extern Internal.variants uses none;
+extern Internal.backingType uses none;
 
 // The one definition of the JSON Schema rules, spec section 10, which `Json.schema<T>()` and an MCP server's
 // `tools/list` both give.
@@ -13,18 +14,19 @@ internal static class JsonSchema
     internal static JsonValue of(Class<Any?> type)
     {
         Map<string, Any?> document = ["$schema": "https://json-schema.org/draft/2020-12/schema"];
-        for (const [key, value] of JsonSchema.describe(type, [])) {
+        for (const [key, value] of JsonSchema.describe(type, "#", [:])) {
             document[key] = value;
         }
 
         return new JsonValue(document);
     }
 
-    // The schema of `type`, with `visiting`, the names of the types around it, so a type that refers to itself is found.
-    private static Map<string, Any?> describe(Class<Any?> type, List<string> visiting)
+    // The schema of `type`, which stands at the JSON pointer `at` of the document, with `around`, where each struct,
+    // class and family around it stands, so a type that holds itself is a `$ref` to where it first stands.
+    private static Map<string, Any?> describe(Class<Any?> type, string at, Map<string, string> around)
     {
         if (type.isNullable()) {
-            return JsonSchema.orNull(JsonSchema.describe(type.nonNullable(), visiting));
+            return JsonSchema.orNull(JsonSchema.describe(type.nonNullable(), at, around));
         }
         if (type == typeof(JsonValue)) {
             return [:];
@@ -42,29 +44,54 @@ internal static class JsonSchema
             return ["type": "boolean"];
         }
         if (type.genericDefinition() == typeof(List)) {
-            return ["type": "array", "items": JsonSchema.describe(type.typeArguments()[0], visiting)];
+            return [
+                "type": "array",
+                "items": JsonSchema.describe(type.typeArguments()[0], `${at}/items`, around),
+            ];
+        }
+        if (type.genericDefinition() == typeof(Set)) {
+            return [
+                "type": "array",
+                "items": JsonSchema.describe(type.typeArguments()[0], `${at}/items`, around),
+                "uniqueItems": true,
+            ];
         }
         if (type.genericDefinition() == typeof(Map)) {
-            return ["type": "object", "additionalProperties": JsonSchema.describe(type.typeArguments()[1], visiting)];
-        }
-        if (JsonSchema.variantsOf(type).isNotEmpty()) {
-            return JsonSchema.describeFamily(type, visiting);
+            return [
+                "type": "object",
+                "additionalProperties": JsonSchema.describe(
+                    type.typeArguments()[1],
+                    `${at}/additionalProperties`,
+                    around,
+                ),
+            ];
         }
         if (type.isEnum()) {
             const values = type.enumCases().map((EnumCase each) => each.backingValue ?? each.name);
 
             return ["type": values[0] is int ? "integer" : "string", "enum": values];
         }
-        if (visiting.contains(type.name())) {
-            throw new ArgumentException(`Json.schema: ${type.name()} refers to itself.`);
+        if (type.isStruct() && Internal.backingType(type) is string backing) {
+            return JsonSchema.described([
+                "type": backing == "int"
+                    ? "integer"
+                    : backing == "float" ? "number" : backing == "bool" ? "boolean" : "string",
+            ], JsonSchema.textOf(type.attributeData<Description>()));
         }
+        if (around.get(type.name()) is string first) {
+            return ["$ref": first];
+        }
+        Map<string, string> inside = around;
+        inside[type.name()] = at;
 
-        return JsonSchema.describeObject(type, [...visiting, type.name()]);
+        return JsonSchema.variantsOf(type).isNotEmpty()
+            ? JsonSchema.describeFamily(type, at, inside)
+            : JsonSchema.describeObject(type, at, inside);
     }
 
     // The object schema of the struct or class `type`: a property for each parameter of its main constructor, then for
     // each other stored field, as `parse` reads them.
-    private static Map<string, Any?> describeObject(Class<Any?> type, List<string> visiting)
+    private static Map<string, Any?> describeObject(Class<Any?> type, string at, Map<string, string> around)
     {
         Map<string, Any?> properties = [:];
         List<string> mandatory = [];
@@ -78,7 +105,10 @@ internal static class JsonSchema
                         property?.attributeData<Description>() ?? [],
                     );
                 covered.add(parameter.name);
-                properties[key] = JsonSchema.described(JsonSchema.describe(parameter.type, visiting), written);
+                properties[key] = JsonSchema.described(
+                    JsonSchema.describe(parameter.type, JsonSchema.property(at, key), around),
+                    written,
+                );
                 if (!parameter.isOptional && !parameter.type.isNullable()) {
                     mandatory.add(key);
                 }
@@ -88,11 +118,9 @@ internal static class JsonSchema
             if (field.isStatic || covered.contains(field.name)) {
                 continue;
             }
-            properties[JsonSchema.keyOf(
-                type.property(field.name)?.attributeData<Key>() ?? [],
-                field.name,
-            )] = JsonSchema.described(
-                JsonSchema.describe(field.type, visiting),
+            const key = JsonSchema.keyOf(type.property(field.name)?.attributeData<Key>() ?? [], field.name);
+            properties[key] = JsonSchema.described(
+                JsonSchema.describe(field.type, JsonSchema.property(at, key), around),
                 JsonSchema.textOf(type.property(field.name)?.attributeData<Description>() ?? []),
             );
             if (!field.hasDefaultValue && !field.type.isNullable()) {
@@ -117,17 +145,27 @@ internal static class JsonSchema
         );
 
     // The `oneOf` schema of the family `type`, one object for each of its variants.
-    private static Map<string, Any?> describeFamily(Class<Any?> type, List<string> visiting)
+    private static Map<string, Any?> describeFamily(Class<Any?> type, string at, Map<string, string> around)
     {
         const key = JsonSchema.keyOf(type.attributeData<Tag>(), "type");
-        const alternatives =
-            JsonSchema.variantsOf(type).map((Class<Any?> variant) => JsonSchema.tagged(
-                JsonSchema.describeObject(variant, visiting),
+        List<Map<string, Any?>> alternatives = [];
+        for (const variant of JsonSchema.variantsOf(type)) {
+            alternatives.add(JsonSchema.tagged(
+                JsonSchema.describeObject(variant, `${at}/oneOf/${alternatives.count()}`, around),
                 key,
                 variant.tag() ?? "",
             ));
+        }
 
         return JsonSchema.described(["oneOf": alternatives], JsonSchema.textOf(type.attributeData<Description>()));
+    }
+
+    // The JSON pointer of the property `key` of the object schema at `at`.
+    private static string property(string at, string key)
+    {
+        const escaped = global.str_replace(["~", "/"], ["~0", "~1"], key);
+
+        return `${at}/properties/${escaped}`;
     }
 
     // The object `schema` with the property `key` first, a `const` of `tag`, and required.
@@ -157,12 +195,19 @@ internal static class JsonSchema
         return result;
     }
 
-    // `schema` that also accepts null: `"null"` joins its `type`, and its `enum`, when it has one.
+    // `schema` that also accepts null: `"null"` joins its `type`, and its `enum`, when it has one, a family's `oneOf`
+    // takes it as one more alternative, and a `$ref` becomes one of two.
     private static Map<string, Any?> orNull(Map<string, Any?> schema)
     {
+        if (schema.get("$ref") != null) {
+            return ["anyOf": [schema, ["type": "null"]]];
+        }
         Map<string, Any?> result = schema;
         if (schema.get("type") is string name) {
             result["type"] = [name, "null"];
+        }
+        if (schema.get("oneOf") is List<Any?> alternatives) {
+            result["oneOf"] = [...alternatives, ["type": "null"]];
         }
         if (schema.get("enum") is List<Any?> values) {
             result["enum"] = [...values, null];
