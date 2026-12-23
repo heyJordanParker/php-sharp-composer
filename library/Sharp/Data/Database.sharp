@@ -35,7 +35,7 @@ public effect abstract class Database
     // when it rolls back, and an exception a listener throws then leaves `transaction` with the transaction committed.
     // A `transaction` inside the call chain of a body runs in the open one, and a call another chain makes does not.
     // A body that `Clock.timeout` stops rolls back, and the rollback runs to its end before `timeout` returns.
-    public async T transaction<T>(Function<Async<T>() uses Database, Events> body)
+    public async T transaction<T>(Function<Async<T>() uses Database, Events, Clock> body)
     {
         const key = `transaction.${global.spl_object_id(this)}`;
         if (Internal.scopeValue(key) != null) {
