@@ -24,9 +24,10 @@ extern Internal.callEndpoint uses any;
 // status 404, or 405 once a pattern matched the path under another method, unless `fallback` answers it. A route's
 // pattern takes the templates `RoutePath` names: `{page?}`, `{**path}` and `{slug:regex(...)}`, and a `{name}` segment
 // that its field's type can't read matches no route, so the next route is tried. A POST, PUT, PATCH or DELETE whose body is
-// no `application/json` is a form post, and it must carry the request token `Antiforgery.tokens` gave its page, in the
-// form field or the header the tokens name, or the call writes 400 as problem details, RFC 9457, with the title "The
-// antiforgery token is missing or invalid." A call whose struct can't read the values writes 400 as problem details
+// no `application/json` and whose `authorization` header holds no bearer token is a form post, and it must carry the
+// request token `Antiforgery.tokens` gave its page, in the form field or the header the tokens name, or the call writes
+// 400 as problem details, RFC 9457, with the title "The antiforgery token is missing or invalid." A route or a group
+// that takes `disableAntiforgery: true` asks for none, as a route that only programs post a form to does. A call whose struct can't read the values writes 400 as problem details
 // whose `errors` lists each invalid field's problems. Neither runs the handler.
 public final class Routes
 {
@@ -34,6 +35,7 @@ public final class Routes
     private bool answered = false;
     private bool elsewhere = false;
     private string prefix = "";
+    private bool antiforgeryDisabled = false;
     private Object? tools = null;
     private string requestPath;
     private List<string> requestSegments;
@@ -56,25 +58,29 @@ public final class Routes
         RoutePath<TRoute> path,
         Function<HttpResponse|Async<HttpResponse>(HttpContext, TRoute)> handler,
         Map<string, Any?> defaults = [:],
-    ) => this.route([HttpMethod.Post], path, handler, defaults);
+        bool disableAntiforgery = false,
+    ) => this.route([HttpMethod.Post], path, handler, defaults, disableAntiforgery);
 
     public Routes put<TRoute : Object>(
         RoutePath<TRoute> path,
         Function<HttpResponse|Async<HttpResponse>(HttpContext, TRoute)> handler,
         Map<string, Any?> defaults = [:],
-    ) => this.route([HttpMethod.Put], path, handler, defaults);
+        bool disableAntiforgery = false,
+    ) => this.route([HttpMethod.Put], path, handler, defaults, disableAntiforgery);
 
     public Routes patch<TRoute : Object>(
         RoutePath<TRoute> path,
         Function<HttpResponse|Async<HttpResponse>(HttpContext, TRoute)> handler,
         Map<string, Any?> defaults = [:],
-    ) => this.route([HttpMethod.Patch], path, handler, defaults);
+        bool disableAntiforgery = false,
+    ) => this.route([HttpMethod.Patch], path, handler, defaults, disableAntiforgery);
 
     public Routes delete<TRoute : Object>(
         RoutePath<TRoute> path,
         Function<HttpResponse|Async<HttpResponse>(HttpContext, TRoute)> handler,
         Map<string, Any?> defaults = [:],
-    ) => this.route([HttpMethod.Delete], path, handler, defaults);
+        bool disableAntiforgery = false,
+    ) => this.route([HttpMethod.Delete], path, handler, defaults, disableAntiforgery);
 
     // One route for each of `methods`, as `get` registers one for GET: the same path, handler and values, answered under
     // any method the list holds.
@@ -83,7 +89,8 @@ public final class Routes
         RoutePath<TRoute> path,
         Function<HttpResponse|Async<HttpResponse>(HttpContext, TRoute)> handler,
         Map<string, Any?> defaults = [:],
-    ) => this.route(methods, path, handler, defaults);
+        bool disableAntiforgery = false,
+    ) => this.route(methods, path, handler, defaults, disableAntiforgery);
 
     // Serves the MCP tools of `tools`, each of its methods marked `[McpTool]`, at `path`, spec section 29: a POST of one
     // JSON-RPC 2.0 message answers `initialize`, `tools/list` and `tools/call`, as the MCP's Streamable HTTP transport
@@ -115,14 +122,17 @@ public final class Routes
         string prefix,
         Function<HttpResponse|Async<HttpResponse>(HttpContext, Function<Async<HttpResponse>(HttpContext)>)> filter,
         Function<void(Routes)> map,
+        bool disableAntiforgery = false,
     ) {
         const outer = this.prefix;
+        const outerAntiforgeryDisabled = this.antiforgeryDisabled;
         const inner = outer + prefix;
         if (!this.answered) {
             this.refuse();
         }
         if (!this.answered && this.path().startsWith(inner)) {
             this.prefix = inner;
+            this.antiforgeryDisabled = outerAntiforgeryDisabled || disableAntiforgery;
             Internal.openGroup(filter);
             map(this);
             if (!this.answered) {
@@ -130,6 +140,7 @@ public final class Routes
             }
             Internal.closeGroup();
             this.prefix = outer;
+            this.antiforgeryDisabled = outerAntiforgeryDisabled;
         }
 
         return this;
@@ -140,6 +151,7 @@ public final class Routes
         RoutePath<TRoute> path,
         Function<HttpResponse|Async<HttpResponse>(HttpContext, TRoute)> handler,
         Map<string, Any?> defaults,
+        bool disableAntiforgery = false,
     ) {
         if (this.prefix != "" && !path.pattern.startsWith(this.prefix)) {
             throw new ArgumentException(
@@ -165,7 +177,7 @@ public final class Routes
         }
         this.answered = true;
         this.context.endpoint = path;
-        if (this.forged()) {
+        if (!disableAntiforgery && !this.antiforgeryDisabled && this.forged()) {
             Internal.endpoint(null, Routes.problem("The antiforgery token is missing or invalid.", null));
 
             return this;
@@ -272,12 +284,17 @@ public final class Routes
     private bool json() =>
         this.context.request.headers["content-type"]?.lowercase().startsWith("application/json") ?? false;
 
+    // A browser adds no `authorization` header to another site's form, so a bearer token, of a scheme RFC 9110 reads in
+    // any case, is one a program sent.
+    private bool bearer() => this.context.request.headers["authorization"]?.lowercase().startsWith("bearer ") ?? false;
+
     // Whether the request is a form post that doesn't carry the request token its page was given.
     private bool forged()
     {
         const method = this.context.request.method;
         if (
             this.json()
+            || this.bearer()
             || !(method == HttpMethod.Post
                 || method == HttpMethod.Put
                 || method == HttpMethod.Patch
