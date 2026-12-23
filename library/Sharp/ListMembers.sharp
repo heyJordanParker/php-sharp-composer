@@ -64,6 +64,9 @@ public static class ListMembers
 
         public List<TResult> map<TResult>(Function<TResult(T)> transform) => Internal.map(items, transform);
 
+        // The list's `map` and `filter` on every core, for work that waits on the processor.
+        public ParallelList<T> parallel() => new ParallelList<T>(items);
+
         public List<TResult> flatMap<TResult>(Function<Iterable<TResult>(T)> transform) =>
             Internal.flatMap(items, transform);
 

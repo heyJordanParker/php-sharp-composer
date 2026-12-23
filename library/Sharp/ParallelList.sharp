@@ -1,0 +1,22 @@
+namespace Sharp;
+
+import Sharp.Internal;
+
+extern Internal.parallelMap uses none;
+extern Internal.parallelFilter uses none;
+
+// What `list.parallel()` gives, spec section 12: a list whose `map` and `filter` run their function on every core. The
+// result is the one the list's own `map` and `filter` give, and a throwing function gives the exception of the first
+// element that throws. The function has no effect, changes nothing that existed before the call, and is a lambda or a
+// method named in the call, so that each element runs apart from the others.
+public final class ParallelList<T>
+{
+    internal ParallelList(
+        private List<T> items,
+    ) {}
+
+    public List<TResult> map<TResult>(Function<TResult(T) uses none> transform) =>
+        Internal.parallelMap(this.items, transform);
+
+    public List<T> filter(Function<bool(T) uses none> predicate) => Internal.parallelFilter(this.items, predicate);
+}
