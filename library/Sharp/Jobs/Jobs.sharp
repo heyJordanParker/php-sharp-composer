@@ -45,6 +45,8 @@ public synchronized final class Jobs
 
     private Instant? started = null;
     private Map<string, [Object, Cron, TimeZone]> schedules = [:];
+    // The next due time of each schedule this worker has worked one out for, null when none comes.
+    private Map<string, Instant?> nextDue = [:];
     private Map<string, [int, List<int>, int?]> policies = [:];
 
     public Jobs(
@@ -257,22 +259,27 @@ public synchronized final class Jobs
     // Enqueues each schedule's job for its latest due time since the schedule's last one, or since the worker started.
     // Each due time is claimed by its row in `sharp_scheduled`, whose primary key lets one worker insert it, so the job
     // is enqueued once however many workers reach the time. A claim deletes the schedule's earlier rows, so the table
-    // keeps one row a schedule, its last claimed due time.
+    // keeps one row a schedule, its last claimed due time. A schedule's next time changes only once it is due, so the
+    // worker keeps it, and reads the table and the expression only then.
     private async void enqueueDue()
     {
         const now = this.clock.now();
         for (const [name, schedule] of this.schedules) {
+            if (this.nextDue.has(name) && !(this.nextDue.get(name) is Instant next && next <= now)) {
+                continue;
+            }
             const cron = schedule[1];
             const zone = schedule[2];
-            let cursor = await this.lastDue(name) ?? this.started ?? now;
+            let following = cron.next(await this.lastDue(name) ?? this.started ?? now, zone);
             Instant? due = null;
-            while (cron.next(cursor, zone) is Instant at && at <= now) {
+            while (following is Instant at && at <= now) {
                 due = at;
-                cursor = at;
+                following = cron.next(at, zone);
             }
             if (due is Instant latest) {
                 await this.database.transaction(() => this.claim(name, schedule[0], latest, now));
             }
+            this.nextDue.set(name, following);
         }
     }
 

@@ -16,6 +16,23 @@ public struct Cron : string
 
     public string value => this.expression;
 
+    // Which numbers each field names, by number.
+    private List<bool> minutes { get; }
+
+    private List<bool> hours { get; }
+
+    private List<bool> daysOfMonth { get; }
+
+    private List<bool> months { get; }
+
+    private List<bool> daysOfWeek { get; }
+
+    // Whether a day matches when either day field names it, as when both are restricted.
+    private bool eitherDay { get; }
+
+    // Whether a repeated time is due once, as when the minute and the hour are plain numbers.
+    private bool once { get; }
+
     public Cron(
         public string expression { get; },
     ) {
@@ -25,6 +42,14 @@ public struct Cron : string
                 `${new ParseError(problems).message} \`Cron.parse\` gives an \`Err\` for it instead.`,
             );
         }
+        const fields = expression.split(" ");
+        this.minutes = Cron.marks(fields[0], 0, 59);
+        this.hours = Cron.marks(fields[1], 0, 23);
+        this.daysOfMonth = Cron.marks(fields[2], 1, 31);
+        this.months = Cron.marks(fields[3], 1, 12);
+        this.daysOfWeek = Cron.marks(fields[4], 0, 6);
+        this.eitherDay = !global.str_starts_with(fields[2], "*") && !global.str_starts_with(fields[4], "*");
+        this.once = Cron.isNumber(fields[0]) && Cron.isNumber(fields[1]);
     }
 
     public static Result<Cron, ParseError> parse(string text)
@@ -40,39 +65,67 @@ public struct Cron : string
     // when either holds `*`, a range, a list or a step.
     public Instant? next(Instant after, TimeZone zone)
     {
-        const fields = this.expression.split(" ");
-        const minutes = Cron.marks(fields[0], 0, 59);
-        const hours = Cron.marks(fields[1], 0, 23);
-        const daysOfMonth = Cron.marks(fields[2], 1, 31);
-        const months = Cron.marks(fields[3], 1, 12);
-        const daysOfWeek = Cron.marks(fields[4], 0, 6);
-        const either = !global.str_starts_with(fields[2], "*") && !global.str_starts_with(fields[4], "*");
-        const once = Cron.isNumber(fields[0]) && Cron.isNumber(fields[1]);
-        const first = after.inZone(zone).date.plusDays(-1);
-        for (let offset = 0; offset <= Cron.HORIZON; offset++) {
-            const day = first.plusDays(offset);
-            const byDate = daysOfMonth[day.day];
-            const byWeekday = daysOfWeek[(day.epochDay + 4).mod(7)];
-            if (months[day.month] && (either ? byDate || byWeekday : byDate && byWeekday)) {
-                Instant? found = null;
-                for (let hour = 0; hour < 24; hour++) {
-                    for (let minute = 0; minute < 60; minute++) {
-                        if (hours[hour] && minutes[minute]) {
-                            for (const at of Cron.instantsOf(day, hour, minute, zone, once)) {
-                                if (at > after && (found is null || at < found)) {
-                                    found = at;
-                                }
-                            }
-                        }
+        const offset = zone.offsetAt(after).seconds;
+        const local = after.epochSeconds + offset;
+        // A time the clocks showed before `local` is due after `after` only as the second showing of a repeated time,
+        // which is still to come when `after` falls in the first.
+        const behind = offset - zone.offsetAt(new Instant(after.epochSeconds + 86400)).seconds;
+        const from =
+            !this.once && behind > 0 && zone.offsetAt(new Instant(after.epochSeconds + behind)).seconds != offset
+                ? local - behind
+                : local;
+        const last = Date.ofEpochDay(local.floorDiv(86400) + Cron.HORIZON - 1);
+        let day = Date.ofEpochDay(from.floorDiv(86400));
+        while (day <= last) {
+            if (!this.months[day.month]) {
+                day = new Date(day.year, day.month, 1).plusMonths(1);
+
+                continue;
+            }
+            if (this.namesDay(day) && this.firstOn(day, from, after, zone) is Instant due) {
+                return due;
+            }
+            day = day.plusDays(1);
+        }
+
+        return null;
+    }
+
+    private bool namesDay(Date day)
+    {
+        const byDate = this.daysOfMonth[day.day];
+        const byWeekday = this.daysOfWeek[(day.epochDay + 4).mod(7)];
+
+        return this.eitherDay ? byDate || byWeekday : byDate && byWeekday;
+    }
+
+    // The first instant after `after` among the times named on `day`, from the local time `from` on.
+    private Instant? firstOn(Date day, int from, Instant after, TimeZone zone)
+    {
+        const start = day.epochDay * 86400;
+        Instant? found = null;
+        for (let hour = 0; hour < 24; hour++) {
+            if (!this.hours[hour] || start + hour * 3600 + 3599 < from) {
+                continue;
+            }
+            for (let minute = 0; minute < 60; minute++) {
+                if (!this.minutes[minute] || start + hour * 3600 + minute * 60 < from) {
+                    continue;
+                }
+                const instants = Cron.instantsOf(day, hour, minute, zone, this.once);
+                for (const at of instants) {
+                    if (at > after && (found is null || at < found)) {
+                        found = at;
                     }
                 }
-                if (found is Instant due) {
+                // A later time's first instant is never earlier than this one's.
+                if (found is Instant due && instants[0] >= due) {
                     return due;
                 }
             }
         }
 
-        return null;
+        return found;
     }
 
     // The instants at which the clocks of `zone` show `hour` and `minute` on `day`: one, except that a repeated time has
