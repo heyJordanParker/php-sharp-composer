@@ -1,11 +1,9 @@
 namespace Sharp.Analysis.Analyzer.Metadata;
 
-import ReflectionClass;
 import Sharp.Analysis.SourceLocation;
 
-// An attribute argument as PHP evaluates it, with every class name resolved. A constant stays a reference until it is
-// evaluated, because PHP reads its value when the attribute is created. `items` holds an array's keys and values, and
-// `arguments` a constructor's argument names and values.
+// An attribute argument as the source holds it, with every class name resolved: its kind and its parts, and no value of
+// the app. `items` holds an array's keys and values, and `arguments` a constructor's argument names and values.
 public class ConstantExpression
 {
     public ConstantExpression(
@@ -17,70 +15,9 @@ public class ConstantExpression
         public SourceLocation? location { get; } = null,
     ) {}
 
-    public Any? evaluate() =>
-        match (this.kind) {
-            ConstantExpressionKind.Literal or ConstantExpressionKind.ClassName => this.value,
-            ConstantExpressionKind.ClassConstant => global.constant(`${this.value ?? ""}::${this.constant ?? ""}`),
-            ConstantExpressionKind.Constant => global.constant(`${this.value ?? ""}`),
-            ConstantExpressionKind.Array => this.evaluateArray(),
-            ConstantExpressionKind.New => this.evaluateNew(),
-            // The host's issue carries `location`, which mago prints as `file:line`.
-            ConstantExpressionKind.Unsupported => throw new InvalidOperationException(
-                "The expression is not a constant expression Mago evaluates.",
-            ),
-        };
-
-    // Evaluates `arguments` into what a call takes: each positional value by its position and each named one by its name.
-    public static Map<int|string, Any?> evaluateArguments(List<[string?, ConstantExpression]> arguments)
-    {
-        Map<int|string, Any?> evaluated = [:];
-        let position = 0;
-        for (const [name, argument] of arguments) {
-            if (name == null) {
-                evaluated[position] = argument.evaluate();
-                position++;
-                continue;
-            }
-            if (evaluated.has(name)) {
-                throw new ArgumentException(`The argument \`${name}\` is named twice.`, "arguments");
-            }
-            evaluated[name] = argument.evaluate();
-        }
-
-        return evaluated;
-    }
-
-    // Creates the class the expression names with its evaluated arguments, as PHP's `new` does.
-    private Object evaluateNew()
-    {
-        const name = `${this.value ?? ""}`;
-        const named =
-            name as Class<Object> ?? throw new InvalidOperationException(`The class \`${name}\` does not exist.`);
-
-        return new ReflectionClass(
-            named,
-        ).newInstanceArgs(ConstantExpression.evaluateArguments(this.arguments)) ?? throw new InvalidOperationException(
-            `The class \`${name}\` was not created.`,
-        );
-    }
-
-    private Map<int|string, Any?> evaluateArray()
-    {
-        Map<int|string, Any?> array = [:];
-        let position = 0;
-        for (const [key, item] of this.items) {
-            if (key == null) {
-                array[position] = item.evaluate();
-                position++;
-                continue;
-            }
-            const evaluatedKey =
-                key.evaluate() as int|string ?? throw new InvalidOperationException(
-                    "An array key is neither an int nor a string.",
-                );
-            array[evaluatedKey] = item.evaluate();
-        }
-
-        return array;
-    }
+    // Whether the argument is the case `name` of the enum `type`.
+    public bool isCase<T>(Class<T> type, string name) =>
+        this.kind == ConstantExpressionKind.ClassConstant
+            && this.constant == name
+            && `${this.value ?? ""}`.replace("\\", ".") == type.name();
 }

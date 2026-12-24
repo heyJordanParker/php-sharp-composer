@@ -4,6 +4,7 @@ import Mago.Engine;
 import ReflectionClass;
 
 extern int Engine.class_count() uses none;
+extern ReflectionClass uses none;
 
 // The log of the classes this worker declared from a project's `.sharp` file, which leaves out the standard library's,
 // as the analysis SDK's own, since no build changes them, and of the classes it was asked for and never
