@@ -15,6 +15,8 @@ import Sharp.Time.Duration;
 // one of composer.json's `extra.sharp.server` `known-proxies` or in one of its `known-networks`, applying at most `forward-limit`
 // entries. A request `Http.send` sends leaves it empty. `host` is the host the client named, the `Host` header or
 // HTTP/2's `:authority`, without its port, which php-http fills and `Http.send` leaves empty.
+// `Http.send` alone reads the last three. `connectTo` is the address it connects to in place of looking up the URL's
+// host, `connectTimeout` how long the connection may take, and `allowAutoRedirect` whether it follows redirects.
 public struct HttpRequest
 {
     public HttpHeaders headers { get; }
@@ -31,7 +33,16 @@ public struct HttpRequest
         public List<FormFile> files { get; } = [],
         public string remoteAddress { get; } = "",
         public string host { get; } = "",
+        public IpAddress? connectTo { get; } = null,
+        public Duration? connectTimeout { get; } = null,
+        public bool allowAutoRedirect { get; } = false,
     ) {
+        if (connectTo != null && allowAutoRedirect) {
+            throw new ArgumentException(
+                "HttpRequest: `connectTo` with `allowAutoRedirect` would follow a redirect to an address nobody checked. "
+                + "Read the answer's `location`, check its address, and send a new request.",
+            );
+        }
         this.headers = new HttpHeaders(headers);
     }
 

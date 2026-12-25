@@ -22,7 +22,18 @@ public effect class SystemHttp : Http
         if (request.timeout is Duration timeout) {
             milliseconds = timeout.nanoseconds / 1_000_000;
         }
-        string payload = `http\n${request.method.value}\n${request.url}\n${milliseconds}\n`;
+        string address = "";
+        if (request.connectTo is IpAddress connectTo) {
+            address = connectTo.toString();
+        }
+        string connect = "";
+        if (request.connectTimeout is Duration limit) {
+            const whole = limit.nanoseconds / 1_000_000;
+            connect = `${whole < 1 ? 1 : whole}`;
+        }
+        const redirects = request.allowAutoRedirect ? "follow" : "";
+        string payload =
+            `http\n${request.method.value}\n${request.url}\n${milliseconds}\n${address}\n${connect}\n${redirects}\n`;
         for (const [name, value] of request.headers) {
             payload = payload + `${name}: ${value}\n`;
         }
