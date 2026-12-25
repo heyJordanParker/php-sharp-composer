@@ -1,7 +1,7 @@
 namespace Sharp.Data;
 
 // What `saveChanges` does with a tracked entity: insert it, leave it, update it or delete it.
-internal enum EntityState
+public enum EntityState
 {
     case Added;
     case Unchanged;

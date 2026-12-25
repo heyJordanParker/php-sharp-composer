@@ -1,0 +1,64 @@
+namespace Sharp.Data;
+
+import Sharp.Async;
+
+// What one `DbContext` keeps for the open transaction: what it held when it joined, and what its saves changed.
+internal final class ContextTransaction : TransactionParticipant
+{
+    private ContextSnapshot? before = null;
+    private Map<int, TrackedEntry> changes = [:];
+    private bool saved = false;
+
+    internal ContextTransaction(
+        private DbContext context,
+    ) {}
+
+    public void joined()
+    {
+        this.before = this.context.snapshot();
+    }
+
+    // Adds what the save's statements changed, each row once: a row added and then deleted is no change.
+    internal void record(List<Step> steps)
+    {
+        this.saved = true;
+        for (const step of steps) {
+            const entry = step.entry;
+            const known = this.changes.get(entry.id);
+            if (step.kind == StepKind.Delete && known?.state == EntityState.Added) {
+                this.changes.remove(entry.id);
+            } else if (known == null || step.kind == StepKind.Delete) {
+                const change =
+                    new TrackedEntry(
+                        entry.entity,
+                        entry.model,
+                        step.kind == StepKind.Insert
+                            ? EntityState.Added
+                            : step.kind == StepKind.Update ? EntityState.Modified : EntityState.Deleted,
+                    );
+                change.original = known?.original ?? entry.original;
+                this.changes.set(entry.id, change);
+            }
+        }
+    }
+
+    public async void committing()
+    {
+        if (this.saved) {
+            await this.context.committing(this.changes.values());
+        }
+    }
+
+    public void rolledBack()
+    {
+        if (this.before is ContextSnapshot snapshot) {
+            this.context.restore(snapshot);
+        }
+        this.context.transactionEnded();
+    }
+
+    public void committed()
+    {
+        this.context.transactionEnded();
+    }
+}

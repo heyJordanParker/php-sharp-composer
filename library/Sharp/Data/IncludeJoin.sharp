@@ -17,12 +17,21 @@ internal final class IncludeJoin
     // The column list the outer statement reads from this join.
     internal string columns => `${this.alias}.*`;
 
-    // The join clause: the target's table, each column renamed with the prefix, joined to the parent `u` by `on`.
-    internal string clause => ` LEFT JOIN (SELECT ${this
-     .target
-     .columnNames()
-     .map(name => `${name} AS ${this.prefix}${name}`)
-     .join(", ")} FROM ${this.target.table}) AS ${this.alias} ON ${this.on}`;
+    // The join clause: the target's table with its query filters, each column renamed with the prefix, joined to the
+    // parent `u` by `on`.
+    internal string clause(QueryWriter writer)
+    {
+        const columns =
+            this
+                .target
+                .columnNames()
+                .map(name => `${name} AS ${this.prefix}${name}`)
+                .join(", ");
+        const filters = writer.filters(this.target, this.target.table);
+        const where = filters.isEmpty() ? "" : ` WHERE ${filters.join(" AND ")}`;
+
+        return ` LEFT JOIN (SELECT ${columns} FROM ${this.target.table}${where}) AS ${this.alias} ON ${this.on}`;
+    }
 
     // The columns of the target's row in `row`, under the names the target's own table gives them.
     internal Map<string, Any?> rowOf(Map<string, Any?> row)

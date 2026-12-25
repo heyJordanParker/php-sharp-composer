@@ -37,20 +37,24 @@ public effect abstract class Database
     // A body that `Clock.timeout` stops rolls back, and the rollback runs to its end before `timeout` returns.
     public async T transaction<T>(Function<Async<T>() uses Database, Events, Clock> body)
     {
-        const key = `transaction.${global.spl_object_id(this)}`;
-        if (Internal.scopeValue(key) != null) {
+        if (this.inTransaction()) {
             return await body();
         }
+        const key = this.scopeKey();
         for (int attempt = 1;; attempt += 1) {
             await this.begin();
             Internal.holdEmits();
+            const scope = new TransactionScope();
             bool committed = false;
             bool settled = false;
             try {
-                const result = await Internal.scoped(key, true, body());
+                const result = await Internal.scoped(key, scope, Database.run<T>(body, scope));
                 await this.commit();
                 committed = true;
                 settled = true;
+                for (const participant of scope.participants) {
+                    participant.committed();
+                }
                 await Internal.releaseEmits();
 
                 return result;
@@ -61,7 +65,11 @@ public effect abstract class Database
                 settled = true;
                 Internal.dropEmits();
                 await this.rollback();
-                if (!this.conflicted(failure)) {
+                for (const participant of scope.participants) {
+                    participant.rolledBack();
+                }
+                const refused = failure is SaveChangesError ? failure.getPrevious() ?? failure : failure;
+                if (!this.conflicted(refused)) {
                     throw failure;
                 }
                 if (attempt == Database.ATTEMPTS) {
@@ -74,9 +82,37 @@ public effect abstract class Database
                 if (!settled) {
                     Internal.dropEmits();
                     await this.rollback();
+                    for (const participant of scope.participants) {
+                        participant.rolledBack();
+                    }
                 }
             }
         }
+    }
+
+    private string scopeKey() => `transaction.${global.spl_object_id(this)}`;
+
+    // Whether the calling code runs inside a `transaction` of this database.
+    internal bool inTransaction() => Internal.scopeValue(this.scopeKey()) != null;
+
+    // Gives `participant` the open transaction's commit and rollback.
+    internal void join(TransactionParticipant participant)
+    {
+        if (Internal.scopeValue(this.scopeKey()) is TransactionScope scope) {
+            scope.join(participant);
+        }
+    }
+
+    // The body of a transaction, then what each participant does before the commit.
+    private static async T run<T>(Function<Async<T>() uses Database, Events, Clock> body, TransactionScope scope)
+    {
+        const result = await body();
+        // A participant that another one's call joins here takes part too.
+        for (int index = 0; index < scope.participants.count(); index++) {
+            await scope.participants[index].committing();
+        }
+
+        return result;
     }
 
     // One page of the rows of `sql`, which orders its rows and has no `LIMIT` of its own, with the query's total row

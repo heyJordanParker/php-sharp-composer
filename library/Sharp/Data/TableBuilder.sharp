@@ -14,8 +14,8 @@ public final class TableBuilder
         private string table,
     ) {}
 
-    // Adds the column `name` of the type `T`: `int`, `float`, `bool`, `string`, `Instant`, `Date`, `Decimal` or a backed
-    // enum, and `T?` for one that takes null. `generated` has the database give it the next number, `maxLength` limits a
+    // Adds the column `name` of the type `T`: `int`, `float`, `bool`, `string`, `Instant`, `Date`, `Decimal`,
+    // `JsonValue` for JSON, or a backed enum, and `T?` for one that takes null. `generated` has the database give it the next number, `maxLength` limits a
     // `string`, and `precision` and `scale` are the digits of a `Decimal`.
     [ColumnType]
     public void column<T>(string name, bool generated = false, int? maxLength = null, int precision = 18, int scale = 2)

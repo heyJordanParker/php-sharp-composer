@@ -1,0 +1,10 @@
+namespace Sharp.Data;
+
+import Sharp.Async;
+
+// Runs once before a transaction its context saved in commits, with what the transaction changed. A throw rolls the
+// transaction back.
+public interface DbTransactionInterceptor : Interceptor
+{
+    async void transactionCommitting(DbContext context, TransactionChanges changes) uses Database, Events, Clock;
+}

@@ -1,0 +1,20 @@
+namespace Sharp.Data;
+
+// What `ModelBuilder.entity<T>()` declares about one entity class.
+public final class EntityTypeBuilder<T : Object>
+{
+    internal EntityTypeBuilder(
+        private ModelBuilder model,
+        private string entity,
+    ) {}
+
+    // Gives every query of a `DbSet` this condition on the rows of `T`, where they are the set's, included or named in
+    // another lambda, until `ignoreQueryFilters` names it. The filter reads the values it captures on each query. `name`
+    // is a case of an enum of the app. SQL given to `Database` carries no filter.
+    public EntityTypeBuilder<T> hasQueryFilter<TFilter : Object>(TFilter name, Expression<Function<bool(T)>> filter)
+    {
+        this.model.filter(this.entity, new QueryFilter(name, () => filter.text()));
+
+        return this;
+    }
+}

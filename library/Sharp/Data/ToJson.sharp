@@ -1,0 +1,8 @@
+namespace Sharp.Data;
+
+import Attribute;
+
+// Stores the property in one column as JSON, as Entity Framework Core's `ToJson`: a list, a map, a set or a struct with
+// lists of its own. A query lambda reads the fields inside it.
+[Attribute(Attribute.TARGET_PROPERTY)]
+public class ToJson {}

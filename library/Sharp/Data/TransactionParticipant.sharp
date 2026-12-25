@@ -1,0 +1,15 @@
+namespace Sharp.Data;
+
+import Sharp.Async;
+
+// What a `Database` calls on each participant of its open transaction.
+internal interface TransactionParticipant
+{
+    void joined();
+
+    async void committing() uses Database, Events, Clock;
+
+    void rolledBack();
+
+    void committed();
+}

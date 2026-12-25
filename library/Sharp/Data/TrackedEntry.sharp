@@ -1,0 +1,26 @@
+namespace Sharp.Data;
+
+// An entity a `DbContext` tracks, with what `saveChanges` will do to it, the cells each of its columns held when it was
+// last read or saved, and the cells they held when changes were last looked for.
+internal final class TrackedEntry
+{
+    internal TrackedEntry(
+        internal Object entity { get; },
+        internal EntityModel model { get; },
+        internal EntityState state { get; set; },
+    ) {}
+
+    internal List<List<Any?>> original { get; set; } = [];
+    internal List<List<Any?>> current { get; set; } = [];
+
+    internal int id => global.spl_object_id(this.entity);
+
+    internal TrackedEntry copy()
+    {
+        const entry = new TrackedEntry(this.entity, this.model, this.state);
+        entry.original = this.original;
+        entry.current = this.current;
+
+        return entry;
+    }
+}

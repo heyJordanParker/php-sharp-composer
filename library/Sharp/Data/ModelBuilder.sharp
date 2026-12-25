@@ -1,0 +1,25 @@
+namespace Sharp.Data;
+
+// What `DbContext.onModelCreating` declares, as Entity Framework Core's `ModelBuilder`.
+public final class ModelBuilder
+{
+    internal Map<string, List<QueryFilter>> filters {
+        get;
+        private set;
+    } = [:];
+
+    internal ModelBuilder() {}
+
+    // What to declare about the entity class `T`.
+    public EntityTypeBuilder<T> entity<T : Object>() => new EntityTypeBuilder<T>(this, typeof(T).name());
+
+    // Keeps one filter of each name for the entity class `entity`, the last one declared.
+    internal void filter(string entity, QueryFilter filter)
+    {
+        const others =
+            (this.filters.get(entity) ?? []).filter(
+                known => global.spl_object_id(known.name) != global.spl_object_id(filter.name),
+            );
+        this.filters.set(entity, [...others, filter]);
+    }
+}

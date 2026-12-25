@@ -1,0 +1,334 @@
+namespace Sharp.Data;
+
+import Sharp.Encoding.Json;
+import Sharp.Internal;
+import Sharp.Text.Regex;
+import Sharp.Time.Instant;
+
+// Writes the statements of one query for a database: the SQL with `?` for each value, the values in the order the SQL
+// has them, and the query filters of each entity the statement reads.
+internal final class QueryWriter
+{
+    private List<Any?> bound = [];
+    private Map<string, EntityModel> rows = [:];
+    private int expansions = 0;
+
+    internal QueryWriter(
+        internal Dialect dialect { get; },
+        private DbContext context,
+        private List<Object> ignored = [],
+    ) {}
+
+    // The values the statements written so far bind.
+    internal List<Any?> values() => this.bound;
+
+    internal void bind(List<Any?> values)
+    {
+        this.bound = [...this.bound, ...values];
+    }
+
+    // `?` for `value`, which it binds as a column holds it.
+    internal string mark(Any? value)
+    {
+        this.bound.add(this.cell(value));
+
+        return "?";
+    }
+
+    // `?` for the JSON text of `value`.
+    internal string json(Any? value)
+    {
+        this.bound.add(Json.encode(value, escapeHtml: false));
+
+        return "?";
+    }
+
+    // `text` for the rows of `model`, which a subquery reads as `<root>.<column>`.
+    internal string write(QueryText text, EntityModel model, string root)
+    {
+        this.expansions += 1;
+
+        return this.read(
+            new QueryTemplate(text.template(this.dialect), text.values, model, `${root}.`, this.expansions),
+            "",
+        );
+    }
+
+    // The query filters of `model`'s rows, each as `(…)`, where `root` names their table.
+    internal List<string> filters(EntityModel model, string root) =>
+        this.context.filtersOf(model.type, this.ignored).map(filter => `(${this.write(filter, model, root)})`);
+
+    // A value as a column holds it.
+    private Any? cell(Any? value)
+    {
+        if (value == null) {
+            return null;
+        }
+        if (value is bool flag) {
+            return flag ? 1 : 0;
+        }
+        if (value is Instant instant) {
+            return DbContext.instantText(instant, this.dialect);
+        }
+
+        return Internal.storedValue(value);
+    }
+
+    // The template up to `stop` or its end, with each marker written.
+    private string read(QueryTemplate template, string stop)
+    {
+        string text = "";
+        const markers = "\u{1}\u{2}\u{5}\u{7}\u{8}\u{11}\u{12}\u{13}\u{15}\u{17}" + stop;
+        const length = global.strlen(template.text);
+        while (template.at < length) {
+            const plain = global.strcspn(template.text, markers, template.at);
+            text = `${text}${global.substr(template.text, template.at, plain)}`;
+            template.at = template.at + plain;
+            if (template.at >= length) {
+                break;
+            }
+            const marker = template.next();
+            if (marker == stop) {
+                break;
+            }
+            text = `${text}${this.marker(template, marker)}`;
+        }
+
+        return text;
+    }
+
+    private string marker(QueryTemplate template, string marker)
+    {
+        if (marker == "\u{1}") {
+            return this.parameter(template);
+        }
+        if (marker == "\u{2}") {
+            return this.choice(template);
+        }
+        if (marker == "\u{5}") {
+            return this.contains(template);
+        }
+        if (marker == "\u{7}") {
+            return template.root;
+        }
+        if (marker == "\u{8}") {
+            return this.filtered(template);
+        }
+        if (marker == "\u{11}") {
+            return this.column(template);
+        }
+        if (marker == "\u{12}") {
+            return this.relation(template);
+        }
+        if (marker == "\u{13}") {
+            return this.items(template);
+        }
+        if (marker == "\u{15}") {
+            return this.regex(template);
+        }
+
+        return `s${template.expansion}_${template.number()}`;
+    }
+
+    private string parameter(QueryTemplate template)
+    {
+        const kind = template.next();
+        const value = template.values[template.number()];
+        if (kind == "v") {
+            return this.mark(value);
+        }
+        if (kind == "j") {
+            return this.json(value);
+        }
+        const escaped = global.addcslashes(global.strval(value), "%_\\");
+        this.bound.add(kind == "s" ? `${escaped}%` : kind == "e" ? `%${escaped}` : `%${escaped}%`);
+
+        return "?";
+    }
+
+    // The fragment for a value that is not null, or the one for null, where the other binds nothing.
+    private string choice(QueryTemplate template)
+    {
+        const present = template.values[template.number()] != null;
+        const before = this.bound;
+        const chosen = this.read(template, "\u{3}");
+        if (!present) {
+            this.bound = before;
+        }
+        const between = this.bound;
+        const otherwise = this.read(template, "\u{4}");
+        if (present) {
+            this.bound = between;
+        }
+
+        return present ? chosen : otherwise;
+    }
+
+    private string contains(QueryTemplate template)
+    {
+        const items = template.values[template.number()];
+        const column = this.read(template, "\u{6}");
+        if (items is not List<Any?> list) {
+            throw new FormatException("a query lambda's `contains` takes a list");
+        }
+        if (list.isEmpty()) {
+            return "1 = 0";
+        }
+
+        return `${column} IN (${list.map(item => this.mark(item)).join(", ")})`;
+    }
+
+    // `AND (…)` for each query filter of the related rows a subquery reads.
+    private string filtered(QueryTemplate template)
+    {
+        const name = this.read(template, ";");
+        const alias = this.read(template, ";");
+        const model = this.context.modelNamed(global.str_replace("\\", ".", name), template.model);
+        this.rows.set(alias, model);
+
+        return this.filters(model, alias).map(filter => ` AND ${filter}`).join("");
+    }
+
+    // The entity of the row the columns under `qualifier` are read from.
+    private EntityModel modelAt(QueryTemplate template, string qualifier) =>
+        qualifier == "" || qualifier == template.root
+            ? template.model
+            : this.rows.get(global.substr(qualifier, 0, -1)) ?? throw new FormatException(
+                "a query lambda's SQL reads a row no subquery names",
+            );
+
+    private static Property propertyOf(Any? value)
+    {
+        if (value is Property property) {
+            return property;
+        }
+
+        throw new FormatException("a query lambda's `get` takes a Property");
+    }
+
+    // The column a `Property` picks, read as its marker says: `c` as it is, `a` as a string, `s` as a string or "", and
+    // `o` as an order key.
+    private string column(QueryTemplate template)
+    {
+        const read = template.next();
+        const property = QueryWriter.propertyOf(template.values[template.number()]);
+        const qualifier = this.read(template, ";");
+        const model = this.modelAt(template, qualifier);
+        const column = model.columns.firstOrNull(candidate => candidate.property.name == property.name);
+        if (column == null || column.isJson || !column.fields.isEmpty()) {
+            const what = column == null ? "no column" : column.isJson ? "stored as JSON" : "stored in several columns";
+
+            throw new ArgumentException(
+                `\`${DbContext.shortName(model.type)}.${property.name}\` is ${what}, so a query can't ${read == "o"
+                    ? "order by it"
+                    : "read it"}.`,
+            );
+        }
+        const name = `${qualifier}${column.name}`;
+        const bare = column.type.isNullable() ? column.type.nonNullable() : column.type;
+        if ((read == "a" || read == "s") && bare != typeof(string)) {
+            return read == "a" ? "NULL" : "''";
+        }
+
+        return read == "s" ? `COALESCE(${name}, '')` : name;
+    }
+
+    // The table and join condition of a relation a `Property` picks, with the related entity's filters.
+    private string relation(QueryTemplate template)
+    {
+        const property = QueryWriter.propertyOf(template.values[template.number()]);
+        const outer = this.read(template, ";");
+        const alias = this.read(template, ";");
+        const owner = this.modelAt(template, outer);
+        const list = owner.lists.firstOrNull(candidate => candidate.property.name == property.name);
+        const single = owner.relations.firstOrNull(candidate => candidate.property.name == property.name);
+        const type =
+            list?.target
+            ?? single?.target
+            ?? throw new ArgumentException(`\`${DbContext.shortName(owner.type)}.${property.name}\` is no relation.`);
+        const target = this.context.modelOf(type);
+        this.rows.set(alias, target);
+        string join = "";
+        if (list != null) {
+            const inverse = this.context.inverseOf(owner, list, target);
+            join = `${alias}.${inverse.foreignKey.name} = ${outer}${owner.key.name}`;
+        } else {
+            join = `${alias}.${target.key.name} = ${outer}${single.foreignKey.name}`;
+        }
+        const filters = this.filters(target, alias).map(filter => ` AND ${filter}`).join("");
+
+        return `${target.table} AS ${alias} WHERE ${join}${filters}`;
+    }
+
+    // The condition of each item of a captured list: any of them, or all of them.
+    private string items(QueryTemplate template)
+    {
+        const all = template.next() == "l";
+        const items = template.values[template.number()];
+        const position = template.number();
+        const condition = template.until("\u{13}", "\u{14}");
+        if (items is not List<Any?> list) {
+            throw new FormatException("a query lambda's `any` takes a list");
+        }
+        List<string> conditions = [];
+        for (const item of list) {
+            List<Any?> values = template.values;
+            values[position] = item;
+            this.expansions += 1;
+            const each = new QueryTemplate(condition, values, template.model, template.root, this.expansions);
+            conditions.add(`(${this.read(each, "")})`);
+        }
+        if (conditions.isEmpty()) {
+            return all ? "1 = 1" : "1 = 0";
+        }
+
+        return `(${conditions.join(all ? " AND " : " OR ")})`;
+    }
+
+    // The database's match of a `Regex` against a text, with the pattern written as that database reads it.
+    private string regex(QueryTemplate template)
+    {
+        const value = template.values[template.number()];
+        const text = this.read(template, "\u{16}");
+        if (value is not Regex regex) {
+            throw new FormatException("a query lambda's `matches` takes a Regex");
+        }
+        // A `Regex` keeps its pattern to itself, and the database needs it as it was written.
+        const written = global.array_values(global.get_mangled_object_vars(regex));
+        const pattern = written[0] as string ?? "";
+        const open = global.substr(pattern, 0, 1);
+        const close = open == "(" ? ")" : open == "[" ? "]" : open == "{" ? "}" : open == "<" ? ">" : open;
+        const end = global.strrpos(pattern, close) as int ?? 0;
+        const body = global.substr(pattern, 1, end - 1);
+        const flags = global.substr(pattern, end + 1);
+        const unknown = global.str_replace(["i", "m", "s", "u"], "", flags);
+        if (unknown != "") {
+            throw new ArgumentException(
+                `The pattern ${pattern} has the flag \`${global.substr(
+     unknown,
+     0,
+     1,
+ )}\`, which a query can't match with. A query takes \`i\`, \`m\`, \`s\` and \`u\`.`,
+            );
+        }
+        const insensitive = global.str_contains(flags, "i");
+        const multiline = global.str_contains(flags, "m");
+        const dotAll = global.str_contains(flags, "s");
+        if (this.dialect == Dialect.Postgres) {
+            const lines = multiline ? (dotAll ? "(?w)" : "(?n)") : (dotAll ? "" : "(?p)");
+            this.bound.add(`${lines}${body}`);
+
+            return `${text} ${insensitive ? "~*" : "~"} ?`;
+        }
+        if (this.dialect == Dialect.MySql) {
+            this.bound.add(body);
+            const mode = `${insensitive ? "i" : "c"}${multiline ? "m" : ""}${dotAll ? "n" : ""}`;
+
+            return `REGEXP_LIKE(${text}, ?, '${mode}')`;
+        }
+        const inline = global.str_replace("u", "", flags);
+        this.bound.add(inline == "" ? body : `(?${inline})${body}`);
+
+        return `${text} REGEXP ?`;
+    }
+}

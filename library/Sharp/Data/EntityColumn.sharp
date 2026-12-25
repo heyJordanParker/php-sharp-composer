@@ -1,7 +1,8 @@
 namespace Sharp.Data;
 
-// One property of an entity that a table holds, as `EntityModel` reads it: the property, the column it is stored in, and
-// for a struct the property of the struct that each of its `<column>_<field>` columns holds.
+// One property of an entity that a table holds, as `EntityModel` reads it: the property, the column it is stored in, for
+// a struct the property each of its columns holds, for a family each case with its fields, and whether `[ToJson]` stores
+// it as JSON.
 internal final class EntityColumn
 {
     internal EntityColumn(
@@ -9,10 +10,18 @@ internal final class EntityColumn
         internal string name { get; },
         internal Class<Any?> type { get; },
         internal bool isKey { get; },
-        internal List<Property> fields { get; },
+        internal bool isJson { get; },
+        internal List<ColumnField> fields { get; },
+        internal List<ColumnCase> cases { get; },
     ) {}
 
-    // The names of the table's columns this property is stored in.
-    internal List<string> columnNames() =>
-        this.fields.isEmpty() ? [this.name] : this.fields.map(field => `${this.name}_${field.name}`);
+    // The names of the table's columns this property is stored in. A family's first column holds the case's key.
+    internal List<string> columnNames()
+    {
+        if (!this.cases.isEmpty()) {
+            return [this.name, ...this.fields.map(field => field.name)];
+        }
+
+        return this.fields.isEmpty() ? [this.name] : this.fields.map(field => field.name);
+    }
 }

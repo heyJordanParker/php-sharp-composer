@@ -1,0 +1,11 @@
+namespace Sharp.Data;
+
+// One query filter of an entity class: the name `ignoreQueryFilters` leaves it out by, and its SQL with the values it
+// captures now.
+internal final class QueryFilter
+{
+    internal QueryFilter(
+        internal Object name { get; },
+        internal Function<QueryText()> text { get; },
+    ) {}
+}

@@ -6,7 +6,7 @@ namespace Sharp.Data;
 internal final class Step
 {
     internal Step(
-        internal EntityEntry entry { get; },
+        internal TrackedEntry entry { get; },
         internal StepKind kind { get; },
         internal string sql { get; },
         internal List<Any?> values { get; set; },

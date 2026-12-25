@@ -1,0 +1,5 @@
+namespace Sharp.Data;
+
+// Code a `DbContext` runs around its writes, as Entity Framework Core's `IInterceptor`. A context takes them in its
+// constructor.
+public interface Interceptor {}

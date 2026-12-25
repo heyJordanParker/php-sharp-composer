@@ -2,18 +2,24 @@ namespace Sharp.Data;
 
 // A lambda that a `DbSet` runs in the database, as Entity Framework Core's `Expression<Func<…>>`: a lambda passed to a
 // parameter of this type is checked as a `TFunction`, and the compiler writes its SQL for SQLite, MySQL and
-// PostgreSQL, a placeholder for each captured value, and the captured values computed at the call. No tree is read at
-// run time.
-public final class Expression<TFunction>
+// PostgreSQL, a placeholder for each captured value, and a function that computes the captured values. No tree is read
+// at run time.
+public final class Expression<out TFunction>
 {
     // The compiler writes a call of this constructor for each such lambda.
     public Expression(
         internal string sqlite { get; },
         internal string mysql { get; },
         internal string postgres { get; },
-        internal List<Any?> values { get; },
+        internal Function<List<Any?>()> values { get; },
         internal List<string> decimals { get; },
     ) {}
 
-    internal QueryText text() => new QueryText(this.sqlite, this.mysql, this.postgres, this.values, this.decimals);
+    // The lambda's SQL with the values it captures as they are now.
+    internal QueryText text()
+    {
+        const values = this.values;
+
+        return new QueryText(this.sqlite, this.mysql, this.postgres, values(), this.decimals);
+    }
 }

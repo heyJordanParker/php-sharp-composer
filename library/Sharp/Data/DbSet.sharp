@@ -15,29 +15,63 @@ public final class DbSet<T : Object>
     ) {}
 
     // The rows that meet `predicate`, which holds comparisons of the entity's columns with each other and with captured
-    // values, `&&`, `||`, `!`, `== null`, `!= null`, `list.contains(column)`, and `startsWith`, `endsWith` and
-    // `contains` of a string column, each with or without `ignoreCase: true`.
+    // values, `&&`, `||`, `!`, `== null`, `!= null`, `list.contains(column)`, `startsWith`, `endsWith` and `contains` of
+    // a string column, each with or without `ignoreCase: true`, `any`, `all` and `isEmpty` of a relation, the columns of
+    // a related row, the fields inside a `[ToJson]` column, `is` of a family's case, `property.get(entity)` and
+    // `regex.matches(column)`.
     public DbSet<T> filter(Expression<Function<bool(T)>> predicate) =>
-        new DbSet<T>(this.context, this.type, this.query.withFilter(predicate.text()));
+        this.with(this.query.withFilter(predicate.text()));
 
     // The rows by the ascending value of one column, then, for rows that tie, by the order a `sortedBy` before it gave.
     public DbSet<T> sortedBy<TValue>(Expression<Function<TValue(T)>> key) =>
-        new DbSet<T>(this.context, this.type, this.query.withOrder(key.text(), false));
+        this.with(this.query.withOrder(key.text(), false));
 
     public DbSet<T> sortedByDescending<TValue>(Expression<Function<TValue(T)>> key) =>
-        new DbSet<T>(this.context, this.type, this.query.withOrder(key.text(), true));
+        this.with(this.query.withOrder(key.text(), true));
 
     // Loads the relation `relation` names, a list or an entity, with each row, in the same statement. `take`, `skip`,
     // `first`, `firstOrNull` and `page` count rows of the set, never the rows a list joins, and `count` ignores it. A
     // query includes one list: each list multiplies the rows.
     public DbSet<T> include<TRelation>(Expression<Function<TRelation(T)>> relation) =>
-        new DbSet<T>(this.context, this.type, this.query.withInclude(relation.sqlite));
+        this.with(this.query.withInclude(relation.sqlite));
 
     // The first `count` rows of the set.
-    public DbSet<T> take(int count) => new DbSet<T>(this.context, this.type, this.query.withLimit(count));
+    public DbSet<T> take(int count) => this.with(this.query.withLimit(count));
 
     // The set without its first `count` rows.
-    public DbSet<T> skip(int count) => new DbSet<T>(this.context, this.type, this.query.withOffset(count));
+    public DbSet<T> skip(int count) => this.with(this.query.withOffset(count));
+
+    // The set without the query filters `filters` names.
+    public DbSet<T> ignoreQueryFilters<TFilter : Object>(List<TFilter> filters) =>
+        this.with(this.query.withIgnored(filters));
+
+    // The set of the rows `sql` gives, which the other calls of the set then filter, order and count, query filters
+    // included. It comes before any other call of the set, and binds `parameters` as `Database.query` does.
+    public DbSet<T> fromSql(string sql, List<Any?> parameters = [])
+    {
+        if (!this.query.isUntouched) {
+            throw new InvalidOperationException("DbSet.fromSql: it comes before every other call of the set.");
+        }
+
+        return this.with(this.query.withSql(sql, parameters));
+    }
+
+    // Whether the set has a row.
+    public async bool any() => await this.context.exists(this.type, this.query.firstRow());
+
+    // Writes columns in every row of the set with one `UPDATE`, and gives how many rows it wrote. It runs no
+    // interceptor, and changes no tracked entity. A set with `take`, `skip` or `include` throws
+    // `InvalidOperationException`.
+    public async int executeUpdate(Function<UpdateSetters<T>(UpdateSetters<T>)> setters)
+    {
+        const chosen = setters(new UpdateSetters<T>());
+
+        return await this.context.executeUpdate(this.type, this.query, chosen.targets, chosen.values);
+    }
+
+    // Deletes every row of the set with one `DELETE`, and gives how many it deleted. It runs no interceptor, and changes
+    // no tracked entity. A set with `take`, `skip` or `include` throws `InvalidOperationException`.
+    public async int executeDelete() => await this.context.executeDelete(this.type, this.query);
 
     // Adds `entity`, and each entity its relations hold, for the next `saveChanges` to insert.
     public void add(T entity)
@@ -50,6 +84,8 @@ public final class DbSet<T : Object>
     {
         this.context.untrack(entity, this.type);
     }
+
+    private DbSet<T> with(Query query) => new DbSet<T>(this.context, this.type, query);
 
     // The rows of the set as entities, which the context tracks: two reads of one key give one object.
     public async List<T> toList() => await this.context.load(this.type, this.query);

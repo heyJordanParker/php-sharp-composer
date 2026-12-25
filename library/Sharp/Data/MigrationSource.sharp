@@ -52,6 +52,9 @@ internal static class MigrationSource
         if (columns.any(column => column.kind == ColumnKind.Instant)) {
             names.add("Sharp.Time.Instant");
         }
+        if (columns.any(column => column.kind == ColumnKind.Json)) {
+            names.add("Sharp.Encoding.JsonValue");
+        }
 
         return names.map(name => `import ${name};`).join("\n");
     }
@@ -141,7 +144,9 @@ internal static class MigrationSource
                         ? "bool"
                         : kind == ColumnKind.Text
                             ? "string"
-                            : kind == ColumnKind.Instant ? "Instant" : kind == ColumnKind.Date ? "Date" : "Decimal";
+                            : kind == ColumnKind.Instant
+                                ? "Instant"
+                                : kind == ColumnKind.Date ? "Date" : kind == ColumnKind.Json ? "JsonValue" : "Decimal";
 
         return column.nullable ? `${name}?` : name;
     }

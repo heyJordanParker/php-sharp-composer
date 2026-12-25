@@ -1,117 +1,217 @@
 namespace Sharp.Data;
 
-// What a `DbSet` has been asked for so far: the conditions its rows meet, their order, and the part of them it reads.
+// What a `DbSet` has been asked for so far: the SQL it starts from, the conditions its rows meet, their order, the part
+// of them it reads, and the query filters it leaves out.
 internal final class Query
 {
-    internal Query(
-        private List<QueryText> filters = [],
-        private List<QueryText> orders = [],
-        private List<bool> descending = [],
-        private int? limit = null,
-        private int offset = 0,
-        internal List<string> includes { get; } = [],
-    ) {}
+    private List<QueryText> filters = [];
+    private List<QueryText> orders = [];
+    private List<bool> descending = [];
+    private int? limit = null;
+    private int offset = 0;
+    private string? sql = null;
+    private List<Any?> parameters = [];
+
+    internal List<string> includes {
+        get;
+        private set;
+    } = [];
+    internal List<Object> ignored {
+        get;
+        private set;
+    } = [];
+
+    // Whether no call of the set asked for anything.
+    internal bool isUntouched => this.filters.isEmpty()
+        && this.orders.isEmpty()
+        && this.includes.isEmpty()
+        && this.ignored.isEmpty()
+        && this.limit == null
+        && this.offset == 0
+        && this.sql == null;
+
+    private Query copy()
+    {
+        const query = new Query();
+        query.filters = this.filters;
+        query.orders = this.orders;
+        query.descending = this.descending;
+        query.limit = this.limit;
+        query.offset = this.offset;
+        query.sql = this.sql;
+        query.parameters = this.parameters;
+        query.includes = this.includes;
+        query.ignored = this.ignored;
+
+        return query;
+    }
 
     internal Query withFilter(QueryText filter)
     {
-        List<QueryText> filters = this.filters;
-        filters.add(filter);
+        const query = this.copy();
+        query.filters.add(filter);
 
-        return new Query(filters, this.orders, this.descending, this.limit, this.offset, this.includes);
+        return query;
     }
 
-    internal Query withOrder(QueryText order, bool descending) =>
-        new Query(
-            this.filters,
-            [order, ...this.orders],
-            [descending, ...this.descending],
-            this.limit,
-            this.offset,
-            this.includes,
-        );
+    internal Query withOrder(QueryText order, bool descending)
+    {
+        const query = this.copy();
+        query.orders = [order, ...query.orders];
+        query.descending = [descending, ...query.descending];
+
+        return query;
+    }
 
     internal Query withInclude(string relation)
     {
-        List<string> includes = this.includes;
-        includes.add(relation);
+        const query = this.copy();
+        query.includes.add(relation);
 
-        return new Query(this.filters, this.orders, this.descending, this.limit, this.offset, includes);
+        return query;
+    }
+
+    internal Query withIgnored(List<Object> names)
+    {
+        const query = this.copy();
+        query.ignored = [...query.ignored, ...names];
+
+        return query;
+    }
+
+    internal Query withSql(string sql, List<Any?> parameters)
+    {
+        const query = this.copy();
+        query.sql = sql;
+        query.parameters = parameters;
+
+        return query;
     }
 
     internal Query withLimit(int count)
     {
-        const limit = this.limit is int held ? global.min(held, count) : count;
+        const query = this.copy();
+        query.limit = this.limit is int held ? global.min(held, count) : count;
 
-        return new Query(this.filters, this.orders, this.descending, limit, this.offset, this.includes);
+        return query;
     }
 
     internal Query withOffset(int count)
     {
-        const limit = this.limit is int held ? global.max(held - count, 0) : null;
+        const query = this.copy();
+        query.limit = this.limit is int held ? global.max(held - count, 0) : null;
+        query.offset = this.offset + count;
 
-        return new Query(this.filters, this.orders, this.descending, limit, this.offset + count, this.includes);
+        return query;
     }
 
-    internal Query withPage(int index, int size) =>
-        new Query(this.filters, this.orders, this.descending, size, (index - 1) * size, this.includes);
-
-    // The statement reading `columns` of `table` that meets the query, and its values in `parameters`.
-    internal string select(string columns, string table, Dialect dialect, QueryParameters parameters)
+    internal Query withPage(int index, int size)
     {
-        string sql = `SELECT ${columns} FROM ${table}${this.where(dialect, parameters)}`;
+        const query = this.copy();
+        query.limit = size;
+        query.offset = (index - 1) * size;
+
+        return query;
+    }
+
+    // The query of its first row, which `take(0)` keeps empty.
+    internal Query firstRow() => this.limit == 0 ? this : this.withLimit(1);
+
+    // The statement reading `columns` of the rows of `model` that meet the query.
+    internal string select(string columns, EntityModel model, QueryWriter writer)
+    {
+        const from = this.from(model, writer);
+        string statement = `SELECT ${columns} FROM ${from}${this.where(model, writer)}`;
         if (!this.orders.isEmpty()) {
-            sql = `${sql} ORDER BY ${this.orderKeys(dialect, parameters).join(", ")}`;
+            statement = `${statement} ORDER BY ${this.orderKeys(model, model.table, writer).join(", ")}`;
         }
 
-        return `${sql}${this.window(dialect)}`;
+        return `${statement}${this.window(writer.dialect)}`;
     }
 
-    // The statement reading the rows of `table` that meet the query, each joined to the rows of the relations it
-    // includes: the query's filter, order and window run in a subquery `u` of the parent's `columns`, so `take`, `skip`
-    // and `page` count parents, and the outer statement reads `outer` from `u` and `joins`, in the parent's order, then
-    // by its `keys`, so the rows of one parent arrive together.
-    internal string selectJoined(
-        string columns,
-        string table,
-        string outer,
-        string joins,
-        List<string> keys,
-        Dialect dialect,
-        QueryParameters parameters,
-    ) {
-        const inner = this.select(columns, table, dialect, parameters);
-        const order = [...this.orderKeys(dialect, parameters), ...keys];
+    // The statement reading the rows that meet the query, each joined to the rows of the relations it includes: the
+    // query's filter, order and window run in a subquery `u` of the parent's columns, so `take`, `skip` and `page` count
+    // parents, and the outer statement reads `u` and `joins` in the parent's order, then by the keys, so the rows of one
+    // parent arrive together.
+    internal string selectJoined(EntityModel model, List<IncludeJoin> joins, QueryWriter writer)
+    {
+        const inner = this.select(model.columnNames().join(", "), model, writer);
+        const clauses = joins.map(join => join.clause(writer)).join("");
+        const order =
+            [
+                ...this.orderKeys(model, "u", writer),
+                ...model.keys.flatMap(column => column.columnNames()).map(name => `u.${name}`),
+                ...joins.map(join => `${join.alias}.${join.prefix}${join.target.key.name}`),
+            ];
+        const outer = "u.*" + joins.map(join => `, ${join.columns}`).join("");
 
-        return `SELECT ${outer} FROM (${inner}) AS u${joins} ORDER BY ${order.join(", ")}`;
+        return `SELECT ${outer} FROM (${inner}) AS u${clauses} ORDER BY ${order.join(", ")}`;
     }
 
-    private List<string> orderKeys(Dialect dialect, QueryParameters parameters)
+    // The statement counting the rows that meet the query, the window of `take` and `skip` included.
+    internal string count(EntityModel model, QueryWriter writer)
+    {
+        if (this.limit == null && this.offset == 0) {
+            const from = this.from(model, writer);
+
+            return `SELECT count(*) FROM ${from}${this.where(model, writer)}`;
+        }
+
+        return `SELECT count(*) FROM (${this.select("1 AS one", model, writer)}) AS counted`;
+    }
+
+    // Refuses a query that reads part of its rows or their relations, which `call` can't write.
+    internal void checkWritable(string call)
+    {
+        if (this.limit != null || this.offset != 0 || !this.includes.isEmpty()) {
+            throw new InvalidOperationException(`DbSet.${call}: it writes no query with take, skip or include.`);
+        }
+    }
+
+    // The condition that picks the rows of `model`'s table that meet the query, for an `UPDATE` or a `DELETE`.
+    internal string matching(EntityModel model, QueryWriter writer)
+    {
+        if (this.sql == null) {
+            return this.where(model, writer);
+        }
+        const keys = model.keys.flatMap(column => column.columnNames()).join(", ");
+        const from = this.from(model, writer);
+
+        return ` WHERE (${keys}) IN (SELECT ${keys} FROM ${from}${this.where(model, writer)})`;
+    }
+
+    private string from(EntityModel model, QueryWriter writer)
+    {
+        const sql = this.sql;
+        if (sql == null) {
+            return model.table;
+        }
+        for (const parameter of this.parameters) {
+            writer.mark(parameter);
+        }
+
+        return `(${sql}) AS ${model.table}`;
+    }
+
+    private List<string> orderKeys(EntityModel model, string root, QueryWriter writer)
     {
         List<string> keys = [];
         for (let index = 0; index < this.orders.count(); index++) {
-            keys.add(`${this.orders[index].write(dialect, parameters)}${this.descending[index] ? " DESC" : ""}`);
+            keys.add(`${writer.write(this.orders[index], model, root)}${this.descending[index] ? " DESC" : ""}`);
         }
 
         return keys;
     }
 
-    // The statement counting the rows that meet the query, the window of `take` and `skip` included.
-    internal string count(string table, Dialect dialect, QueryParameters parameters)
+    private string where(EntityModel model, QueryWriter writer)
     {
-        if (this.limit == null && this.offset == 0) {
-            return `SELECT count(*) FROM ${table}${this.where(dialect, parameters)}`;
-        }
+        const conditions =
+            [
+                ...this.filters.map(filter => `(${writer.write(filter, model, model.table)})`),
+                ...writer.filters(model, model.table),
+            ];
 
-        return `SELECT count(*) FROM (${this.select("1 AS one", table, dialect, parameters)}) AS counted`;
-    }
-
-    private string where(Dialect dialect, QueryParameters parameters)
-    {
-        if (this.filters.isEmpty()) {
-            return "";
-        }
-
-        return ` WHERE ${this.filters.map(filter => `(${filter.write(dialect, parameters)})`).join(" AND ")}`;
+        return conditions.isEmpty() ? "" : ` WHERE ${conditions.join(" AND ")}`;
     }
 
     // `LIMIT` and `OFFSET` are written into the SQL, since MySQL refuses them bound. SQLite and MySQL take an offset only

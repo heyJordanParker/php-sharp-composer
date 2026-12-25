@@ -1,0 +1,9 @@
+namespace Sharp.Data;
+
+import Sharp.Async;
+
+// Runs before each `saveChanges` of its context, inside the transaction, so what it changes is saved with the rest.
+public interface SaveChangesInterceptor : Interceptor
+{
+    async void savingChanges(DbContext context) uses Database, Events, Clock;
+}

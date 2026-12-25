@@ -1,0 +1,53 @@
+namespace Sharp.Data;
+
+// Where a `QueryWriter` is in one template, the row the template's lambda takes, and the values it captured.
+internal final class QueryTemplate
+{
+    internal QueryTemplate(
+        internal string text { get; },
+        internal List<Any?> values { get; },
+        internal EntityModel model { get; },
+        internal string root { get; },
+        internal int expansion { get; },
+    ) {}
+
+    internal int at { get; set; } = 0;
+
+    // The next byte, "" past the end.
+    internal string next()
+    {
+        const byte = global.substr(this.text, this.at, 1);
+        this.at = this.at + 1;
+
+        return byte;
+    }
+
+    // The number up to the next `;`, which it reads past.
+    internal int number()
+    {
+        const end = global.strpos(this.text, ";", this.at) as int ?? throw QueryTemplate.unfinished();
+        const number = global.intval(global.substr(this.text, this.at, end - this.at));
+        this.at = end + 1;
+
+        return number;
+    }
+
+    // The text up to the `end` that closes the marker `open` opened, which it reads past.
+    internal string until(string open, string end)
+    {
+        const from = this.at;
+        int depth = 1;
+        while (depth > 0) {
+            this.at = this.at + global.strcspn(this.text, `${open}${end}`, this.at);
+            const byte = this.next();
+            if (byte == "") {
+                throw QueryTemplate.unfinished();
+            }
+            depth += byte == open ? 1 : -1;
+        }
+
+        return global.substr(this.text, from, this.at - from - 1);
+    }
+
+    private static FormatException unfinished() => new FormatException("a query lambda's SQL has an unfinished marker");
+}

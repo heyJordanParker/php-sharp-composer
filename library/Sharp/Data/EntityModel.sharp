@@ -1,5 +1,7 @@
 namespace Sharp.Data;
 
+import Sharp.Internal;
+import Sharp.Tag;
 import Sharp.Time.Date;
 import Sharp.Time.Instant;
 
@@ -41,23 +43,35 @@ internal final class EntityModel
             }
             const declared = property.type;
             const bare = declared.isNullable() ? declared.nonNullable() : declared;
-            if (EntityModel.isEntity(bare)) {
+            const json = !property.attributes<ToJson>().isEmpty();
+            if (!json && EntityModel.isEntity(bare)) {
                 references.add(property);
 
                 continue;
             }
-            if (bare.genericDefinition() == typeof(List)) {
+            const collection = bare.genericDefinition();
+            if (!json && collection == typeof(List)) {
                 const element = bare.typeArguments().firstOrNull(any => true);
                 const inverse = property.attributes<InverseProperty>().firstOrNull(any => true)?.property;
-                if (element is Class<Object> target && inverse != null && EntityModel.isEntity(target)) {
-                    lists.add(new EntityList(property, target, inverse));
+                if (element is Class<Object> target && EntityModel.isEntity(target)) {
+                    if (inverse != null) {
+                        lists.add(new EntityList(property, target, inverse));
+                    }
+                } else {
+                    throw EntityModel.unstored(type, property, bare);
                 }
 
                 continue;
             }
+            if (!json && (collection == typeof(Map) || collection == typeof(Set))) {
+                throw EntityModel.unstored(type, property, bare);
+            }
             const isKey = !property.attributes<Key>().isEmpty() || primary.contains(property.name);
             const name = property.attributes<Column>().firstOrNull(any => true)?.name ?? property.name;
-            const column = new EntityColumn(property, name, declared, isKey, EntityModel.fieldsOf(bare));
+            const cases = json ? [] : EntityModel.casesOf(bare, name);
+            const fields =
+                json ? [] : cases.isEmpty() ? EntityModel.fieldsOf(bare, name) : EntityModel.sharedFields(cases);
+            const column = new EntityColumn(property, name, declared, isKey, json, fields, cases);
             columns.add(column);
             if (isKey) {
                 keys.add(column);
@@ -90,14 +104,73 @@ internal final class EntityModel
     // Whether `type` is a class that names its table.
     internal static bool isEntity(Class<Any?> type) => !type.attributes<Table>().isEmpty();
 
-    // The properties of the struct `type` that its columns hold, none for a type a column holds whole.
-    private static List<Property> fieldsOf(Class<Any?> type) =>
+    private static ArgumentException unstored(Class<Object> type, Property property, Class<Any?> declared) =>
+        new ArgumentException(
+            `\`${DbContext.shortName(
+                type,
+            )}.${property.name}\` is a \`${declared.name()}\`, which no column holds. Store it as JSON: [ToJson].`,
+        );
+
+    // The columns of the struct `type`, one for each of its fields under `prefix`, none for a type a column holds whole.
+    private static List<ColumnField> fieldsOf(Class<Any?> type, string prefix) =>
         type == typeof(Instant) || type == typeof(Date) || type == typeof(Decimal) || !type.isStruct()
             ? []
-            : type.properties().filter(field => !field.isStatic);
+            : EntityModel.columnsOf(type, prefix);
+
+    private static List<ColumnField> columnsOf(Class<Any?> type, string prefix) =>
+        type.properties().filter(field => !field.isStatic && (field.getter() == null || field.setter() != null)).map(
+            field => new ColumnField(
+                field.attributes<Column>().firstOrNull(any => true)?.name ?? `${prefix}_${field.name}`,
+                field,
+            ),
+        );
+
+    // The cases of the family `type`, each variant with its fields under `prefix`, and none for a type with no `[Tag]`.
+    private static List<ColumnCase> casesOf(Class<Any?> type, string prefix)
+    {
+        if (type.attributes<Tag>().isEmpty()) {
+            return [];
+        }
+
+        return Internal.variants(type).map((Any? variant) => EntityModel.caseOf(variant, prefix));
+    }
+
+    private static ColumnCase caseOf(Any? variant, string prefix)
+    {
+        const declared = variant as Class<Any?> ?? throw new InvalidOperationException("A variant is no class.");
+
+        return new ColumnCase(declared.tag() ?? "", declared, EntityModel.columnsOf(declared, prefix));
+    }
+
+    // Each column the cases' fields are stored in, once: two cases share the column of a field both have.
+    private static List<ColumnField> sharedFields(List<ColumnCase> cases)
+    {
+        List<ColumnField> fields = [];
+        for (const variant of cases) {
+            for (const field of variant.fields) {
+                if (!fields.any(known => known.name == field.name)) {
+                    fields.add(field);
+                }
+            }
+        }
+
+        return fields;
+    }
 
     // Every column of the table the entity's properties are stored in, in property order.
     internal List<string> columnNames() => this.columns.flatMap(column => column.columnNames());
+
+    // Every property the model stores or relates by.
+    internal List<Property> properties() =>
+        [
+            ...this.columns.map(column => column.property),
+            ...this.relations.map(relation => relation.property),
+            ...this.lists.map(list => list.property),
+        ];
+
+    // The entity classes this one points at.
+    internal List<Class<Object>> targets() =>
+        [...this.relations.map(relation => relation.target), ...this.lists.map(list => list.target)];
 
     // The relation that holds `column`'s key, or null.
     internal EntityRelation? relationOf(EntityColumn column) =>

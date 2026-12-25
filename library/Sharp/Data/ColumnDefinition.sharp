@@ -1,5 +1,6 @@
 namespace Sharp.Data;
 
+import Sharp.Encoding.JsonValue;
 import Sharp.Time.Date;
 import Sharp.Time.Instant;
 
@@ -17,8 +18,8 @@ internal struct ColumnDefinition
         internal int scale { get; },
     ) {}
 
-    // The column the type argument `T` names: `int`, `float`, `bool`, `string`, `Instant`, `Date`, `Decimal`, a backed
-    // enum as its backing type, and each of them with `?` as a column that takes null. The analyzer refuses any other `T`,
+    // The column the type argument `T` names: `int`, `float`, `bool`, `string`, `Instant`, `Date`, `Decimal`,
+    // `JsonValue` for JSON, a backed enum as its backing type, and each of them with `?` as a column that takes null. The analyzer refuses any other `T`,
     // so one that reaches here throws.
     internal static ColumnDefinition of<T>(string name, bool generated, int? maxLength, int precision, int scale) =>
         ColumnDefinition.ofType(name, typeof(T), typeof(T).isNullable(), generated, maxLength, precision, scale);
@@ -50,9 +51,11 @@ internal struct ColumnDefinition
                                     ? ColumnKind.Date
                                     : named == typeof(Decimal)
                                         ? ColumnKind.Decimal
-                                        : throw new ArgumentException(
-                                            `ColumnDefinition: ${type.name()} is no column type.`,
-                                        );
+                                        : named == typeof(JsonValue)
+                                            ? ColumnKind.Json
+                                            : throw new ArgumentException(
+                                                `ColumnDefinition: ${type.name()} is no column type.`,
+                                            );
 
         return new ColumnDefinition(name, kind, nullable, generated, maxLength, precision, scale);
     }

@@ -10,13 +10,13 @@
 - A PHP# developer can keep a value in a cache that several servers share.
 - A PHP# developer can let one process at a time do a job.
 - A PHP# developer can wait for a notification from PostgreSQL.
-- A PHP# developer can let an app's user pick the columns a list searches and sorts by. (not built)
-- A PHP# developer can find objects by their related objects. (not built)
-- A PHP# developer can change or delete every row that meets a condition. (not built)
-- A PHP# developer can put a condition on every read of a class. (not built)
-- A PHP# developer can store a list or an object inside a row. (not built)
-- A PHP# developer can store which case an object is in, with that case's own values. (not built)
-- A PHP# developer can run a rule on every save, and refuse the save. (not built)
-- A PHP# developer can check the final state of a transaction, and refuse the commit. (not built)
-- A PHP# developer can start a checked query from SQL of their own. (not built)
-- A PHP# developer can see what a save changes. (not built)
+- A PHP# developer can let an app's user pick the columns a list searches and sorts by.
+- A PHP# developer can find objects by their related objects.
+- A PHP# developer can change or delete every row that meets a condition.
+- A PHP# developer can put a condition on every read of a class.
+- A PHP# developer can store a list or an object inside a row.
+- A PHP# developer can store which case an object is in, with that case's own values.
+- A PHP# developer can run a rule on every save, and refuse the save.
+- A PHP# developer can check the final state of a transaction, and refuse the commit.
+- A PHP# developer can start a checked query from SQL of their own.
+- A PHP# developer can see what a save changes.

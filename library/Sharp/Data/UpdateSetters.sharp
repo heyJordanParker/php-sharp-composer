@@ -1,0 +1,25 @@
+namespace Sharp.Data;
+
+// The columns one `executeUpdate` writes, as Entity Framework Core's `UpdateSettersBuilder`.
+public final class UpdateSetters<T : Object>
+{
+    internal List<QueryText> targets {
+        get;
+        private set;
+    } = [];
+    internal List<QueryText> values {
+        get;
+        private set;
+    } = [];
+
+    internal UpdateSetters() {}
+
+    // Writes `value`, computed in the database from the row or before the query, into the column `property` names.
+    public UpdateSetters<T> set<TValue>(Expression<Function<TValue(T)>> property, Expression<Function<TValue(T)>> value)
+    {
+        this.targets.add(property.text());
+        this.values.add(value.text());
+
+        return this;
+    }
+}

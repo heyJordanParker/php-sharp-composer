@@ -1,0 +1,16 @@
+namespace Sharp.Data;
+
+// The open transaction of one call chain, and what takes part in it.
+internal final class TransactionScope
+{
+    internal List<TransactionParticipant> participants {
+        get;
+        private set;
+    } = [];
+
+    internal void join(TransactionParticipant participant)
+    {
+        this.participants.add(participant);
+        participant.joined();
+    }
+}

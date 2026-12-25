@@ -1,5 +1,7 @@
 namespace Sharp.Data;
 
+import Sharp.Encoding.JsonValue;
+
 // The tables of an app's model: those its entities declare, and those `app/Migrations/ModelSnapshot.sharp` records.
 internal static class ModelSchema
 {
@@ -61,24 +63,33 @@ internal static class ModelSchema
         for (const column of model.columns) {
             const length = column.property.attributes<MaxLength>().firstOrNull(any => true)?.length;
             const generated = column.isKey && model.generated;
-            if (column.fields.isEmpty()) {
+            if (!column.cases.isEmpty()) {
                 columns.add(ColumnDefinition.ofType(
                     column.name,
-                    column.type,
+                    typeof(string),
+                    column.type.isNullable(),
+                    false,
+                    length,
+                    18,
+                    2,
+                ));
+            } else if (column.fields.isEmpty()) {
+                columns.add(ColumnDefinition.ofType(
+                    column.name,
+                    column.isJson ? typeof(JsonValue) : column.type,
                     column.type.isNullable(),
                     generated,
                     length,
                     18,
                     2,
                 ));
-
-                continue;
             }
             for (const field of column.fields) {
+                const declared = field.property.type;
                 columns.add(ColumnDefinition.ofType(
-                    `${column.name}_${field.name}`,
-                    field.type,
-                    column.type.isNullable() || field.type.isNullable(),
+                    field.name,
+                    declared,
+                    !column.cases.isEmpty() || column.type.isNullable() || declared.isNullable(),
                     false,
                     null,
                     18,

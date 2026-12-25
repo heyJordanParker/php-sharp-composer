@@ -1,15 +1,49 @@
 namespace Sharp.Data;
 
-// An entity a `DbContext` tracks, with what `saveChanges` will do to it and the values its columns held when it was last
-// read or saved, which tell a changed entity from an unchanged one.
-internal final class EntityEntry
+// One tracked entity, as Entity Framework Core's `EntityEntry`: the entity, what `saveChanges` does with it, and each
+// column's value now and when it was read.
+public final class EntityEntry<T : Object>
 {
     internal EntityEntry(
-        internal Object entity { get; },
-        internal EntityModel model { get; },
-        internal EntityState state { get; set; },
-        internal string snapshot { get; set; } = "",
+        private TrackedEntry tracked,
+        private DbContext context,
     ) {}
 
-    internal int id => global.spl_object_id(this.entity);
+    public T entity => this.tracked.entity is T entity
+        ? entity
+        : throw new InvalidOperationException("The entry holds another class.");
+
+    public EntityState state => this.tracked.state;
+
+    // The property `property` reads, as `part => part.name`.
+    public PropertyEntry<TValue> property<TValue>(Expression<Function<TValue(T)>> property) =>
+        this.propertyNamed<TValue>(property.text().template(Dialect.Sqlite));
+
+    // Each column's property.
+    public List<PropertyEntry<Any?>> properties() =>
+        this.tracked.model.columns.map(column => this.propertyNamed<Any?>(column.property.name));
+
+    private PropertyEntry<TValue> propertyNamed<TValue>(string name)
+    {
+        const model = this.tracked.model;
+        for (int position = 0; position < model.columns.count(); position++) {
+            const column = model.columns[position];
+            if (column.property.name != name) {
+                continue;
+            }
+            const value = DbContext.read(column.property, this.tracked.entity);
+            if (this.tracked.original.isEmpty()) {
+                return new PropertyEntry<TValue>(column.property, value, false);
+            }
+            const changed = this.context.currentCells(this.tracked)[position] != this.tracked.original[position];
+
+            return new PropertyEntry<TValue>(
+                column.property,
+                changed ? this.context.valueOf(model, position, this.tracked.original) : value,
+                changed && this.tracked.state != EntityState.Deleted,
+            );
+        }
+
+        throw new ArgumentException(`\`${DbContext.shortName(model.type)}.${name}\` is no column.`);
+    }
 }

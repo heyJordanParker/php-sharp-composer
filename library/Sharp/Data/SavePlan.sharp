@@ -1,0 +1,10 @@
+namespace Sharp.Data;
+
+// The statements of one `saveChanges` as they are planned: the insert of each new entity, and the entities whose insert
+// waits on the ones they point at.
+internal final class SavePlan
+{
+    internal List<Step> steps { get; set; } = [];
+    internal Map<int, Step> inserts { get; set; } = [:];
+    internal Map<int, bool> visiting { get; set; } = [:];
+}

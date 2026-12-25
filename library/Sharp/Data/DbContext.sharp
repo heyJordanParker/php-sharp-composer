@@ -1,9 +1,11 @@
 namespace Sharp.Data;
 
+import Sharp.Encoding.Json;
 import Sharp.Internal;
 import Sharp.Internal.EntityType;
 
-extern Internal.fill uses any;
+extern Internal.fill uses none;
+extern Internal.readColumn uses none;
 
 import Sharp.Time.Date;
 import Sharp.Time.Instant;
@@ -15,72 +17,203 @@ import Throwable;
 public class DbContext
 {
     private Map<string, EntityModel> models = [:];
-    private List<EntityEntry> entries = [];
+    // The tracked entities by their object id, in the order they were tracked.
+    private Map<int, TrackedEntry> tracked = [:];
     private Map<string, Object> identity = [:];
+    private ModelBuilder? built = null;
+    private ContextTransaction? open = null;
 
     public DbContext(
         private Database database,
+        private List<Interceptor> interceptors = [],
     ) {}
+
+    // Declares what the attributes of the entity classes can't say, as query filters. It runs once, before the context's
+    // first statement.
+    protected virtual void onModelCreating(ModelBuilder model) {}
 
     // The set of the entities of class `T`, which names its table with `[Table]`.
     [EntityType]
     public DbSet<T> set<T : Object>() => new DbSet<T>(this, typeof(T));
+
+    // The tracked entities of class `T` that `saveChanges` will write.
+    public List<EntityEntry<T>> entries<T : Object>()
+    {
+        this.detectChanges();
+
+        return DbContext.entriesOf<T>(
+            this.tracked.values().filter(entry => entry.state != EntityState.Unchanged),
+            this,
+        );
+    }
+
+    internal static List<EntityEntry<T>> entriesOf<T : Object>(List<TrackedEntry> entries, DbContext context) =>
+        entries.filter(entry => entry.entity is T).map(entry => new EntityEntry<T>(entry, context));
 
     // Writes every added, changed and removed entity in one transaction, one statement per row, and gives how many rows
     // it wrote. It fills each key and foreign key. A refused row rolls everything back, and the context keeps its unsaved
     // changes.
     public async int saveChanges()
     {
-        this.detectChanges();
+        if (Internal.scopeValue(this.interceptingKey()) != null) {
+            throw new InvalidOperationException(
+                "DbContext.saveChanges: an interceptor can't call it on its own context. Change the entities, and the running save writes them.",
+            );
+        }
+        if (this.interceptors.isEmpty() && !this.database.inTransaction()) {
+            const dialect = this.dialect();
+            this.detectChanges();
+            const steps = this.plan(dialect);
+            const written = await this.database.transaction(() => DbContext.run(this.database, steps, dialect));
+            this.fill(steps);
+            this.settle(steps);
+
+            return written;
+        }
+
+        return await this.database.transaction(() => this.write());
+    }
+
+    // `saveChanges` inside the transaction, where an interceptor or a rollback can see it.
+    private async int write()
+    {
+        this.participate();
+        for (const interceptor of this.interceptors) {
+            if (interceptor is SaveChangesInterceptor rule) {
+                await Internal.scoped(this.interceptingKey(), true, rule.savingChanges(this));
+            }
+        }
         const dialect = this.dialect();
+        this.detectChanges();
         const steps = this.plan(dialect);
-        const written = await this.database.transaction(() => DbContext.run(this.database, steps, dialect));
+        const written = await DbContext.run(this.database, steps, dialect);
         this.fill(steps);
-        this.settle();
+        if (this.open is ContextTransaction transaction) {
+            transaction.record(steps);
+        }
+        this.settle(steps);
 
         return written;
     }
 
+    // Runs each `DbTransactionInterceptor` before the commit, with what the transaction changed.
+    internal async void committing(List<TrackedEntry> changes)
+    {
+        for (const interceptor of this.interceptors) {
+            if (interceptor is DbTransactionInterceptor rule) {
+                const call = rule.transactionCommitting(this, new TransactionChanges(changes, this));
+                await Internal.scoped(this.interceptingKey(), true, call);
+            }
+        }
+    }
+
+    internal void transactionEnded()
+    {
+        this.open = null;
+    }
+
+    // The key of the value that marks the calls an interceptor of this context makes.
+    private string interceptingKey() => `intercepting.${global.spl_object_id(this)}`;
+
+    // The value a stored property of an entity holds.
+    internal static Any? read(Property property, Object entity) =>
+        Internal.readColumn(entity, property.declaringClass, property.name);
+
+    // Joins the open transaction, which puts back what the context held before it when the transaction rolls back.
+    private void participate()
+    {
+        if (!this.database.inTransaction()) {
+            return;
+        }
+        const transaction = this.open ?? new ContextTransaction(this);
+        if (this.open == null) {
+            this.open = transaction;
+            this.database.join(transaction);
+        }
+    }
+
+    internal ContextSnapshot snapshot()
+    {
+        List<TrackedEntry> entries = [];
+        List<PropertyValue> values = [];
+        for (const entry of this.tracked.values()) {
+            entries.add(entry.copy());
+            for (const property of entry.model.properties()) {
+                if (property.isInitialized(entry.entity)) {
+                    values.add(new PropertyValue(entry.entity, property, DbContext.read(property, entry.entity)));
+                }
+            }
+        }
+
+        return new ContextSnapshot(entries, values, this.identity);
+    }
+
+    internal void restore(ContextSnapshot snapshot)
+    {
+        Map<int, TrackedEntry> tracked = [:];
+        for (const entry of snapshot.entries) {
+            tracked.set(entry.id, entry.copy());
+        }
+        this.tracked = tracked;
+        this.identity = snapshot.identity;
+        for (const value of snapshot.values) {
+            Internal.fill(value.entity, value.property.declaringClass, value.property.name, value.value);
+        }
+    }
+
     internal void track(Object entity, Class<Object> type)
+    {
+        this.participate();
+        this.add(entity, type);
+    }
+
+    private void add(Object entity, Class<Object> type)
     {
         if (this.entryOf(entity) != null) {
             return;
         }
         const model = this.modelOf(type);
-        this.entries.add(new EntityEntry(entity, model, EntityState.Added));
+        this.tracked.set(global.spl_object_id(entity), new TrackedEntry(entity, model, EntityState.Added));
         for (const relation of model.relations) {
-            if (relation.property.isInitialized(entity) && relation.property.get(entity) is Object related) {
-                this.track(related, relation.target);
+            if (
+                relation.property.isInitialized(entity) && DbContext.read(relation.property, entity) is Object related
+            ) {
+                this.add(related, relation.target);
             }
         }
     }
 
     internal void untrack(Object entity, Class<Object> type)
     {
+        this.participate();
         const entry = this.entryOf(entity);
         if (entry == null) {
-            this.entries.add(new EntityEntry(entity, this.modelOf(type), EntityState.Deleted));
+            const model = this.modelOf(type);
+            const removed = new TrackedEntry(entity, model, EntityState.Deleted);
+            removed.original = this.cellsOf(model, entity, this.dialect());
+            this.tracked.set(removed.id, removed);
 
             return;
         }
-        entry.state = entry.state == EntityState.Added ? EntityState.Unchanged : EntityState.Deleted;
-        if (entry.state == EntityState.Unchanged) {
-            this.entries = this.entries.filter(other => other.id != entry.id);
+        if (entry.state == EntityState.Added) {
+            this.tracked.remove(entry.id);
+        } else {
+            entry.state = EntityState.Deleted;
         }
     }
 
     internal async List<T> load<T : Object>(Class<T> type, Query query)
     {
+        this.participate();
         if (!query.includes.isEmpty()) {
             return await this.loadIncluding(type, query);
         }
         const model = this.modelOf(type);
-        const dialect = this.dialect();
-        const parameters = new QueryParameters();
-        const sql = query.select(model.columnNames().join(", "), model.table, dialect, parameters);
+        const writer = this.writer(query);
+        const sql = query.select(model.columnNames().join(", "), model, writer);
         List<T> loaded = [];
-        for (const row of await this.database.query(sql, parameters.values())) {
-            loaded.add(this.entityOf(model, type, row, dialect));
+        for (const row of await this.database.query(sql, writer.values())) {
+            loaded.add(this.entityOf(model, type, row, writer.dialect));
         }
 
         return loaded;
@@ -91,27 +224,14 @@ public class DbContext
     private async List<T> loadIncluding<T : Object>(Class<T> type, Query query)
     {
         const model = this.modelOf(type);
-        const dialect = this.dialect();
-        const parameters = new QueryParameters();
+        const writer = this.writer(query);
         List<IncludeJoin> joins = [];
         for (let position = 0; position < query.includes.count(); position++) {
             joins.add(this.joinOf(model, query.includes[position], position));
         }
-        const sql =
-            query.selectJoined(
-                model.columnNames().join(", "),
-                model.table,
-                "u.*" + joins.map(join => `, ${join.columns}`).join(""),
-                joins.map(join => join.clause).join(""),
-                [
-                    ...model.keys.flatMap(column => column.columnNames()).map(name => `u.${name}`),
-                    ...joins.map(join => `${join.alias}.${join.prefix}${join.target.key.name}`),
-                ],
-                dialect,
-                parameters,
-            );
+        const sql = query.selectJoined(model, joins, writer);
 
-        return this.included(model, type, joins, await this.database.query(sql, parameters.values()), dialect);
+        return this.included(model, type, joins, await this.database.query(sql, writer.values()), writer.dialect);
     }
 
     // The entities `rows` hold, each with the relations of `joins` filled. A method of its own, as `Internal.fill` reads
@@ -174,12 +294,7 @@ public class DbContext
         const list = model.lists.firstOrNull(candidate => candidate.property.name == name);
         if (list != null) {
             const target = this.modelOf(list.target);
-            const inverse =
-                target.relations.firstOrNull(
-                    candidate => candidate.property.name == list.inverse,
-                ) ?? throw new ArgumentException(
-                    `${DbContext.shortName(model.type)}.${name}: [InverseProperty] names ${DbContext.shortName(target.type)}.${list.inverse}, which is no relation.`,
-                );
+            const inverse = this.inverseOf(model, list, target);
 
             return new IncludeJoin(
                 list.property,
@@ -206,32 +321,180 @@ public class DbContext
         );
     }
 
+    // The relation of `target` that the list `list` of `model` names.
+    internal EntityRelation inverseOf(EntityModel model, EntityList list, EntityModel target) =>
+        target.relations.firstOrNull(
+            candidate => candidate.property.name == list.inverse,
+        ) ?? throw new ArgumentException(
+            `${DbContext.shortName(model.type)}.${list.property.name}: [InverseProperty] names ${DbContext.shortName(target.type)}.${list.inverse}, which is no relation.`,
+        );
+
     // The entity `row` holds, which the context tracks: the one it tracks already when it has read the key before.
     private T entityOf<T : Object>(EntityModel model, Class<T> type, Map<string, Any?> row, Dialect dialect)
     {
-        const key = model.keys.map(column => this.readColumn(column, row, dialect));
-        const known = this.identity.get(DbContext.identityKey(model, key));
-        if (known is T tracked) {
-            return tracked;
+        const key = DbContext.identityKey(model, model.keys.map(column => this.readColumn(column, row, dialect)));
+        if (this.identity.get(key) is T known) {
+            return known;
         }
         const entity = this.materialize(model, type, row, dialect);
-        this.entries.add(new EntityEntry(entity, model, EntityState.Unchanged, this.snapshotOf(model, entity)));
-        this.identity.set(DbContext.identityKey(model, key), entity);
+        const entry = new TrackedEntry(entity, model, EntityState.Unchanged);
+        entry.original = this.cellsOf(model, entity, dialect);
+        this.tracked.set(entry.id, entry);
+        this.identity.set(key, entity);
 
         return entity;
     }
 
     internal async int count(Class<Object> type, Query query)
     {
+        this.participate();
         const model = this.modelOf(type);
-        const parameters = new QueryParameters();
-        const total =
-            await this.database.scalar(query.count(model.table, this.dialect(), parameters), parameters.values());
+        const writer = this.writer(query);
+        const sql = query.count(model, writer);
+        const total = await this.database.scalar(sql, writer.values());
 
         return total is int rows ? rows : global.intval(total);
     }
 
-    private EntityModel modelOf(Class<Object> type)
+    internal async bool exists(Class<Object> type, Query query)
+    {
+        this.participate();
+        const model = this.modelOf(type);
+        const writer = this.writer(query);
+        const sql = query.select("1 AS one", model, writer);
+
+        return !(await this.database.query(sql, writer.values())).isEmpty();
+    }
+
+    // Writes each of `values` into the column its target names, in every row of the query, with one `UPDATE`.
+    internal async int executeUpdate(Class<Object> type, Query query, List<QueryText> targets, List<QueryText> values)
+    {
+        query.checkWritable("executeUpdate");
+        const model = this.modelOf(type);
+        const writer = this.writer(query);
+        List<string> columns = [];
+        Map<string, List<int>> sets = [:];
+        List<List<string>> paths = [];
+        for (let index = 0; index < targets.count(); index++) {
+            const path = global.explode("\u{1f}", targets[index].template(writer.dialect));
+            paths.add(path);
+            if (!sets.has(path[0])) {
+                columns.add(path[0]);
+            }
+            sets.set(path[0], [...(sets.get(path[0]) ?? []), index]);
+        }
+        List<string> assignments = [];
+        for (const name of columns) {
+            const column = model.columns.firstOrNull(candidate => candidate.name == name);
+            string expression = name;
+            for (const index of sets.get(name) ?? []) {
+                const path = paths[index];
+                const value = values[index];
+                if (path.count() > 1) {
+                    expression = this.jsonSet(expression, path.slice(1), value, model, writer);
+                } else if (column != null && column.columnNames().count() > 1) {
+                    const names = column.columnNames();
+                    const cells = this.cellsOfColumn(column, DbContext.captured(value, writer), writer.dialect);
+                    for (let position = 0; position < names.count(); position++) {
+                        assignments.add(`${names[position]} = ${writer.mark(cells[position])}`);
+                    }
+                    expression = "";
+                } else if (column != null && column.isJson && DbContext.isCapture(value, writer)) {
+                    const cells = this.cellsOfColumn(column, DbContext.captured(value, writer), writer.dialect);
+                    expression = writer.mark(cells[0]);
+                } else {
+                    expression = writer.write(value, model, model.table);
+                }
+            }
+            if (expression != "") {
+                assignments.add(`${name} = ${expression}`);
+            }
+        }
+        const sql = `UPDATE ${model.table} SET ${assignments.join(", ")}${query.matching(model, writer)}`;
+
+        return await this.database.execute(sql, writer.values());
+    }
+
+    internal async int executeDelete(Class<Object> type, Query query)
+    {
+        query.checkWritable("executeDelete");
+        const model = this.modelOf(type);
+        const writer = this.writer(query);
+        const sql = `DELETE FROM ${model.table}${query.matching(model, writer)}`;
+
+        return await this.database.execute(sql, writer.values());
+    }
+
+    // Whether `value` is one captured value and nothing computed from it.
+    private static bool isCapture(QueryText value, QueryWriter writer) =>
+        global.preg_match("/^\\x01v\\d+;$/", value.template(writer.dialect)) == 1;
+
+    // The captured value a `set` writes into several columns, which the database can't compute there.
+    private static Any? captured(QueryText value, QueryWriter writer)
+    {
+        const template = value.template(writer.dialect);
+        if (template == "NULL") {
+            return null;
+        }
+        if (!DbContext.isCapture(value, writer)) {
+            throw new ArgumentException(
+                "DbSet.executeUpdate: a column stored in several columns takes a value computed before the query.",
+            );
+        }
+
+        return value.values[global.intval(global.substr(template, 2, -1))];
+    }
+
+    // `column` with the field at `path` inside its JSON set to `value`.
+    private string jsonSet(string column, List<string> path, QueryText value, EntityModel model, QueryWriter writer)
+    {
+        const isCapture = DbContext.isCapture(value, writer);
+        string written = "";
+        if (isCapture) {
+            written = writer.json(DbContext.captured(value, writer));
+        } else {
+            written = writer.write(value, model, model.table);
+        }
+        if (writer.dialect == Dialect.Postgres) {
+            const given = isCapture ? `${written}::jsonb` : `to_jsonb(${written})`;
+
+            return `jsonb_set(${column}, '{${path.join(",")}}', ${given})`;
+        }
+        if (writer.dialect == Dialect.MySql) {
+            const given = isCapture ? `CAST(${written} AS JSON)` : written;
+
+            return `JSON_SET(${column}, '$.${path.join(".")}', ${given})`;
+        }
+
+        return `json_set(${column}, '$.${path.join(".")}', ${isCapture ? `json(${written})` : written})`;
+    }
+
+    private QueryWriter writer(Query query) => new QueryWriter(this.dialect(), this, query.ignored);
+
+    // The query filters of the entity class `type`, without the ones `ignored` names, with their values as they are now.
+    internal List<QueryText> filtersOf(Class<Any?> type, List<Object> ignored)
+    {
+        const filters = this.model().filters.get(type.name()) ?? [];
+
+        const left = ignored.map(name => global.spl_object_id(name));
+
+        return filters.filter(filter => !left.contains(global.spl_object_id(filter.name))).map(filter => filter.text());
+    }
+
+    private ModelBuilder model()
+    {
+        const known = this.built;
+        if (known != null) {
+            return known;
+        }
+        const model = new ModelBuilder();
+        this.onModelCreating(model);
+        this.built = model;
+
+        return model;
+    }
+
+    internal EntityModel modelOf(Class<Object> type)
     {
         const known = this.models.get(type.name());
         if (known != null) {
@@ -243,110 +506,205 @@ public class DbContext
         return model;
     }
 
-    private EntityEntry? entryOf(Object entity) =>
-        this.entries.firstOrNull(entry => entry.id == global.spl_object_id(entity));
+    // The model of the entity class `name`, which a relation of `from`, or of an entity it reaches, points at.
+    internal EntityModel modelNamed(string name, EntityModel from)
+    {
+        List<EntityModel> reached = [from];
+        for (int index = 0; index < reached.count(); index++) {
+            const model = reached[index];
+            if (model.type.name() == name) {
+                return model;
+            }
+            for (const target of model.targets()) {
+                if (!reached.any(known => known.type == target)) {
+                    reached.add(this.modelOf(target));
+                }
+            }
+        }
+
+        throw new FormatException(`a query lambda's SQL names ${name}, which no relation reaches`);
+    }
+
+    private TrackedEntry? entryOf(Object entity) => this.tracked.get(global.spl_object_id(entity));
 
     private Dialect dialect() =>
         this.database is SystemMySqlDatabase
             ? Dialect.MySql
             : this.database is PostgresDatabase ? Dialect.Postgres : Dialect.Sqlite;
 
-    // Marks each tracked entity whose columns differ from what was read or saved as modified.
+    // Marks each read or saved entity whose columns differ from what they held then as modified.
     private void detectChanges()
     {
-        for (const entry of this.entries) {
-            if (entry.state == EntityState.Unchanged && this.snapshotOf(entry.model, entry.entity) != entry.snapshot) {
-                entry.state = EntityState.Modified;
+        const dialect = this.dialect();
+        for (const entry of this.tracked.values()) {
+            if (entry.state == EntityState.Unchanged || entry.state == EntityState.Modified) {
+                entry.current = this.cellsOf(entry.model, entry.entity, dialect);
+                entry.state = entry.current == entry.original && !this.pointsAtNew(entry)
+                    ? EntityState.Unchanged
+                    : EntityState.Modified;
             }
         }
+    }
+
+    // Whether a relation of `entry` points at an entity no row holds yet, whose key the save gives.
+    private bool pointsAtNew(TrackedEntry entry)
+    {
+        for (const relation of entry.model.relations) {
+            const related = this.relatedOf(entry.entity, relation);
+            if (related != null && this.entryOf(related)?.state == EntityState.Added) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // The cells of each column of the entity, a foreign key as the entity its relation holds gives it.
+    private List<List<Any?>> cellsOf(EntityModel model, Object entity, Dialect dialect)
+    {
+        List<List<Any?>> cells = [];
+        for (const column of model.columns) {
+            const relation = model.relationOf(column);
+            const value =
+                relation != null
+                    ? this.keyOf(entity, relation)
+                    : column.property.isInitialized(entity) ? DbContext.read(column.property, entity) : null;
+            cells.add(this.cellsOfColumn(column, value, dialect));
+        }
+
+        return cells;
     }
 
     // The statements of the changes, each insert after the inserts of the entities it points at.
     private List<Step> plan(Dialect dialect)
     {
-        List<Step> steps = [];
-        Map<int, Step> inserts = [:];
-        List<EntityEntry> pending = this.entries.filter(entry => entry.state == EntityState.Added);
-        while (!pending.isEmpty()) {
-            const waiting = pending;
-            const next =
-                pending.firstOrNull(entry => this.isReady(entry, waiting)) ?? throw new SaveChangesError(
-                    "Saving the changes found entities that each wait for another to be saved first.",
-                );
-            const columns = next.model.columns.filter(column => !(next.model.generated && column.isKey));
-            const names = columns.flatMap(column => column.columnNames());
-            const sql =
-                `INSERT INTO ${next.model.table} (${names.join(", ")}) VALUES (${names.map(name => "?").join(", ")})`;
-            const step =
-                this.step(
-                    next,
-                    StepKind.Insert,
-                    next.model.generated && dialect != Dialect.MySql ? `${sql} RETURNING ${next.model.key.name}` : sql,
-                    columns,
-                    inserts,
-                    dialect,
-                );
-            inserts.set(next.id, step);
-            steps.add(step);
-            pending = pending.filter(entry => entry.id != next.id);
+        const entries = this.tracked.values();
+        const plan = new SavePlan();
+        for (const entry of entries) {
+            if (entry.state == EntityState.Added) {
+                this.insert(entry, plan, dialect);
+            }
         }
-        for (const entry of this.entries.filter(entry => entry.state == EntityState.Modified)) {
-            const columns = entry.model.columns.filter(column => !column.isKey);
-            const sets = columns.flatMap(column => column.columnNames()).map(name => `${name} = ?`).join(", ");
+        for (const entry of entries) {
+            if (entry.state != EntityState.Modified) {
+                continue;
+            }
+            List<int> changed = [];
+            for (let position = 0; position < entry.model.columns.count(); position++) {
+                const column = entry.model.columns[position];
+                const relation = entry.model.relationOf(column);
+                const related = relation == null ? null : this.relatedOf(entry.entity, relation);
+                const isNew = related != null && this.entryOf(related)?.state == EntityState.Added;
+                if (!column.isKey && (isNew || entry.current[position] != entry.original[position])) {
+                    changed.add(position);
+                }
+            }
+            if (changed.isEmpty()) {
+                continue;
+            }
+            const sets =
+                changed.flatMap(position => entry.model.columns[position].columnNames()).map(
+                    name => `${name} = ?`,
+                ).join(", ");
             const step =
                 this.step(
                     entry,
                     StepKind.Update,
                     `UPDATE ${entry.model.table} SET ${sets} WHERE ${DbContext.keyTest(entry.model)}`,
-                    columns,
-                    inserts,
-                    dialect,
+                    changed,
+                    entry.current,
+                    plan,
                 );
             step.values = [...step.values, ...this.readKey(entry, dialect)];
-            steps.add(step);
+            plan.steps.add(step);
         }
-        for (const entry of this.entries.filter(entry => entry.state == EntityState.Deleted)) {
-            steps.add(
-                new Step(
-                    entry,
-                    StepKind.Delete,
-                    `DELETE FROM ${entry.model.table} WHERE ${DbContext.keyTest(entry.model)}`,
-                    this.readKey(entry, dialect),
-                    [],
-                ),
-            );
+        for (const entry of entries) {
+            if (entry.state == EntityState.Deleted) {
+                plan.steps.add(
+                    new Step(
+                        entry,
+                        StepKind.Delete,
+                        `DELETE FROM ${entry.model.table} WHERE ${DbContext.keyTest(entry.model)}`,
+                        this.readKey(entry, dialect),
+                        [],
+                    ),
+                );
+            }
         }
 
-        return steps;
+        return plan.steps;
     }
 
-    // The step of `entry`, whose values are those of `columns`, where the key of an entity that an earlier insert saves
-    // is read when the step runs.
+    // Plans the insert of `entry` after those of the new entities it points at.
+    private void insert(TrackedEntry entry, SavePlan plan, Dialect dialect)
+    {
+        if (plan.inserts.has(entry.id)) {
+            return;
+        }
+        if (plan.visiting.has(entry.id)) {
+            throw new SaveChangesError(
+                "Saving the changes found entities that each wait for another to be saved first.",
+            );
+        }
+        plan.visiting.set(entry.id, true);
+        for (const relation of entry.model.relations) {
+            const related = this.relatedOf(entry.entity, relation);
+            const other = related == null ? null : this.entryOf(related);
+            if (other != null && other.state == EntityState.Added && other.id != entry.id) {
+                this.insert(other, plan, dialect);
+            }
+        }
+        List<int> positions = [];
+        List<string> names = [];
+        for (let position = 0; position < entry.model.columns.count(); position++) {
+            const column = entry.model.columns[position];
+            if (!(entry.model.generated && column.isKey)) {
+                positions.add(position);
+                for (const name of column.columnNames()) {
+                    names.add(name);
+                }
+            }
+        }
+        const sql =
+            `INSERT INTO ${entry.model.table} (${names.join(", ")}) VALUES (${names.map(name => "?").join(", ")})`;
+        const step =
+            this.step(
+                entry,
+                StepKind.Insert,
+                entry.model.generated && dialect != Dialect.MySql ? `${sql} RETURNING ${entry.model.key.name}` : sql,
+                positions,
+                this.cellsOf(entry.model, entry.entity, dialect),
+                plan,
+            );
+        plan.inserts.set(entry.id, step);
+        plan.steps.add(step);
+    }
+
+    // The step of `entry`, whose values are the cells of the columns at `positions`, where the key of an entity that an
+    // earlier insert saves is read when the step runs.
     private Step step(
-        EntityEntry entry,
+        TrackedEntry entry,
         StepKind kind,
         string sql,
-        List<EntityColumn> columns,
-        Map<int, Step> inserts,
-        Dialect dialect,
+        List<int> positions,
+        List<List<Any?>> cells,
+        SavePlan plan,
     ) {
         List<Any?> values = [];
         List<Bind> binds = [];
-        for (const column of columns) {
-            const relation = entry.model.relationOf(column);
-            const related = relation == null ? null : this.relatedOf(entry, relation);
-            const source = related == null ? null : inserts.get(global.spl_object_id(related));
+        for (const position of positions) {
+            const relation = entry.model.relationOf(entry.model.columns[position]);
+            const related = relation == null ? null : this.relatedOf(entry.entity, relation);
+            const source = related == null ? null : plan.inserts.get(global.spl_object_id(related));
             if (source != null) {
                 binds.add(new Bind(values.count(), source));
                 values.add(null);
 
                 continue;
             }
-            const value =
-                relation != null
-                    ? this.keyOf(entry, relation)
-                    : column.property.isInitialized(entry.entity) ? column.property.get(entry.entity) : null;
-            values = [...values, ...this.cellsOfColumn(column, value, dialect)];
+            for (const cell of cells[position]) {
+                values.add(cell);
+            }
         }
 
         return new Step(entry, kind, sql, values, binds);
@@ -408,7 +766,7 @@ public class DbContext
                         step.entry.entity,
                         relation.foreignKey.property.declaringClass,
                         relation.foreignKey.property.name,
-                        this.keyOf(step.entry, relation),
+                        this.keyOf(step.entry.entity, relation),
                     );
                 }
             }
@@ -417,68 +775,59 @@ public class DbContext
 
     private static int asInt(Any? value) => value is int number ? number : global.intval(value);
 
-    // Whether every entity `entry` points at is saved, which is not one of the `waiting` ones.
-    private bool isReady(EntityEntry entry, List<EntityEntry> waiting)
-    {
-        for (const relation of entry.model.relations) {
-            const related = this.relatedOf(entry, relation);
-            if (
-                related != null
-                && waiting.any(other => other.id == global.spl_object_id(related) && other.id != entry.id)
-            ) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    // The entity `relation` of `entry` points at, or null when it points at none.
-    private Object? relatedOf(EntityEntry entry, EntityRelation relation) =>
-        relation.property.isInitialized(entry.entity) && relation.property.get(entry.entity) is Object related
+    // The entity `relation` of `entity` points at, or null when it points at none.
+    private Object? relatedOf(Object entity, EntityRelation relation) =>
+        relation.property.isInitialized(entity) && DbContext.read(relation.property, entity) is Object related
             ? related
             : null;
 
     // Takes each saved entity into the state a read one is in, and forgets each deleted one.
-    private void settle()
+    private void settle(List<Step> steps)
     {
-        for (const entry of this.entries) {
-            if (entry.state != EntityState.Deleted) {
-                entry.state = EntityState.Unchanged;
-                entry.snapshot = this.snapshotOf(entry.model, entry.entity);
-                this.identity.set(
-                    DbContext.identityKey(
-                        entry.model,
-                        entry.model.keys.map(column => column.property.get(entry.entity)),
-                    ),
+        const dialect = this.dialect();
+        for (const step of steps) {
+            const entry = step.entry;
+            const key = DbContext.identityKey(entry.model, entry.model.keys.map(column => DbContext.read(
+                    column.property,
                     entry.entity,
-                );
+                )));
+            if (step.kind == StepKind.Delete) {
+                this.identity.remove(key);
+                this.tracked.remove(entry.id);
+
+                continue;
             }
+            entry.state = EntityState.Unchanged;
+            entry.original = this.cellsOf(entry.model, entry.entity, dialect);
+            this.identity.set(key, entry.entity);
         }
-        this.entries = this.entries.filter(entry => entry.state != EntityState.Deleted);
     }
 
     private static string identityKey(EntityModel model, List<Any?> key) =>
         model.table + "#" + (global.json_encode(key) as string ?? "");
 
-    // The key of the entity `relation` of `entry` points at, or null when it points at none.
-    private Any? keyOf(EntityEntry entry, EntityRelation relation)
+    // The key of the entity `relation` of `entity` points at, or else its foreign key property.
+    private Any? keyOf(Object entity, EntityRelation relation)
     {
-        const related = this.relatedOf(entry, relation);
+        const related = this.relatedOf(entity, relation);
         if (related != null) {
             const target = this.modelOf(relation.target);
 
-            return target.key.property.isInitialized(related) ? target.key.property.get(related) : null;
+            return target.key.property.isInitialized(related) ? DbContext.read(target.key.property, related) : null;
         }
 
-        return relation.foreignKey.property.isInitialized(entry.entity)
-            ? relation.foreignKey.property.get(entry.entity)
+        return relation.foreignKey.property.isInitialized(entity)
+            ? DbContext.read(relation.foreignKey.property, entity)
             : null;
     }
 
     // The cells of the entity's key columns, in the order of the key's column names.
-    private List<Any?> readKey(EntityEntry entry, Dialect dialect) =>
-        entry.model.keys.flatMap(column => this.cellsOfColumn(column, column.property.get(entry.entity), dialect));
+    private List<Any?> readKey(TrackedEntry entry, Dialect dialect) =>
+        entry.model.keys.flatMap(column => this.cellsOfColumn(
+            column,
+            DbContext.read(column.property, entry.entity),
+            dialect,
+        ));
 
     // The condition that picks the row of a key, as `a = ? AND b = ?`.
     private static string keyTest(EntityModel model) =>
@@ -488,17 +837,47 @@ public class DbContext
             .map(name => `${name} = ?`)
             .join(" AND ");
 
-    // The cells a column holds `value` as: one, or one for each field of a struct.
+    // The cells a column holds `value` as: one, one for each field of a struct, or the case's key and one for each field
+    // of a family.
     private List<Any?> cellsOfColumn(EntityColumn column, Any? value, Dialect dialect)
     {
-        const bare = column.type.isNullable() ? column.type.nonNullable() : column.type;
+        if (column.isJson) {
+            return [value == null ? null : Json.encode(value, escapeHtml: false)];
+        }
+        if (!column.cases.isEmpty()) {
+            return this.cellsOfCase(column, value, dialect);
+        }
         if (column.fields.isEmpty()) {
+            const bare = column.type.isNullable() ? column.type.nonNullable() : column.type;
+
             return [this.toCell(value, bare, dialect)];
         }
 
-        return column.fields.map(field => value == null
+        const held = value is Object object ? object : null;
+
+        return column.fields.map(field => held == null
             ? null
-            : this.toCell(field.get(value as Object), field.type, dialect));
+            : this.toCell(DbContext.read(field.property, held), field.property.type, dialect));
+    }
+
+    private List<Any?> cellsOfCase(EntityColumn column, Any? value, Dialect dialect)
+    {
+        const held = value is Object object ? object : null;
+        if (held == null) {
+            return column.columnNames().map(name => null);
+        }
+        const name = global.str_replace("\\", ".", global.get_class(held));
+        const variant =
+            column.cases.firstOrNull(candidate => candidate.type.name() == name) ?? throw new ArgumentException(
+                `${name} is no case of \`${column.property.name}\`.`,
+            );
+        List<Any?> cells = [variant.key];
+        for (const field of column.fields) {
+            const own = variant.fields.firstOrNull(candidate => candidate.name == field.name);
+            cells.add(own == null ? null : this.toCell(DbContext.read(own.property, held), own.property.type, dialect));
+        }
+
+        return cells;
     }
 
     private Any? toCell(Any? value, Class<Any?> type, Dialect dialect)
@@ -514,20 +893,6 @@ public class DbContext
         }
 
         return type.encode(value);
-    }
-
-    // The values of the entity's columns as one text, which differs from the text of an earlier read when a column changed.
-    private string snapshotOf(EntityModel model, Object entity)
-    {
-        const dialect = this.dialect();
-        List<Any?> cells = [];
-        for (const column of model.columns) {
-            const relation = model.relationOf(column);
-            const value = column.property.isInitialized(entity) ? column.property.get(entity) : null;
-            cells = [...cells, ...this.cellsOfColumn(column, value, dialect)];
-        }
-
-        return global.json_encode(cells) as string ?? "";
     }
 
     private T materialize<T : Object>(EntityModel model, Class<T> type, Map<string, Any?> row, Dialect dialect)
@@ -562,27 +927,69 @@ public class DbContext
         return entity;
     }
 
+    // The value of the column the entry's property `property` is stored in, as `cells` hold it.
+    internal Any? valueOf(EntityModel model, int position, List<List<Any?>> cells)
+    {
+        const column = model.columns[position];
+        const names = column.columnNames();
+        Map<string, Any?> row = [:];
+        for (let index = 0; index < names.count(); index++) {
+            row.set(names[index], cells[position][index]);
+        }
+
+        return this.readColumn(column, row, this.dialect());
+    }
+
+    internal List<List<Any?>> currentCells(TrackedEntry entry) =>
+        this.cellsOf(entry.model, entry.entity, this.dialect());
+
     // The value of `column` in `row`, as the property's type holds it.
     private Any? readColumn(EntityColumn column, Map<string, Any?> row, Dialect dialect)
     {
         const bare = column.type.isNullable() ? column.type.nonNullable() : column.type;
+        if (column.isJson) {
+            const text = row.get(column.name);
+
+            return text == null ? null : bare.parse(global.json_decode(global.strval(text), true)).unwrap();
+        }
+        if (!column.cases.isEmpty()) {
+            const key = row.get(column.name);
+            if (key == null) {
+                return null;
+            }
+            const variant =
+                column.cases.firstOrNull(candidate => candidate.key == key) ?? throw new FormatException(
+                    `no case of \`${column.property.name}\` has the key ${global.strval(key)}`,
+                );
+
+            return DbContext.structOf(variant.type, variant.fields, row);
+        }
         if (column.fields.isEmpty()) {
             return DbContext.fromCell(row.get(column.name), bare);
         }
+        const empty = !column.fields.any(field => row.get(field.name) != null);
+
+        return empty && column.type.isNullable() ? null : DbContext.structOf(bare, column.fields, row);
+    }
+
+    private static Any? structOf(Class<Any?> type, List<ColumnField> fields, Map<string, Any?> row)
+    {
         List<Any?> arguments = [];
-        bool any = false;
-        for (const parameter of bare.constructor()?.parameters() ?? []) {
-            const field = column.fields.firstOrNull(candidate => candidate.name == parameter.name);
-            const cell = field == null ? null : row.get(`${column.name}_${field.name}`);
-            any = any || cell != null;
-            arguments.add(
-                field == null
-                    ? null
-                    : DbContext.fromCell(cell, field.type.isNullable() ? field.type.nonNullable() : field.type),
-            );
+        for (const parameter of type.constructor()?.parameters() ?? []) {
+            const field = fields.firstOrNull(candidate => candidate.property.name == parameter.name);
+            if (field == null) {
+                arguments.add(null);
+
+                continue;
+            }
+            const declared = field.property.type;
+            arguments.add(DbContext.fromCell(
+                row.get(field.name),
+                declared.isNullable() ? declared.nonNullable() : declared,
+            ));
         }
 
-        return !any && column.type.isNullable() ? null : bare.createInstance(arguments);
+        return type.createInstance(arguments);
     }
 
     private static Any? fromCell(Any? cell, Class<Any?> type)
@@ -631,7 +1038,7 @@ public class DbContext
         model.columns.firstOrNull(column => column.property.name == property)?.name ?? property;
 
     // The class name without its namespace, as the messages write it.
-    private static string shortName(Class<Any?> type)
+    internal static string shortName(Class<Any?> type)
     {
         const name = type.name();
 

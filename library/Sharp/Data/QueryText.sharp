@@ -1,119 +1,26 @@
 namespace Sharp.Data;
 
-import Sharp.Internal;
-import Sharp.Time.Instant;
-
-// The SQL of one query lambda for each database, with the markers the compiler writes for its captured values, and the
-// captured values. Writing it for a database gives the SQL with `?` for each value and the values in order.
+// The SQL of one query lambda for each database, with the markers the compiler writes, and the values it captured.
+// `QueryWriter` writes it for a database.
 internal final class QueryText
 {
     internal QueryText(
         private string sqlite,
         private string mysql,
         private string postgres,
-        private List<Any?> values,
+        internal List<Any?> values { get; },
         private List<string> decimals,
     ) {}
 
-    // The SQL for `dialect` and the values it binds, which it adds to `parameters`.
-    internal string write(Dialect dialect, QueryParameters parameters)
+    // The SQL for `dialect`, with its markers.
+    internal string template(Dialect dialect)
     {
         if (dialect == Dialect.Sqlite && !this.decimals.isEmpty()) {
             throw new IOException(
                 `\`${this.decimals[0]}\` is a \`Decimal\`, which SQLite stores as text, so it can't be compared or ordered there. Compare it in memory after the query.`,
             );
         }
-        const template =
-            dialect == Dialect.Sqlite ? this.sqlite : dialect == Dialect.MySql ? this.mysql : this.postgres;
 
-        return QueryText.expand(template, this.values, dialect, parameters);
-    }
-
-    // A value as a column holds it.
-    private static Any? cell(Any? value, Dialect dialect)
-    {
-        if (value == null) {
-            return null;
-        }
-        if (value is bool flag) {
-            return flag ? 1 : 0;
-        }
-        if (value is Instant instant) {
-            return DbContext.instantText(instant, dialect);
-        }
-
-        return Internal.storedValue(value);
-    }
-
-    private static string expand(string template, List<Any?> values, Dialect dialect, QueryParameters parameters)
-    {
-        string text = "";
-        int at = 0;
-        const length = global.strlen(template);
-        while (at < length) {
-            const plain = global.strcspn(template, "\u{1}\u{2}\u{5}", at);
-            text = `${text}${global.substr(template, at, plain)}`;
-            at = at + plain;
-            if (at >= length) {
-                break;
-            }
-            const marker = global.ord(global.substr(template, at, 1));
-            if (marker == 1) {
-                const kind = global.substr(template, at + 1, 1);
-                const end = QueryText.find(template, ";", at + 2);
-                const value = values[global.intval(global.substr(template, at + 2, end - at - 2))];
-                at = end + 1;
-                if (kind == "v") {
-                    parameters.add(QueryText.cell(value, dialect));
-                } else {
-                    const escaped = global.addcslashes(global.strval(value), "%_\\");
-                    parameters.add(kind == "s" ? `${escaped}%` : kind == "e" ? `%${escaped}` : `%${escaped}%`);
-                }
-                text = `${text}?`;
-            } else if (marker == 2) {
-                const semicolon = QueryText.find(template, ";", at + 1);
-                const branch = QueryText.find(template, "\u{3}", semicolon);
-                const end = QueryText.find(template, "\u{4}", branch);
-                const value = values[global.intval(global.substr(template, at + 1, semicolon - at - 1))];
-                const chosen =
-                    value == null
-                        ? global.substr(template, branch + 1, end - branch - 1)
-                        : global.substr(template, semicolon + 1, branch - semicolon - 1);
-                text = `${text}${QueryText.expand(chosen, values, dialect, parameters)}`;
-                at = end + 1;
-            } else {
-                const semicolon = QueryText.find(template, ";", at + 1);
-                const end = QueryText.find(template, "\u{6}", semicolon);
-                const items = values[global.intval(global.substr(template, at + 1, semicolon - at - 1))];
-                if (items is not List<Any?> list) {
-                    throw new FormatException("a query lambda's `contains` takes a list");
-                }
-                const column = global.substr(template, semicolon + 1, end - semicolon - 1);
-                at = end + 1;
-                if (list.isEmpty()) {
-                    text = `${text}1 = 0`;
-
-                    continue;
-                }
-                List<string> marks = [];
-                for (const item of list) {
-                    parameters.add(QueryText.cell(item, dialect));
-                    marks.add("?");
-                }
-                text = `${text}${column} IN (${marks.join(", ")})`;
-            }
-        }
-
-        return text;
-    }
-
-    private static int find(string template, string needle, int from)
-    {
-        const found = global.strpos(template, needle, from);
-        if (found is int position) {
-            return position;
-        }
-
-        throw new FormatException("a query lambda's SQL has an unfinished marker");
+        return dialect == Dialect.Sqlite ? this.sqlite : dialect == Dialect.MySql ? this.mysql : this.postgres;
     }
 }

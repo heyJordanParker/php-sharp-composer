@@ -157,6 +157,9 @@ internal final class SchemaWriter
         if (kind == ColumnKind.Date) {
             return "DATE";
         }
+        if (kind == ColumnKind.Json) {
+            return this.mysql() ? "JSON" : "JSONB";
+        }
 
         return this.mysql() ? `DECIMAL${digits}` : `NUMERIC${digits}`;
     }
