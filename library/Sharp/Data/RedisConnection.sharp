@@ -22,7 +22,7 @@ public class RedisConnection
     {
         string input = "";
         for (const command of commands) {
-            input = input + RedisConnection.field(RedisConnection.fields(command));
+            input = input + DriverConnection.field(RedisConnection.fields(command));
         }
 
         return RedisConnection.unserialized(this.call("transaction", input)) as List<Any?> ?? [];
@@ -72,11 +72,9 @@ public class RedisConnection
     {
         string encoded = "";
         for (const value of values) {
-            encoded = encoded + RedisConnection.field(value);
+            encoded = encoded + DriverConnection.field(value);
         }
 
         return encoded;
     }
-
-    private static string field(string value) => `${global.strlen(value)}:${value}`;
 }
