@@ -15,16 +15,16 @@ public effect class SystemMySqlDatabase : Database
     }
 
     public override async List<Map<string, Any?>> query(string sql, List<Any?> parameters = []) =>
-        await this.database.query(sql, parameters);
+        await this.inTurn(this.database.query(sql, parameters));
 
     public override async Map<string, Any?>? queryFirst(string sql, List<Any?> parameters = []) =>
-        await this.database.queryFirst(sql, parameters);
+        await this.inTurn(this.database.queryFirst(sql, parameters));
 
     public override async Any? scalar(string sql, List<Any?> parameters = []) =>
-        await this.database.scalar(sql, parameters);
+        await this.inTurn(this.database.scalar(sql, parameters));
 
     public override async int execute(string sql, List<Any?> parameters = []) =>
-        await this.database.execute(sql, parameters);
+        await this.inTurn(this.database.execute(sql, parameters));
 
     // MySQL sets the level of its next transaction before it begins.
     protected override async void begin()

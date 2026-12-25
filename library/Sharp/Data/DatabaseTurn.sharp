@@ -1,0 +1,9 @@
+namespace Sharp.Data;
+
+import Sharp.Async;
+
+// The turn of a `Database`'s one connection: its calls take it one at a time, first come first served.
+internal synchronized class DatabaseTurn
+{
+    public async T run<T>(Async<T> call) => await call;
+}

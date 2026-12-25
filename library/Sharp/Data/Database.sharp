@@ -17,6 +17,8 @@ public effect abstract class Database
     // How many times `transaction` runs a body that conflicts with another transaction before it throws.
     public const int ATTEMPTS = 5;
 
+    private DatabaseTurn? held = null;
+
     // Every row.
     public abstract async List<Map<string, Any?>> query(string sql, List<Any?> parameters = []);
 
@@ -33,40 +35,26 @@ public effect abstract class Database
     // the database refuses the transaction because another one changed what it read, the whole body runs again, up to
     // `ATTEMPTS` times. Each `emit` of the body reaches the app's dispatcher once the transaction commits, and never
     // when it rolls back, and an exception a listener throws then leaves `transaction` with the transaction committed.
-    // A `transaction` inside the call chain of a body runs in the open one, and a call another chain makes does not.
-    // A body that `Clock.timeout` stops rolls back, and the rollback runs to its end before `timeout` returns.
+    // A call the body made runs in the transaction, `Async.parallel` and `Clock.timeout` calls included, and a
+    // `transaction` among them in the open one. Every other statement and `transaction` waits for it to commit or roll
+    // back. A body that `Clock.timeout` stops rolls back, and the rollback runs to its end before `timeout` returns.
     public async T transaction<T>(Function<Async<T>() uses Database, Events, Clock> body)
     {
         if (this.inTransaction()) {
             return await body();
         }
-        const key = this.scopeKey();
         for (int attempt = 1;; attempt += 1) {
-            await this.begin();
-            Internal.holdEmits();
             const scope = new TransactionScope();
-            bool committed = false;
-            bool settled = false;
             try {
-                const result = await Internal.scoped(key, scope, Database.run<T>(body, scope));
-                await this.commit();
-                committed = true;
-                settled = true;
-                for (const participant of scope.participants) {
-                    participant.committed();
+                const result = await this.turn().run<T>(this.attempt<T>(body, scope));
+                if (scope.emitted is HeldDispatches emitted) {
+                    await emitted.run();
                 }
-                await Internal.releaseEmits();
 
                 return result;
             } catch (Throwable failure) {
-                if (committed) {
+                if (!scope.rolledBack) {
                     throw failure;
-                }
-                settled = true;
-                Internal.dropEmits();
-                await this.rollback();
-                for (const participant of scope.participants) {
-                    participant.rolledBack();
                 }
                 const refused = failure is SaveChangesError ? failure.getPrevious() ?? failure : failure;
                 if (!this.conflicted(refused)) {
@@ -78,17 +66,48 @@ public effect abstract class Database
                         failure,
                     );
                 }
-            } finally {
-                if (!settled) {
-                    Internal.dropEmits();
-                    await this.rollback();
-                    for (const participant of scope.participants) {
-                        participant.rolledBack();
-                    }
-                }
             }
         }
     }
+
+    // One run of a transaction's body, from its `BEGIN` to its `COMMIT` or `ROLLBACK`.
+    private async T attempt<T>(Function<Async<T>() uses Database, Events, Clock> body, TransactionScope scope)
+    {
+        await this.begin();
+        Internal.holdEmits();
+        try {
+            const result = await Internal.scoped(this.scopeKey(), scope, Database.run<T>(body, scope));
+            await this.commit();
+            scope.committed = true;
+            for (const participant of scope.participants) {
+                participant.committed();
+            }
+            scope.emitted = new HeldDispatches(Internal.releaseEmits());
+
+            return result;
+        } finally {
+            if (!scope.committed) {
+                Internal.dropEmits();
+                await this.rollback();
+                for (const participant of scope.participants) {
+                    participant.rolledBack();
+                }
+                scope.rolledBack = true;
+            }
+        }
+    }
+
+    // Runs `statement` at once inside a `transaction`, and otherwise once no other call holds the connection.
+    internal async T inTurn<T>(Async<T> statement)
+    {
+        if (this.inTransaction()) {
+            return await statement;
+        }
+
+        return await this.turn().run<T>(statement);
+    }
+
+    private DatabaseTurn turn() => this.held ??= new DatabaseTurn();
 
     private string scopeKey() => `transaction.${global.spl_object_id(this)}`;
 

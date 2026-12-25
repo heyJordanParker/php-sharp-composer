@@ -16,21 +16,21 @@ public effect class SystemPostgresDatabase : PostgresDatabase
     }
 
     public override async List<Map<string, Any?>> query(string sql, List<Any?> parameters = []) =>
-        await this.database.query(sql, parameters);
+        await this.inTurn(this.database.query(sql, parameters));
 
     public override async Map<string, Any?>? queryFirst(string sql, List<Any?> parameters = []) =>
-        await this.database.queryFirst(sql, parameters);
+        await this.inTurn(this.database.queryFirst(sql, parameters));
 
     public override async Any? scalar(string sql, List<Any?> parameters = []) =>
-        await this.database.scalar(sql, parameters);
+        await this.inTurn(this.database.scalar(sql, parameters));
 
     public override async int execute(string sql, List<Any?> parameters = []) =>
-        await this.database.execute(sql, parameters);
+        await this.inTurn(this.database.execute(sql, parameters));
 
     // The channel is quoted as an identifier, so any name listens.
     public override async void listen(string channel)
     {
-        await this.database.batch(`LISTEN "${channel.replace("\"", "\"\"")}"`);
+        await this.inTurn(this.database.batch(`LISTEN "${channel.replace("\"", "\"\"")}"`));
     }
 
     public override async Notification? wait(Duration? timeout = null)

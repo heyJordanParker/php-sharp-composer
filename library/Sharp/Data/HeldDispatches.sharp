@@ -1,0 +1,16 @@
+namespace Sharp.Data;
+
+import Sharp.Async;
+
+// The dispatches of what a committed body emitted, which run once the transaction gave up the connection.
+internal final class HeldDispatches
+{
+    internal HeldDispatches(
+        private Async<void> dispatches,
+    ) {}
+
+    internal async void run()
+    {
+        await this.dispatches;
+    }
+}
