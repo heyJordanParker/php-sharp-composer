@@ -5,18 +5,12 @@ import Sharp.Time.DateTime;
 import Sharp.Time.Instant;
 import Sharp.Time.TimeZone;
 
-// A cron expression of five fields separated by spaces: minute 0 to 59, hour 0 to 23, day of month 1 to 31, month 1 to
-// 12 and day of week 0 to 6, with 0 for Sunday. A field is `*`, a number, a range `a-b`, or a list of those separated
-// by commas, and any of them takes a step `/n`. When both day fields are restricted, a day matches when either matches,
-// as cron does. It stores as its text, which `parse` reads back.
 public struct Cron : string
 {
-    // How many days `next` looks ahead before it gives null.
     private const int HORIZON = 1830;
 
     public string value => this.expression;
 
-    // Which numbers each field names, by number.
     private List<bool> minutes { get; }
 
     private List<bool> hours { get; }
@@ -27,10 +21,8 @@ public struct Cron : string
 
     private List<bool> daysOfWeek { get; }
 
-    // Whether a day matches when either day field names it, as when both are restricted.
     private bool eitherDay { get; }
 
-    // Whether a repeated time is due once, as when the minute and the hour are plain numbers.
     private bool once { get; }
 
     public Cron(
@@ -59,16 +51,10 @@ public struct Cron : string
         return problems.isEmpty() ? Result.Ok(new Cron(text)) : Result.Err(new ParseError(problems));
     }
 
-    // The first instant after `after` at which the clocks of `zone` show a time the expression names, or null when none
-    // falls in the next five years. A time a spring change skips is due at the change's instant. A time an autumn change
-    // repeats is due once, at its earlier instant, when the minute and the hour are plain numbers, and at both instants
-    // when either holds `*`, a range, a list or a step.
     public Instant? next(Instant after, TimeZone zone)
     {
         const offset = zone.offsetAt(after).seconds;
         const local = after.epochSeconds + offset;
-        // A time the clocks showed before `local` is due after `after` only as the second showing of a repeated time,
-        // which is still to come when `after` falls in the first.
         const behind = offset - zone.offsetAt(new Instant(after.epochSeconds + 86400)).seconds;
         const from =
             !this.once && behind > 0 && zone.offsetAt(new Instant(after.epochSeconds + behind)).seconds != offset
@@ -99,7 +85,6 @@ public struct Cron : string
         return this.eitherDay ? byDate || byWeekday : byDate && byWeekday;
     }
 
-    // The first instant after `after` among the times named on `day`, from the local time `from` on.
     private Instant? firstOn(Date day, int from, Instant after, TimeZone zone)
     {
         const start = day.epochDay * 86400;
@@ -118,7 +103,6 @@ public struct Cron : string
                         found = at;
                     }
                 }
-                // A later time's first instant is never earlier than this one's.
                 if (found is Instant due && instants[0] >= due) {
                     return due;
                 }
@@ -128,8 +112,6 @@ public struct Cron : string
         return found;
     }
 
-    // The instants at which the clocks of `zone` show `hour` and `minute` on `day`: one, except that a repeated time has
-    // two when `once` is false, and a skipped time has the change's instant.
     private static List<Instant> instantsOf(Date day, int hour, int minute, TimeZone zone, bool once)
     {
         const text = global.sprintf("%s %02d:%02d:00", day.toString(), hour, minute);
@@ -152,7 +134,6 @@ public struct Cron : string
         return [earlier, later];
     }
 
-    // The instant of the change of offset before `instant`, a time within a day after the change.
     private static Instant changeBefore(Instant instant, TimeZone zone)
     {
         const offset = zone.offsetAt(instant).seconds;
@@ -172,7 +153,6 @@ public struct Cron : string
 
     private static bool isNumber(string field) => global.preg_match("/\\A[0-9]+\\z/", field) == 1;
 
-    // Why each field of `text` that `subject` refuses is refused, under its name, and none when the expression is good.
     private static Map<string, string> problems(string text, string subject)
     {
         const names = ["minute", "hour", "dayOfMonth", "month", "dayOfWeek"];
@@ -194,10 +174,8 @@ public struct Cron : string
         return found;
     }
 
-    // Which numbers from 0 to `high` the field names, by number, in a field `problems` found good.
     private static List<bool> marks(string field, int low, int high) => Cron.read(field, low, high) ?? [];
 
-    // Which numbers from 0 to `high` a field names, by number, or null when the field is bad.
     private static List<bool>? read(string field, int low, int high)
     {
         List<bool> marked = [];

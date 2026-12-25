@@ -2,17 +2,11 @@ namespace Sharp.Jobs;
 
 import Attribute;
 
-// Spec section 15, as Hangfire's `[AutomaticRetry]` reads: on a job's event class, how many times the job runs before
-// it stays failed, and the seconds before each retry. An event with none keeps `Jobs.ATTEMPTS` runs and the delay that
-// grows with each attempt.
 [Attribute(Attribute.TARGET_CLASS)]
 public class AutomaticRetry
 {
     public AutomaticRetry(
-        // The runs of the job, the first included, before a failure is final: 0 and 1 both mean it runs once.
         public int attempts { get; } = 10,
-        // The seconds before each retry in order, the last repeating once the list runs out. An empty list keeps the delay
-        // that grows with each attempt.
         public List<int> delays { get; } = [],
     ) {}
 }

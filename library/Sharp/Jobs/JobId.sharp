@@ -1,6 +1,5 @@
 namespace Sharp.Jobs;
 
-// The id of a job `Jobs.enqueue` stored, which `Jobs.continueWith` takes to name the job a continuation follows.
 public struct JobId
 {
     public JobId(

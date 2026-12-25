@@ -23,29 +23,14 @@ import Sharp.Time.TimeZone;
 
 extern Internal.emit uses Events;
 
-// Work outside a request, spec section 15, as Hangfire does it: `enqueue` stores an event as a row of the table
-// `sharp_jobs` in the app's own database, and `work`, which an app maps as a command with
-// `Commands.add("jobs:work", "Runs queued and scheduled jobs until SIGTERM.", this.jobs.work)`, takes each due row under a lock and
-// runs the listeners of its event in a scope of its own. A listener that throws is run again after a growing delay, up
-// to `ATTEMPTS` times, and then the row stays `failed` with its error, unless the event's class writes `[AutomaticRetry]`
-// for its own attempts and delays. `[UniqueFor]` on an event's class keeps `enqueue` from storing a second row of the
-// same payload while one is pending, and gives the id of the row that is pending. `continueWith` stores a job that waits
-// for another job's success, as Hangfire's continuations do: it runs after the job it follows succeeds, and a job that
-// ends `failed` leaves its continuations `awaiting`. `schedule` declares a recurring job, which
-// `work` enqueues once at each due time of its cron expression, whichever worker reaches the time first. The tables are
-// made by `Jobs.install`, which an app calls from one of its migrations, so `Jobs` runs no DDL and an app whose runtime
-// database role holds no `CREATE` right can use it. It reaches PostgreSQL, MySQL and SQLite, each through its own statements.
 public synchronized final class Jobs
 {
-    // How many times a job runs before it stays failed.
     public const int ATTEMPTS = 10;
 
-    // How long a running job holds its row before another worker takes it, in seconds.
     private const int LEASE = 1800;
 
     private Instant? started = null;
     private Map<string, [Object, Cron, TimeZone]> schedules = [:];
-    // The next due time of each schedule this worker has worked one out for, null when none comes.
     private Map<string, Instant?> nextDue = [:];
     private Map<string, [int, List<int>, int?]> policies = [:];
 
@@ -56,8 +41,6 @@ public synchronized final class Jobs
         private Random random,
     ) {}
 
-    // Stores `job`, an event, to run its listeners in a worker once `at` has passed, or as soon as one takes it, and
-    // gives its id. Inside a `Database.transaction` the row commits or rolls back with the caller's work.
     public async JobId enqueue([TakesEvent] Any job, Instant? at = null)
     {
         const now = this.clock.now();
@@ -72,10 +55,6 @@ public synchronized final class Jobs
         }
     }
 
-    // Stores `job`, an event, to run its listeners once the job `after` has succeeded, and gives its id. The row is
-    // `awaiting` while `after` is pending, running or failed, and `queued` when `after` has succeeded already, which
-    // deletes its row. A worker that finishes `after` queues each of its awaiting rows, so a chain stops at its first
-    // job that fails.
     public async JobId continueWith([TakesEvent] Any job, JobId after)
     {
         const now = this.clock.now();
@@ -87,9 +66,6 @@ public synchronized final class Jobs
         }
     }
 
-    // Stores the row of `job` that follows `after`, in the lock on the row of `after`: a worker that deletes the row
-    // of a job it finished waits for this transaction, and queues the row this one stores, and this transaction waits
-    // for the worker, and finds no row of `after`, so the row it stores is queued. SQLite has one write lock.
     private async int storeContinuation(Object job, JobId after, Instant now)
     {
         const type = Class.of(job);
@@ -107,7 +83,6 @@ public synchronized final class Jobs
         ]);
     }
 
-    // Runs the `INSERT` `sql` and gives the id of the row it stored, 0 when it stored none.
     private async int insert(string sql, List<Any?> parameters)
     {
         if (this.database is SystemMySqlDatabase) {
@@ -121,7 +96,6 @@ public synchronized final class Jobs
         return global.intval((await this.database.queryFirst(`${sql} RETURNING id`, parameters))?.get("id"));
     }
 
-    // Stores the row of the event `job`, due at `at`, at the time `now`.
     private async JobId store(Object job, Instant at, Instant now)
     {
         const type = Class.of(job);
@@ -163,11 +137,6 @@ public synchronized final class Jobs
         )));
     }
 
-    // Stores the row of the event `eventName` unless a queued or running row of the same event and payload is younger
-    // than `uniqueFor` seconds, in the lock on `key`, the hash of the event and its payload: PostgreSQL's transaction
-    // lock, held until the transaction ends. MySQL's `GET_LOCK` is taken around the transaction, and SQLite takes its
-    // one write lock at the statement that reads the row and inserts, so no other connection inserts between them. It
-    // gives the id of the row it stored, or of the row that kept it from storing one.
     private async int storeUnique(string key, string eventName, string payload, Instant at, Instant now, int uniqueFor)
     {
         if (this.database is PostgresDatabase) {
@@ -190,8 +159,6 @@ public synchronized final class Jobs
             ]));
     }
 
-    // The attempts, the delays and the seconds of uniqueness the class `type` of an event writes with `[AutomaticRetry]`
-    // and `[UniqueFor]`, read from its attributes once. An event with none has `ATTEMPTS`, no delays and no uniqueness.
     private [int, List<int>, int?] policy(Class<Object> type)
     {
         const name = type.name();
@@ -210,10 +177,6 @@ public synchronized final class Jobs
         return policy;
     }
 
-    // Declares a recurring job: `work` enqueues `job`, an event, once at each due time of `cron` on the clocks of `zone`,
-    // UTC when it is null, and once for the latest when it runs after several due times have passed. A second schedule
-    // of one name throws `ArgumentException`. Nothing is stored when it is called, so an app calls it in `main`, before it maps
-    // `jobs:work`.
     public void schedule(string name, [TakesEvent] Any job, Cron cron, TimeZone? zone = null)
     {
         if (this.schedules.has(name)) {
@@ -223,7 +186,6 @@ public synchronized final class Jobs
         this.schedules.set(name, [stored, cron, zone ?? TimeZone.utc]);
     }
 
-    // Runs due jobs until SIGTERM, then returns once the job in hand has finished.
     public async ExitCode work(WorkOptions options)
     {
         try {
@@ -238,8 +200,6 @@ public synchronized final class Jobs
         if (this.started is null) {
             this.started = this.clock.now();
         }
-        // The I/O thread counts SIGTERM from here on, as Process.waitForSignal does, and the worker stops once the job in
-        // hand has finished. A synchronized class runs no call of its own beside another, so the loop reads the count.
         const before = await Jobs.terms();
         while (await Jobs.terms() == before) {
             await this.enqueueDue();
@@ -253,14 +213,8 @@ public synchronized final class Jobs
         return ExitCode.success;
     }
 
-    // How many times the process got SIGTERM since the I/O thread began counting it.
     private static async int terms() => global.intval(Internal.suspend(`signal\n${global.SIGTERM}\ncount`));
 
-    // Enqueues each schedule's job for its latest due time since the schedule's last one, or since the worker started.
-    // Each due time is claimed by its row in `sharp_scheduled`, whose primary key lets one worker insert it, so the job
-    // is enqueued once however many workers reach the time. A claim deletes the schedule's earlier rows, so the table
-    // keeps one row a schedule, its last claimed due time. A schedule's next time changes only once it is due, so the
-    // worker keeps it, and reads the table and the expression only then.
     private async void enqueueDue()
     {
         const now = this.clock.now();
@@ -283,15 +237,11 @@ public synchronized final class Jobs
         }
     }
 
-    // The latest due time of the schedule `name` that was claimed, null when it has none.
     private async Instant? lastDue(string name) =>
         await this.database.scalar("SELECT MAX(due_at) FROM sharp_scheduled WHERE name = ?", [name]) is int seconds
             ? new Instant(seconds)
             : null;
 
-    // Claims the due time `at` of the schedule `name` and enqueues its job when this call claimed it. The insert skips
-    // a key that exists, and gives the rows it added: 1 for the one worker that inserts the key, which then deletes the
-    // schedule's earlier due times in the same transaction.
     private async bool claim(string name, Object job, Instant at, Instant now)
     {
         const insert =
@@ -312,8 +262,6 @@ public synchronized final class Jobs
         return true;
     }
 
-    // Takes the oldest due row: a queued row whose time has passed, or a running row nobody has finished in `LEASE`
-    // seconds. It marks the row running, counts the attempt and gives the row's `id`, `event`, `payload` and `attempts`.
     private async Map<string, Any?>? take()
     {
         const now = this.clock.now().epochSeconds;
@@ -331,7 +279,6 @@ public synchronized final class Jobs
         );
     }
 
-    // MySQL has no `UPDATE … RETURNING`, so it selects the row it locks, then updates it by its id.
     private async Map<string, Any?>? takeInMySql(int now, string due, List<Any?> parameters)
     {
         const row =
@@ -383,7 +330,6 @@ public synchronized final class Jobs
         ]);
     }
 
-    // Deletes the row of the job `id`, which succeeded, and queues the rows that wait for it, in one transaction.
     private async void finish(int id)
     {
         await this.database.execute("DELETE FROM sharp_jobs WHERE id = ?", [id]);
@@ -392,13 +338,10 @@ public synchronized final class Jobs
         ]);
     }
 
-    // Runs the listeners of the stored event, each on a new object whose services the container builds in a scope of
-    // its own. The throw of a listener, or of reading the row, is what it gives, and null when every listener returned.
     private async Throwable? attempt(string eventName, string payload)
     {
         try {
             const built = this.build(eventName, payload);
-            // The scope holds the listeners' scoped services, so they run to their end inside it.
             await Scope.run(() => Internal.emit(built, "Sharp\\Dispatcher"));
 
             return null;
@@ -407,7 +350,6 @@ public synchronized final class Jobs
         }
     }
 
-    // The class a row's `event` names.
     private Class<Object> eventClass(string eventName)
     {
         Any? named = eventName;
@@ -415,8 +357,6 @@ public synchronized final class Jobs
         return named as Class<Object> ?? throw new IOException(`Jobs: ${eventName} is no class`);
     }
 
-    // The event the row stores: its class from the class name, read from the payload by `Class<T>.parse`, which reads what
-    // `Class<T>.encode` wrote.
     private Object build(string eventName, string payload)
     {
         const type = this.eventClass(eventName);
@@ -430,9 +370,6 @@ public synchronized final class Jobs
             : throw new IOException(`Jobs: the payload of ${eventName} gave no event`);
     }
 
-    // Records the tables `sharp_jobs` and `sharp_scheduled` in `schema`, which `Migrations` writes in the types of the app's
-    // database. An app calls it from one of its migrations under `app/Migrations/`, which run with the migration role's
-    // rights, so `enqueue` and `work` run no DDL.
     public static void install(MigrationBuilder schema)
     {
         schema.createTable("sharp_jobs", (TableBuilder table) => {
@@ -456,8 +393,6 @@ public synchronized final class Jobs
         });
     }
 
-    // The error for a statement that failed because `sharp_jobs` or `sharp_scheduled` does not exist: PostgreSQL's
-    // `42P01`, MySQL's `42S02` and SQLite's "no such table". Any other failure stays as it is.
     private static Throwable explained(PDOException failure)
     {
         const message = failure.getMessage();

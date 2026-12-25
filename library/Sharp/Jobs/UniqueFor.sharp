@@ -2,8 +2,6 @@ namespace Sharp.Jobs;
 
 import Attribute;
 
-// Spec section 15: on a job's event class, `Jobs.enqueue` stores nothing while a queued or running row of the same
-// event and payload is younger than `seconds`, counted from the time the row is due.
 [Attribute(Attribute.TARGET_CLASS)]
 public class UniqueFor
 {
