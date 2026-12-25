@@ -9,6 +9,7 @@ Deviations:
 - `transactionCommitting` takes every change of the transaction as `TransactionChanges`. There each save clears the changes, and the event data doesn't hold them.
 - Code after the commit listens to an event. There it is `TransactionCommitted`.
 - `fromSql` takes its values as a list, as `Database.query` does. There it takes an interpolated string.
+- `executeUpsert` is version 12's, from the design its team posted, since 10 has none. There it is two overloads. A PHP# class has one method per name, so here one method takes `buildMatch` as an argument that may be left out.
 
 A `Regex` in a lambda follows the database's own rules, as there.
 
