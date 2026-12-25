@@ -6,13 +6,9 @@ public static class StringMembers
 {
     private static extern string slugOf(string title);
 
-    // `text` with each character folded by Unicode's simple case folding where `ignoreCase` is true, which keeps its
-    // length, or `text` itself.
     private static string folded(string text, bool ignoreCase) =>
         ignoreCase ? global.mb_convert_case(text, global.MB_CASE_FOLD_SIMPLE, "UTF-8") : text;
 
-    // Whether `text` holds a character and each is in `characterClass`, the inside of a regular expression's brackets,
-    // or ArgumentException naming `member` for text that is not UTF-8.
     private static bool isEach(string text, string characterClass, string member) =>
         global.preg_match(`/\\A[${characterClass}]+\\z/u`, text) is int found
             ? found == 1
@@ -40,9 +36,6 @@ public static class StringMembers
             return global.mb_substr(text, start, stop - start, "UTF-8");
         }
 
-        // Each member that takes `ignoreCase` compares the two texts with each character folded by Unicode's simple case
-        // folding, one character at a time, so a folded text keeps its length and an index into it is an index into the
-        // text.
         public int? indexOf(string other, int from = 0, bool ignoreCase = false) =>
             from < 0 || from > text.length()
                 ? throw new ArgumentOutOfRangeException(
@@ -68,7 +61,6 @@ public static class StringMembers
                     ? index
                     : null;
 
-        // These three branch on the flag, so a call without it runs PHP's function alone.
         public bool contains(string other, bool ignoreCase = false) =>
             ignoreCase
                 ? global.str_contains(
@@ -93,7 +85,6 @@ public static class StringMembers
                 )
                 : global.str_ends_with(text, suffix);
 
-        // -1, 0 or 1 in byte order, the order `<` puts strings in, so "10" is before "9" and "Zebra" before "apple".
         public int compareTo(string other, bool ignoreCase = false) =>
             StringMembers.folded(text, ignoreCase) <=> StringMembers.folded(other, ignoreCase);
 
@@ -103,10 +94,8 @@ public static class StringMembers
             bool ignoreCase = false,
         ) => StringMembers.folded(text, ignoreCase) == StringMembers.folded(other, ignoreCase);
 
-        // Each word with its first letter in title case and the rest in lowercase.
         public string titlecase() => global.mb_convert_case(text, global.MB_CASE_TITLE, "UTF-8");
 
-        // Whitespace, or each character of `characters`, removed from both ends.
         public string trim(string? characters = null) => global.mb_trim(text, characters);
 
         public string trimStart(string? characters = null) => global.mb_ltrim(text, characters);
@@ -142,8 +131,6 @@ public static class StringMembers
                 ? throw new ArgumentException("`repeat` takes a count of 0 or more, and it is negative.")
                 : global.str_repeat(text, times);
 
-        // Every occurrence, or the first `limit` of them. Empty text to replace occurs before each character and after
-        // the last, so `"ab".replace("", "-")` is `"-a-b-"`.
         public string replace(string old, string @new, int? limit = null)
         {
             if (limit is int count) {
@@ -171,8 +158,6 @@ public static class StringMembers
             return index < replaced ? written + @new : written;
         }
 
-        // A limit of 0 gives every part, and a positive one at most that many, the last holding the rest. An empty
-        // delimiter matches before each character and after the last, so `"ab".split("")` is `["", "a", "b", ""]`.
         public List<string> split(string delimiter, int limit = 0)
         {
             if (limit < 0) {
@@ -206,11 +191,8 @@ public static class StringMembers
                 ),
             );
 
-        // The text's UTF-8 bytes, spec section 18, as `length()`, `substring()` and `codePoints()` read it as characters.
         public Bytes toBytes() => Bytes.held(text);
 
-        // One CSV record of RFC 4180, as `toCsv()` writes it: each field is quoted, with each quote doubled, or holds no
-        // quote. PHP reads a blank line as `[null]`, the one row whose field is no string.
         public Result<List<string>, ParseError> parseCsv() =>
             global.preg_match("/\\A(?:\"(?:[^\"]|\"\")*\"|[^\",]*)(?:,(?:\"(?:[^\"]|\"\")*\"|[^\",]*))*\\z/", text) == 1
                 ? Result.Ok(global.str_getcsv(text, ",", "\"", "") as List<string> ?? [""])
@@ -218,16 +200,12 @@ public static class StringMembers
                     "": `\`string.parseCsv\` reads one CSV record, such as "a,\\"b, c\\"", and "${text}" is not one.`,
                 ]));
 
-        // Each character class member is true when the text holds a character and every character is in the class, so
-        // `"".isLetter()` is false.
         public bool isLetter() => StringMembers.isEach(text, "\\p{L}", "isLetter");
 
         public bool isDigit() => StringMembers.isEach(text, "\\p{Nd}", "isDigit");
 
         public bool isLetterOrDigit() => StringMembers.isEach(text, "\\p{L}\\p{Nd}", "isLetterOrDigit");
 
-        // A Unicode separator, or a tab, a line break, a vertical tab, a form feed, a carriage return or a control
-        // character from 0x1C to 0x1F.
         public bool isWhitespace() =>
             StringMembers.isEach(text, "\\p{Z}\\t\\n\\x{0B}\\f\\r\\x{1C}-\\x{1F}", "isWhitespace");
 
@@ -235,7 +213,6 @@ public static class StringMembers
 
         public bool isLowercase() => StringMembers.isEach(text, "\\p{Ll}", "isLowercase");
 
-        // The text in a Unicode normalization form, C by default.
         public string normalized(NormalizationForm form = NormalizationForm.C) =>
             global.normalizer_normalize(text, form.value) is string normalized
                 ? normalized

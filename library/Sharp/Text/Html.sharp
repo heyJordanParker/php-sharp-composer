@@ -1,7 +1,5 @@
 namespace Sharp.Text;
 
-// Markup that prints as it is. `Html.raw` takes a string literal, so no value a user typed reaches a page unescaped, and
-// a `.sharphtml` file prints any other `string` through `escape`.
 public final class Html
 {
     internal Html(
