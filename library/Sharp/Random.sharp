@@ -16,4 +16,35 @@ public effect abstract class Random
 
     // One random element, null for an empty list.
     public abstract T? pick<T>(List<T> items);
+
+    // A version 4 UUID, lowercase with hyphens, as .NET's `Guid` prints.
+    public string newGuid()
+    {
+        List<int> bytes = this.nextBytes(16).toList();
+        bytes[6] = (bytes[6] & 0x0f) | 0x40;
+        bytes[8] = (bytes[8] & 0x3f) | 0x80;
+        const hex = global.bin2hex(bytes.toBytes().data);
+
+        return `${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-`
+        + `${hex.substring(16, 20)}-${hex.substring(20)}`;
+    }
+
+    // `length` characters, each one of `choices` and each of them as likely as the next.
+    public string getString(string choices, int length)
+    {
+        if (choices == "") {
+            throw new ArgumentException("Random.getString: `choices` is empty");
+        }
+        if (length < 0) {
+            throw new ArgumentException(`Random.getString: the length ${length} is negative`);
+        }
+        const count = choices.length();
+        string text = "";
+        for (int i = 0; i < length; i++) {
+            const at = this.nextInt(0, count);
+            text = text + choices.substring(at, at + 1);
+        }
+
+        return text;
+    }
 }
