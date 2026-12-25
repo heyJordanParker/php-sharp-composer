@@ -156,7 +156,7 @@ public class FileAnalysis
                 return null;
             }
 
-            return TypeCodec.readComplete(new ValueReader(this.encodedExpressionTypes, place));
+            return TypeCodec.readUnion(new ValueReader(this.encodedExpressionTypes, place));
         }
 
         return null;

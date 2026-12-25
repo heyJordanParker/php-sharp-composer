@@ -549,7 +549,7 @@ public class Worker
     private List<Any?> handleLinterRequest(int kind, ValueReader reader)
     {
         if (kind == LinterProtocol.DESCRIBE_REQUEST) {
-            const [phpVersion, nodeKinds] = LinterProtocol.readDescribeRequest(reader);
+            const [phpVersion, nodeKinds] = SourceFileCodec.readDescribeRequest(reader);
             this.phpVersion = phpVersion;
             this.nodeKinds = nodeKinds;
 
@@ -604,7 +604,7 @@ public class Worker
     private List<Any?> handleAnalyzerRequest(int kind, ValueReader reader)
     {
         if (kind == AnalyzerProtocol.DESCRIBE_REQUEST) {
-            const [phpVersion, nodeKinds] = AnalyzerProtocol.readDescribeRequest(reader);
+            const [phpVersion, nodeKinds] = SourceFileCodec.readDescribeRequest(reader);
             this.phpVersion = phpVersion;
             this.nodeKinds = nodeKinds;
 

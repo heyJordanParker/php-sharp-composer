@@ -163,15 +163,6 @@ internal class AnalyzerProtocol
         return [reader.readU16(), reader];
     }
 
-    internal static [PHPVersion, List<NodeKind>] readDescribeRequest(ValueReader reader)
-    {
-        const version = new PHPVersion(reader.readU32());
-        const kinds = SourceFileCodec.readNodeKinds(reader);
-        reader.finish();
-
-        return [version, kinds];
-    }
-
     internal static List<int> readInitializationRequest(ValueReader reader)
     {
         const count = reader.readCount(65_536);
@@ -587,14 +578,14 @@ internal class AnalyzerProtocol
         const count = reader.readCount(1_000_000);
         List<Type?> types = [];
         for (let index = 0; index < count; index++) {
-            types.add(reader.readBoolean() ? TypeCodec.readComplete(reader) : null);
+            types.add(reader.readBoolean() ? TypeCodec.readUnion(reader) : null);
         }
         const prefetchedCount = reader.readCount(1_000_000);
         List<ExpressionType> prefetched = [];
         for (let index = 0; index < prefetchedCount; index++) {
             const start = reader.readU32();
             const end = reader.readU32();
-            prefetched.add(new ExpressionType(new Span(start, end), TypeCodec.readComplete(reader)));
+            prefetched.add(new ExpressionType(new Span(start, end), TypeCodec.readUnion(reader)));
         }
         reader.finish();
 
@@ -611,7 +602,7 @@ internal class AnalyzerProtocol
         const count = reader.readCount(1_000_000);
         List<Type> types = [];
         for (let index = 0; index < count; index++) {
-            types.add(TypeCodec.readComplete(reader));
+            types.add(TypeCodec.readUnion(reader));
         }
         reader.finish();
 
@@ -634,7 +625,7 @@ internal class AnalyzerProtocol
         for (let index = 0; index < count; index++) {
             const start = reader.readU32();
             const end = reader.readU32();
-            types.add(new ExpressionType(new Span(start, end), TypeCodec.readComplete(reader)));
+            types.add(new ExpressionType(new Span(start, end), TypeCodec.readUnion(reader)));
         }
         reader.finish();
 
@@ -1029,7 +1020,7 @@ internal class AnalyzerProtocol
     }
 
     private static Type? readOptionalType(ValueReader reader) =>
-        reader.readBoolean() ? TypeCodec.readComplete(reader) : null;
+        reader.readBoolean() ? TypeCodec.readUnion(reader) : null;
 
     internal static ReturnTypeRequest readReturnTypeRequest(ValueReader reader)
     {

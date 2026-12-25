@@ -1482,7 +1482,7 @@ public class DbContext
         return global.preg_match("/[+-]\\d{2}$/", spaced) == 1 ? `${spaced}:00` : `${spaced}Z`;
     }
 
-    private static string columnOf(EntityModel model, string property) =>
+    internal static string columnOf(EntityModel model, string property) =>
         model.columns.firstOrNull(column => column.property.name == property)?.name ?? property;
 
     internal static string shortName(Class<Any?> type)

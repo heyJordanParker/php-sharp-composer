@@ -46,6 +46,15 @@ internal class SourceFileCodec
         );
     }
 
+    internal static [PHPVersion, List<NodeKind>] readDescribeRequest(ValueReader reader)
+    {
+        const version = new PHPVersion(reader.readU32());
+        const kinds = SourceFileCodec.readNodeKinds(reader);
+        reader.finish();
+
+        return [version, kinds];
+    }
+
     internal static List<NodeKind> readNodeKinds(ValueReader reader)
     {
         const kinds = NodeKind.cases();

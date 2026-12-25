@@ -130,7 +130,7 @@ internal static class ModelSchema
         }
         List<SchemaOperation> indexes = [];
         for (const index of model.indexes) {
-            const names = index.properties().map(property => ModelSchema.columnName(model, property));
+            const names = index.properties().map(property => DbContext.columnOf(model, property));
             indexes.add(
                 new SchemaOperation(
                     OperationKind.CreateIndex,
@@ -144,7 +144,4 @@ internal static class ModelSchema
 
         return new ModelTable(model.table, columns, model.keys.map(column => column.name), foreignKeys, indexes);
     }
-
-    private static string columnName(EntityModel model, string property) =>
-        model.columns.firstOrNull(column => column.property.name == property)?.name ?? property;
 }
