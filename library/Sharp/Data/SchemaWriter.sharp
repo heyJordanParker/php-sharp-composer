@@ -2,10 +2,6 @@ namespace Sharp.Data;
 
 import Sharp.Text.Regex;
 
-// Writes the operations a migration recorded as the SQL of the app's database, SQLite, MySQL or PostgreSQL, and runs
-// them in order. SQLite has no statement for an altered column or a foreign key added or dropped, so each rebuilds the
-// table, as Entity Framework Core's SQLite provider does: it makes the new table, copies the rows into it, drops the old
-// one, renames the new one and makes the indexes again.
 internal final class SchemaWriter
 {
     internal SchemaWriter(
@@ -19,7 +15,6 @@ internal final class SchemaWriter
         }
     }
 
-    // Whether running `operations` rebuilds a table.
     internal bool rebuilds(List<SchemaOperation> operations) =>
         this.sqlite()
             && operations.any(
@@ -111,7 +106,6 @@ internal final class SchemaWriter
         }
     }
 
-    // The column as a table's definition writes it.
     private string columnSql(ColumnDefinition column)
     {
         const name = this.quote(column.name);
@@ -126,9 +120,6 @@ internal final class SchemaWriter
         return `${name} ${this.typeSql(column)}${column.nullable ? "" : " NOT NULL"}`;
     }
 
-    // The type the database stores the column's kind in, as measured on SQLite 3.54.1, MySQL 8.4 and PostgreSQL 17.
-    // A `string` with no `maxLength` is `LONGTEXT` on MySQL, as Pomelo, EF Core's MySQL provider, maps one with no
-    // `[MaxLength]`: `TEXT` there holds 65,535 bytes.
     private string typeSql(ColumnDefinition column)
     {
         const kind = column.kind;
@@ -179,8 +170,6 @@ internal final class SchemaWriter
         return `CONSTRAINT ${this.quote(foreignKey.name)} FOREIGN KEY (${this.quoteAll(foreignKey.keyColumns)}) REFERENCES ${this.quote(foreignKey.principalTable)} (${this.quoteAll(foreignKey.principalColumns)})${rule}`;
     }
 
-    // Rebuilds the SQLite table `name` as `change` edits what it holds, and gives the rows, the indexes and the other
-    // tables' references back.
     private async void rebuild(string name, Function<void(TableShape)> change)
     {
         const shape = await this.read(name);
@@ -200,8 +189,6 @@ internal final class SchemaWriter
         }
     }
 
-    // What SQLite reports of the table `name`: its columns, its key, its foreign keys with the names its `CREATE TABLE`
-    // gives them, and the statements that make its indexes.
     private async TableShape read(string name)
     {
         const shape = new TableShape();

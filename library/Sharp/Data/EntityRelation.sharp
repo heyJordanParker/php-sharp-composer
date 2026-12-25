@@ -1,6 +1,5 @@
 namespace Sharp.Data;
 
-// A property of an entity that points at another entity: `author` of a `Post`, whose key `authorId` holds.
 internal final class EntityRelation
 {
     internal EntityRelation(

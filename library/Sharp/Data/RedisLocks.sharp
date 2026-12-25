@@ -4,9 +4,6 @@ import Sharp.Random;
 import Sharp.Time.Clock;
 import Sharp.Time.Duration;
 
-// Named locks in Redis, which every machine that reaches the server shares, as Redis' single-instance lock pattern keeps
-// them: the string `sharp:lock:<name>` holds its owner's random token and expires after `holdFor`, so a lock whose
-// holder died is taken again after it.
 public effect class RedisLocks : Locks
 {
     public RedisLocks(
@@ -18,12 +15,9 @@ public effect class RedisLocks : Locks
         this.random = random;
     }
 
-    // `SET … NX PX`, which sets the key only while no one holds it.
     protected override async bool take(string name, string owner, Duration holdFor) =>
         this.redis.command(["SET", RedisLocks.key(name), owner, "NX", "PX", `${holdFor.milliseconds}`]) == "OK";
 
-    // A script that deletes the key only while it holds `owner`, so a release never frees a lock another run took after
-    // this one's expired.
     protected override async void release(string name, string owner)
     {
         this.redis.command([

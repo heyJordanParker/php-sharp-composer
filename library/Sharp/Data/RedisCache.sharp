@@ -3,15 +3,10 @@ namespace Sharp.Data;
 import Sharp.Async;
 import Sharp.Time.Duration;
 
-// A cache in Redis, which every machine that reaches the server shares, as ASP.NET Core's Redis distributed cache keeps
-// one. A value is the string `sharp:cache:value:<key>`, a tag is the set `sharp:cache:tag:<tag>` of its keys, and the set
-// `sharp:cache:tags:<key>` holds a key's tags, so `set` and `remove` take the key out of every tag it had. Each change
-// of a value and its tags runs as one script, so no other client sees half of it.
 public effect class RedisCache : Cache
 {
     private const string PREFIX = "sharp:cache:";
 
-    // Takes `key`, `ARGV[2]`, out of each tag it has, and deletes its value and its tag set.
     private const string FORGET =
         "local p, k = ARGV[1], ARGV[2] "
             + "for _, t in ipairs(redis.call('SMEMBERS', p .. 'tags:' .. k)) do redis.call('SREM', p .. 'tag:' .. t, k) end "
@@ -65,7 +60,6 @@ public effect class RedisCache : Cache
         ]);
     }
 
-    // `INCRBY`, then `PEXPIRE … NX`, which sets an expiry only on a key that has none, in one `MULTI`.
     public override async int increment(string key, int by = 1, Duration? expiresAfter = null)
     {
         const stored = RedisCache.value(RedisCache.checked("Cache.increment", key));

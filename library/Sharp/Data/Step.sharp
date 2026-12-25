@@ -1,8 +1,5 @@
 namespace Sharp.Data;
 
-// One statement of `saveChanges` for one entity: its SQL, the values of its placeholders, the values that are another
-// step's key, and the key its insert gave. It holds no entity member, so the statements run where only the database
-// is reachable.
 internal final class Step
 {
     internal Step(

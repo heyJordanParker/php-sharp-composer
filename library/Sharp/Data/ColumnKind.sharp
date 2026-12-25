@@ -1,6 +1,5 @@
 namespace Sharp.Data;
 
-// The kinds of column a migration writes, which each database writes as its own type: `MigrationBuilder`'s table.
 internal enum ColumnKind
 {
     case Integer;

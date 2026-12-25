@@ -2,8 +2,6 @@ namespace Sharp.Data;
 
 import Attribute;
 
-// As Entity Framework Core's `[Index]` reads: on an entity class, an index on the columns of the properties it names,
-// `property` and each of `additionalProperties`, a unique one with `isUnique: true`.
 [Attribute(Attribute.TARGET_CLASS | Attribute.IS_REPEATABLE)]
 public class Index
 {
@@ -13,6 +11,5 @@ public class Index
         public List<string> additionalProperties { get; } = [],
     ) {}
 
-    // The names of the properties, `property` first.
     public List<string> properties() => [this.property, ...this.additionalProperties];
 }

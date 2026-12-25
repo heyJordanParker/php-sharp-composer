@@ -2,7 +2,6 @@ namespace Sharp.Data;
 
 import Attribute;
 
-// As Entity Framework Core's `[MaxLength]` reads: on a string property, the most characters its column holds.
 [Attribute(Attribute.TARGET_PARAMETER | Attribute.TARGET_PROPERTY)]
 public class MaxLength
 {

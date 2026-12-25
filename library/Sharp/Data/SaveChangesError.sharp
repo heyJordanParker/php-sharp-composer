@@ -1,6 +1,5 @@
 namespace Sharp.Data;
 
-// What `DbContext.saveChanges` throws when the database refuses a row: the message names the entity and the constraint.
 public class SaveChangesError : IOException
 {
     public SaveChangesError(string message, Throwable? previous = null) : super(message, previous) {}

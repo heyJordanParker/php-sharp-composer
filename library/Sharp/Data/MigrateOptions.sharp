@@ -1,8 +1,5 @@
 namespace Sharp.Data;
 
-// The options of `migrate`: `target`, the id of the migration the schema ends at, as `dotnet ef database update <migration>`
-// takes it. `migrate` applies the pending migrations up to it and reverts each applied one after it, newest first. A null
-// `target` applies every pending migration.
 public struct MigrateOptions
 {
     public MigrateOptions(

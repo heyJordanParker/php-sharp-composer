@@ -2,8 +2,6 @@ namespace Sharp.Data;
 
 import Attribute;
 
-// As Entity Framework Core's `[InverseProperty]` reads: on a list of entities, the relation of the other entity that
-// points back, `[InverseProperty(nameof(Post.author))]` on `User.posts`.
 [Attribute(Attribute.TARGET_PROPERTY)]
 public class InverseProperty
 {

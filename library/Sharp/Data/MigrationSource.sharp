@@ -1,10 +1,7 @@
 namespace Sharp.Data;
 
-// The PHP# source `sharp migrations add` writes: a migration, and the snapshot of the model it leaves, which both call the
-// `MigrationBuilder` as an app's own migrations do.
 internal static class MigrationSource
 {
-    // The class of the migration `id` whose `up` makes `up` and whose `down` makes `down`.
     internal static string migration(string id, List<SchemaOperation> up, List<SchemaOperation> down)
     {
         const imports = MigrationSource.imports([...up, ...down], true);
@@ -16,7 +13,6 @@ internal static class MigrationSource
     )}    }\n}\n`;
     }
 
-    // The class of the snapshot whose `build` makes `operations`, the whole model.
     internal static string snapshot(List<SchemaOperation> operations)
     {
         const imports = MigrationSource.imports(operations, false);
@@ -59,8 +55,6 @@ internal static class MigrationSource
         return names.map(name => `import ${name};`).join("\n");
     }
 
-    // The lines of `operations`, each indented as the body of a method is. A column dropped where another is added in the
-    // same table is written with the comment that names `renameColumn`, which keeps the data.
     private static string body(List<SchemaOperation> operations)
     {
         string text = "";
@@ -71,7 +65,7 @@ internal static class MigrationSource
                         other => other.kind == OperationKind.AddColumn && other.table == operation.table,
                     );
                 if (added != null) {
-                    text = `${text}        // \`${operation.name}\` is dropped and \`${added.columns[0].name}\` is added. A rename keeps the data: write schema.renameColumn("${operation.table}", "${operation.name}", "${added.columns[0].name}") instead.\n`;
+                    text = `${text}        ${"// "}\`${operation.name}\` is dropped and \`${added.columns[0].name}\` is added. A rename keeps the data: write schema.renameColumn("${operation.table}", "${operation.name}", "${added.columns[0].name}") instead.\n`;
                 }
             }
             text = `${text}${MigrationSource.line(operation)}`;
@@ -131,7 +125,6 @@ internal static class MigrationSource
         return `        schema.dropForeignKey(${table}, "${operation.name}");\n`;
     }
 
-    // The type argument of a column: its kind's PHP# type, and `?` for one that takes null.
     private static string typeOf(ColumnDefinition column)
     {
         const kind = column.kind;
@@ -151,7 +144,6 @@ internal static class MigrationSource
         return column.nullable ? `${name}?` : name;
     }
 
-    // The arguments after the type argument: the column's name, and what is not the default.
     private static string columnArguments(ColumnDefinition column)
     {
         string text = `"${column.name}"`;

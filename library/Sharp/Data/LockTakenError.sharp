@@ -1,6 +1,5 @@
 namespace Sharp.Data;
 
-// Spec section 18: `Locks.run` could not take the lock `name` before its `wait` ended, since another run holds it.
 public class LockTakenError : InvalidOperationException
 {
     public LockTakenError(

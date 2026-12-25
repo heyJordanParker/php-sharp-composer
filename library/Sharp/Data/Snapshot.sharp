@@ -3,8 +3,6 @@ namespace Sharp.Data;
 import Attribute;
 import Sharp.DynamicallyAccessed;
 
-// On the class `app/Migrations/ModelSnapshot.sharp` holds, which `sharp migrations add` writes: that command compiles a
-// program that calls it, so the app's own build sees no use of it or of a member of it.
 [DynamicallyAccessed]
 [Attribute(Attribute.TARGET_CLASS)]
 public final class Snapshot {}

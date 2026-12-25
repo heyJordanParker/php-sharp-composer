@@ -1,8 +1,5 @@
 namespace Sharp.Data;
 
-// One relation a query includes: the property it loads, the entity it loads into, and the join that brings its rows.
-// Each column of the entity is read as `<prefix><column>`, so the rows of the joined table and the parent's keep their
-// own names.
 internal final class IncludeJoin
 {
     internal IncludeJoin(
@@ -14,11 +11,8 @@ internal final class IncludeJoin
         internal string on { get; },
     ) {}
 
-    // The column list the outer statement reads from this join.
     internal string columns => `${this.alias}.*`;
 
-    // The join clause: the target's table with its query filters, each column renamed with the prefix, joined to the
-    // parent `u` by `on`.
     internal string clause(QueryWriter writer)
     {
         const columns =
@@ -33,7 +27,6 @@ internal final class IncludeJoin
         return ` LEFT JOIN (SELECT ${columns} FROM ${this.target.table}${where}) AS ${this.alias} ON ${this.on}`;
     }
 
-    // The columns of the target's row in `row`, under the names the target's own table gives them.
     internal Map<string, Any?> rowOf(Map<string, Any?> row)
     {
         Map<string, Any?> own = [:];

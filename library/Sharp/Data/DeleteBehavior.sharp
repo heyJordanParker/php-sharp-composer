@@ -1,6 +1,5 @@
 namespace Sharp.Data;
 
-// As Entity Framework Core's `DeleteBehavior`: what the database does to the rows that point at a row when it is deleted.
 public enum DeleteBehavior
 {
     case Cascade;

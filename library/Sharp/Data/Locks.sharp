@@ -5,23 +5,14 @@ import Sharp.Random;
 import Sharp.Time.Clock;
 import Sharp.Time.Duration;
 
-// Named locks, spec section 18, which every worker and machine that reaches the store shares. An app binds its store,
-// as `singleton Locks = SystemLocks;` keeps them in its database, and `RedisLocks` keeps them in Redis. Each store takes
-// and releases a lock by its name and its owner, and `run` holds the wait for a lock held elsewhere.
 public synchronized effect abstract class Locks
 {
-    // How long `run` sleeps between two tries to take a lock held elsewhere.
     private const int RETRY_MILLISECONDS = 100;
 
-    // The clock `run` waits on and the random owners come from, which each store's constructor sets.
     protected Clock clock;
 
     protected Random random;
 
-    // Takes the lock `name`, runs `body`, and releases the lock whether `body` returns or throws, giving what `body`
-    // gives. A lock held elsewhere is tried again every 100 milliseconds until `wait` has passed, and then `run` throws
-    // `LockTakenError`. The lock holds for `holdFor`, so one whose holder died is taken again after it. Each take keeps
-    // a random owner, so only the run that took the lock releases it.
     public async T run<T>(string name, Duration holdFor, Function<Async<T>()> body, Duration wait = Duration.zero)
     {
         if (name == "") {
@@ -42,10 +33,7 @@ public synchronized effect abstract class Locks
         }
     }
 
-    // Takes the lock `name` for `owner` when nothing holds it, or when its holder's `holdFor` has passed, and gives
-    // whether it did.
     protected abstract async bool take(string name, string owner, Duration holdFor);
 
-    // Releases the lock `name` while `owner` holds it, and leaves a lock another owner took as it is.
     protected abstract async void release(string name, string owner);
 }

@@ -9,38 +9,22 @@ extern Internal.dropEmits uses none;
 extern Internal.scoped uses none;
 extern Internal.scopeValue uses none;
 
-// A SQL database. A row is a `Map<string, Any?>`, which a struct's `parse` turns into a typed value. A module binds the
-// provider of its database, `SystemPostgresDatabase`, `SystemMySqlDatabase` or `SystemSqliteDatabase`, and a test
-// passes a `Sharp.Testing.FakeDatabase`.
 public effect abstract class Database
 {
-    // How many times `transaction` runs a body that conflicts with another transaction before it throws.
     public const int ATTEMPTS = 5;
 
     private DatabaseTurn? held = null;
 
-    // Every row.
     public abstract async List<Map<string, Any?>> query(string sql, List<Any?> parameters = []);
 
-    // The first row, null when there are none.
     public abstract async Map<string, Any?>? queryFirst(string sql, List<Any?> parameters = []);
 
-    // The first column of the first row, null when there are none.
     public abstract async Any? scalar(string sql, List<Any?> parameters = []);
 
-    // The number of rows a change affected.
     public abstract async int execute(string sql, List<Any?> parameters = []);
 
-    // Runs one upsert, and gives how many rows it added or changed.
     internal virtual async int upsert(string sql, List<Any?> parameters) => await this.execute(sql, parameters);
 
-    // Runs `body` in one serializable transaction, which commits when it returns and rolls back when it throws. When
-    // the database refuses the transaction because another one changed what it read, the whole body runs again, up to
-    // `ATTEMPTS` times. Each `emit` of the body reaches the app's dispatcher once the transaction commits, and never
-    // when it rolls back, and an exception a listener throws then leaves `transaction` with the transaction committed.
-    // A call the body made runs in the transaction, `Async.parallel` and `Clock.timeout` calls included, and a
-    // `transaction` among them in the open one. Every other statement and `transaction` waits for it to commit or roll
-    // back. A body that `Clock.timeout` stops rolls back, and the rollback runs to its end before `timeout` returns.
     public async T transaction<T>(Function<Async<T>() uses Database, Events, Clock> body)
     {
         if (this.inTransaction()) {
@@ -73,7 +57,6 @@ public effect abstract class Database
         }
     }
 
-    // One run of a transaction's body, from its `BEGIN` to its `COMMIT` or `ROLLBACK`.
     private async T attempt<T>(Function<Async<T>() uses Database, Events, Clock> body, TransactionScope scope)
     {
         await this.begin();
@@ -101,7 +84,6 @@ public effect abstract class Database
         }
     }
 
-    // Runs `statement` at once inside a `transaction`, and otherwise once no other call holds the connection.
     internal async T inTurn<T>(Async<T> statement)
     {
         if (this.inTransaction()) {
@@ -115,10 +97,8 @@ public effect abstract class Database
 
     private string scopeKey() => `transaction.${global.spl_object_id(this)}`;
 
-    // Whether the calling code runs inside a `transaction` of this database.
     internal bool inTransaction() => Internal.scopeValue(this.scopeKey()) != null;
 
-    // Gives `participant` the open transaction's commit and rollback.
     internal void join(TransactionParticipant participant)
     {
         if (Internal.scopeValue(this.scopeKey()) is TransactionScope scope) {
@@ -126,11 +106,9 @@ public effect abstract class Database
         }
     }
 
-    // The body of a transaction, then what each participant does before the commit.
     private static async T run<T>(Function<Async<T>() uses Database, Events, Clock> body, TransactionScope scope)
     {
         const result = await body();
-        // A participant that another one's call joins here takes part too.
         for (int index = 0; index < scope.participants.count(); index++) {
             await scope.participants[index].committing();
         }
@@ -138,10 +116,6 @@ public effect abstract class Database
         return result;
     }
 
-    // One page of the rows of `sql`, which orders its rows and has no `LIMIT` of its own, with the query's total row
-    // count: `index` counts from 1, and an `index` or `size` below 1 throws `ArgumentException`. The page's `LIMIT` and `OFFSET`
-    // are written into the SQL, since MySQL refuses them bound, and `parameters` stay bound for the page and the count.
-    // It runs the page's `query`, then the count's `scalar`.
     public async Page<Map<string, Any?>> page(string sql, List<Any?> parameters, int index, int size)
     {
         if (index < 1) {
@@ -159,14 +133,11 @@ public effect abstract class Database
         throw new FormatException("Database.page: the count of the query is no int");
     }
 
-    // Begins a serializable transaction.
     protected abstract async void begin();
 
     protected abstract async void commit();
 
     protected abstract async void rollback();
 
-    // Whether the database refused the transaction because another one changed what it read, so running it again may
-    // succeed.
     protected abstract bool conflicted(Throwable failure);
 }

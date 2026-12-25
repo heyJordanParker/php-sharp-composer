@@ -1,7 +1,5 @@
 namespace Sharp.Data;
 
-// One operation a migration records. Each kind reads the fields it names in `MigrationBuilder`, and the others keep
-// their defaults.
 internal struct SchemaOperation
 {
     internal SchemaOperation(

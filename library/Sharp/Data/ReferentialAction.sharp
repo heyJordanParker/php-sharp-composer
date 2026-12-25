@@ -1,8 +1,5 @@
 namespace Sharp.Data;
 
-// What the database does to the rows that hold a foreign key when the row it points at is deleted, as Entity Framework
-// Core's `ReferentialAction` names it: `Cascade` deletes them, `SetNull` and `SetDefault` reset the key, `Restrict`
-// refuses the delete at once, and `NoAction`, the default, refuses it when the statement ends.
 public enum ReferentialAction
 {
     case NoAction;

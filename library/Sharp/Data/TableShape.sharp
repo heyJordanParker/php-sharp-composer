@@ -1,7 +1,5 @@
 namespace Sharp.Data;
 
-// A SQLite table as a rebuild reads it, edits and writes again: its columns, its foreign keys with their names, the
-// statements that make its indexes, and whether its key counts up by itself.
 internal final class TableShape
 {
     internal List<ShapeColumn> columns { get; set; } = [];
@@ -9,7 +7,6 @@ internal final class TableShape
     internal List<string> indexes { get; set; } = [];
     internal bool autoIncrement { get; set; } = false;
 
-    // Gives the column that `column` names its type and its nullability.
     internal void alter(ColumnDefinition column, string type)
     {
         for (const existing of this.columns) {
@@ -28,8 +25,6 @@ internal final class TableShape
         this.foreignKeys = this.foreignKeys.filter((SchemaOperation foreignKey) => foreignKey.name != name);
     }
 
-    // The `CREATE TABLE` statement of the table, named `name`, that `quote` and `foreignKey` write the identifiers and the
-    // keys of.
     internal string createSql(string name, Function<string(string)> quote, Function<string(SchemaOperation)> foreignKey)
     {
         const keyed = this.columns.filter((ShapeColumn column) => column.key > 0);

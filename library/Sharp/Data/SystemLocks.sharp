@@ -5,11 +5,6 @@ import Sharp.Random;
 import Sharp.Time.Clock;
 import Sharp.Time.Duration;
 
-// Named locks over the app's own database, as Laravel's database lock store keeps them, spec section 18: the row of the
-// table `sharp_locks` that holds a name is the lock, so every worker and machine that reaches the database shares it. The
-// table is made by `SystemLocks.install`, which an app calls from one of its migrations, so `SystemLocks` runs no DDL and
-// an app whose runtime database role holds no `CREATE` right can use it. It reaches PostgreSQL, MySQL and SQLite, each
-// through its own statements.
 public effect class SystemLocks : Locks
 {
     public SystemLocks(
@@ -21,8 +16,6 @@ public effect class SystemLocks : Locks
         this.random = random;
     }
 
-    // Takes the lock when no row holds it, or when the row that does has expired: the delete drops an expired row, and the
-    // insert, which skips a name that exists, gives the rows it added, 1 for the one run that inserts the name.
     protected override async bool take(string name, string owner, Duration holdFor)
     {
         const now = this.clock.now().epochSeconds;
@@ -46,9 +39,6 @@ public effect class SystemLocks : Locks
         await this.database.execute("DELETE FROM sharp_locks WHERE name = ? AND owner = ?", [name, owner]);
     }
 
-    // Records the table `sharp_locks` in `schema`, which `Migrations` writes in the types of the app's database. An app
-    // calls it from one of its migrations under `app/Migrations/`, which run with the migration role's rights, so `run`
-    // runs no DDL.
     public static void install(MigrationBuilder schema)
     {
         schema.createTable("sharp_locks", (TableBuilder table) => {
@@ -59,8 +49,6 @@ public effect class SystemLocks : Locks
         });
     }
 
-    // The error for a statement that failed because `sharp_locks` does not exist: PostgreSQL's `42P01`, MySQL's `42S02`
-    // and SQLite's "no such table". Any other failure stays as it is.
     private static Throwable explained(PDOException failure)
     {
         const message = failure.getMessage();

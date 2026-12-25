@@ -4,8 +4,6 @@ import Sharp.Encoding.JsonValue;
 import Sharp.Time.Date;
 import Sharp.Time.Instant;
 
-// One column a migration records: its name, its kind, whether it takes null, whether the database generates its value,
-// the length a `string` column is limited to, and the digits of a `Decimal`.
 internal struct ColumnDefinition
 {
     internal ColumnDefinition(
@@ -18,13 +16,9 @@ internal struct ColumnDefinition
         internal int scale { get; },
     ) {}
 
-    // The column the type argument `T` names: `int`, `float`, `bool`, `string`, `Instant`, `Date`, `Decimal`,
-    // `JsonValue` for JSON, a backed enum as its backing type, and each of them with `?` as a column that takes null. The analyzer refuses any other `T`,
-    // so one that reaches here throws.
     internal static ColumnDefinition of<T>(string name, bool generated, int? maxLength, int precision, int scale) =>
         ColumnDefinition.ofType(name, typeof(T), typeof(T).isNullable(), generated, maxLength, precision, scale);
 
-    // The column that holds `type`, as `of` reads a type argument, which takes null when `nullable`.
     internal static ColumnDefinition ofType(
         string name,
         Class<Any?> type,
@@ -60,7 +54,6 @@ internal struct ColumnDefinition
         return new ColumnDefinition(name, kind, nullable, generated, maxLength, precision, scale);
     }
 
-    // Whether `other` is the same column: the same kind, nullability, generation, length and digits.
     internal bool matches(ColumnDefinition other) =>
         this.kind == other.kind
             && this.nullable == other.nullable

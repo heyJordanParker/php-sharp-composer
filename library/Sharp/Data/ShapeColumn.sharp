@@ -1,7 +1,5 @@
 namespace Sharp.Data;
 
-// A column of a SQLite table as `PRAGMA table_info` reports it, which a rebuild writes again: its declared type, whether
-// it refuses null, its default, and its place in the primary key, 0 for a column outside it.
 internal final class ShapeColumn
 {
     internal ShapeColumn(

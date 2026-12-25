@@ -1,6 +1,5 @@
 namespace Sharp.Data;
 
-// The SQL a database speaks, as far as `DbContext` writes it differently.
 internal enum Dialect
 {
     case Sqlite;

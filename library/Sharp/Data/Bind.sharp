@@ -1,6 +1,5 @@
 namespace Sharp.Data;
 
-// A value of a step that is the key another step's insert gives, which the step reads once that insert ran.
 internal final class Bind
 {
     internal Bind(

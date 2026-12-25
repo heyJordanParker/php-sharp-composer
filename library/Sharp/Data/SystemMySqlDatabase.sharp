@@ -2,13 +2,10 @@ namespace Sharp.Data;
 
 import PDOException;
 
-// A MySQL database, reached through the I/O thread's MySQL driver, spec section 34. It connects on its first use, since
-// building an object has no effect, spec section 29.
 public effect class SystemMySqlDatabase : Database
 {
     private DriverConnection database;
 
-    // The connection's settings, as "host=db;dbname=shop". A module sets them.
     public SystemMySqlDatabase(string connection, string? user = null, string? password = null)
     {
         this.database = new DriverConnection("mysql", connection, user, password);
@@ -26,19 +23,15 @@ public effect class SystemMySqlDatabase : Database
     public override async int execute(string sql, List<Any?> parameters = []) =>
         await this.inTurn(this.database.execute(sql, parameters));
 
-    // MySQL counts a row it changed twice, so its driver takes the changed rows from the count.
     internal override async int upsert(string sql, List<Any?> parameters) =>
         await this.inTurn(this.database.upsert(sql, parameters));
 
-    // MySQL sets the level of its next transaction before it begins.
     protected override async void begin()
     {
         await this.database.batch("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE");
         await this.database.batch("START TRANSACTION");
     }
 
-    // A schema change commits the transaction it runs in, and a COMMIT or a ROLLBACK with no transaction open does
-    // nothing, so a body that ran one ends with the work committed.
     protected override async void commit()
     {
         await this.database.batch("COMMIT");
@@ -49,7 +42,6 @@ public effect class SystemMySqlDatabase : Database
         await this.database.batch("ROLLBACK");
     }
 
-    // A serialization failure or a deadlock, SQLSTATE 40001.
     protected override bool conflicted(Throwable failure) =>
         failure is PDOException refused && refused.getCode() == "40001";
 }

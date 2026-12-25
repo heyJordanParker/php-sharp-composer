@@ -4,10 +4,6 @@ import Sharp.IO.Console;
 import Sharp.IO.Files;
 import Sharp.System.ExitCode;
 
-// What `sharp migrations add` runs, as `dotnet ef migrations add` scaffolds a migration: it compares the entities the
-// app's contexts declare with the model `app/Migrations/ModelSnapshot.sharp` records, writes a migration whose `up` makes
-// the difference and whose `down` undoes it, and writes the snapshot of the entities' model, so the next run compares
-// with it.
 public final class MigrationsScaffolder
 {
     public MigrationsScaffolder(
@@ -15,8 +11,6 @@ public final class MigrationsScaffolder
         private Console console,
     ) {}
 
-    // Scaffolds the migration `name`, stamped `stamp`, of the entities `contexts` declare. `snapshot` is the snapshot's
-    // `build`, null while the app has none.
     public async ExitCode add(
         string name,
         string stamp,

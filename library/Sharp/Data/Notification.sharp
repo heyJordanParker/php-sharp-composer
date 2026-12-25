@@ -1,7 +1,5 @@
 namespace Sharp.Data;
 
-// What a `NOTIFY` sent on a channel a `PostgresDatabase` listens on carries: the channel, its payload and the id of the
-// server process that sent it.
 public struct Notification
 {
     public Notification(

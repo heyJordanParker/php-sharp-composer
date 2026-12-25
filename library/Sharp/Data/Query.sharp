@@ -1,7 +1,5 @@
 namespace Sharp.Data;
 
-// What a `DbSet` has been asked for so far: the SQL it starts from, the conditions its rows meet, their order, the part
-// of them it reads, and the query filters it leaves out.
 internal final class Query
 {
     private List<QueryText> filters = [];
@@ -21,7 +19,6 @@ internal final class Query
         private set;
     } = [];
 
-    // Whether no call of the set asked for anything.
     internal bool isUntouched => this.filters.isEmpty()
         && this.orders.isEmpty()
         && this.includes.isEmpty()
@@ -114,10 +111,8 @@ internal final class Query
         return query;
     }
 
-    // The query of its first row, which `take(0)` keeps empty.
     internal Query firstRow() => this.limit == 0 ? this : this.withLimit(1);
 
-    // The statement reading `columns` of the rows of `model` that meet the query.
     internal string select(string columns, EntityModel model, QueryWriter writer)
     {
         const from = this.from(model, writer);
@@ -129,10 +124,6 @@ internal final class Query
         return `${statement}${this.window(writer.dialect)}`;
     }
 
-    // The statement reading the rows that meet the query, each joined to the rows of the relations it includes: the
-    // query's filter, order and window run in a subquery `u` of the parent's columns, so `take`, `skip` and `page` count
-    // parents, and the outer statement reads `u` and `joins` in the parent's order, then by the keys, so the rows of one
-    // parent arrive together.
     internal string selectJoined(EntityModel model, List<IncludeJoin> joins, QueryWriter writer)
     {
         const inner = this.select(model.columnNames().join(", "), model, writer);
@@ -148,7 +139,6 @@ internal final class Query
         return `SELECT ${outer} FROM (${inner}) AS u${clauses} ORDER BY ${order.join(", ")}`;
     }
 
-    // The statement counting the rows that meet the query, the window of `take` and `skip` included.
     internal string count(EntityModel model, QueryWriter writer)
     {
         if (this.limit == null && this.offset == 0) {
@@ -160,7 +150,6 @@ internal final class Query
         return `SELECT count(*) FROM (${this.select("1 AS one", model, writer)}) AS counted`;
     }
 
-    // Refuses a query that any call but `ignoreQueryFilters` shaped, which `call` can't write.
     internal void checkUntouched(string call)
     {
         if (
@@ -175,7 +164,6 @@ internal final class Query
         }
     }
 
-    // Refuses a query that reads part of its rows or their relations, which `call` can't write.
     internal void checkWritable(string call)
     {
         if (this.limit != null || this.offset != 0 || !this.includes.isEmpty()) {
@@ -183,7 +171,6 @@ internal final class Query
         }
     }
 
-    // The condition that picks the rows of `model`'s table that meet the query, for an `UPDATE` or a `DELETE`.
     internal string matching(EntityModel model, QueryWriter writer)
     {
         if (this.sql == null) {
@@ -229,8 +216,6 @@ internal final class Query
         return conditions.isEmpty() ? "" : ` WHERE ${conditions.join(" AND ")}`;
     }
 
-    // `LIMIT` and `OFFSET` are written into the SQL, since MySQL refuses them bound. SQLite and MySQL take an offset only
-    // after a limit, so a `skip` with no `take` takes a limit past every row.
     private string window(Dialect dialect)
     {
         const limit = this.limit;

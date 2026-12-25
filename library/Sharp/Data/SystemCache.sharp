@@ -2,15 +2,11 @@ namespace Sharp.Data;
 
 import Sharp.Time.Duration;
 
-// A cache in a SQLite file, reached through the I/O thread's SQLite driver, spec section 34. A failing store throws
-// `PDOException`, a `IOException`. It opens the file on its first use, since building an object has no effect,
-// spec section 29.
 public synchronized effect class SystemCache : Cache
 {
     private DriverConnection store;
     private bool ready = false;
 
-    // The SQLite file. A module sets it.
     public SystemCache(
         private string path,
     ) {
@@ -52,9 +48,6 @@ public synchronized effect class SystemCache : Cache
         await this.run("Cache.remove", key, "DELETE FROM cache_tags WHERE key = ?");
     }
 
-    // One `INSERT … ON CONFLICT DO UPDATE … RETURNING` statement, which SQLite runs under its one write lock: a key that
-    // is missing or expired takes `by` and the new expiry, a live number takes `by` and keeps its expiry, and a live
-    // value that is no number is left as it is and gives no row.
     public override async int increment(string key, int by = 1, Duration? expiresAfter = null)
     {
         const now = global.time();
@@ -106,7 +99,6 @@ public synchronized effect class SystemCache : Cache
         return created;
     }
 
-    // Runs `sql` for `member` with the key, then `rest`, as its parameters, and gives the first column of its first row.
     private async Any? run(string member, string key, string sql, List<Any?> rest = [])
     {
         if (key == "") {
@@ -117,7 +109,6 @@ public synchronized effect class SystemCache : Cache
         return await this.store.scalar(sql, [key, ...rest]);
     }
 
-    // Makes the store's tables on the first call.
     private async void opened()
     {
         if (this.ready) {

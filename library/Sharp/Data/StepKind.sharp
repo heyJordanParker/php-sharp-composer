@@ -1,6 +1,5 @@
 namespace Sharp.Data;
 
-// What a step of `saveChanges` does to a row.
 internal enum StepKind
 {
     case Insert;

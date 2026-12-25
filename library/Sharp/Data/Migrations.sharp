@@ -3,14 +3,6 @@ namespace Sharp.Data;
 import Sharp.IO.Console;
 import Sharp.System.ExitCode;
 
-// An app's schema history, as Entity Framework Core keeps it: `migrate`, which `sharp database update` runs, runs each
-// `Migration` of the list `all` whose id the table `sharp_migrations` does not hold yet, in the list's order, each in one
-// `Database.transaction` with the insert of its row there. The table is made when `migrate` runs. A migration that
-// throws stops the command, which writes its message to standard error and returns 1, after the migrations before it.
-// Each migration records its change in a `MigrationBuilder`, which `migrate` writes as the database's SQL inside that
-// transaction. A migration that rebuilds a SQLite table runs with foreign keys off, as Entity Framework Core's does, and
-// fails when it leaves a row pointing at nothing. With a `target` id, `migrate` stops there: it reverts each applied migration after the target through its
-// `down`, newest first, and deletes its row.
 public final class Migrations
 {
     public Migrations(
@@ -19,8 +11,6 @@ public final class Migrations
         private List<Migration> all,
     ) {}
 
-    // Applies the pending migrations up to the target, writing "Applied <id>." for each, and reverts the applied ones after
-    // it, writing "Reverted <id>." for each.
     public async ExitCode migrate(MigrateOptions options)
     {
         List<string> ids = [];
@@ -90,9 +80,6 @@ public final class Migrations
         return ExitCode.success;
     }
 
-    // Writes `schema`'s operations and `row`, the change of the migration's row, in one transaction. A rebuild drops the
-    // old table, which would delete or empty the rows that point at it, so foreign keys are off while it runs. SQLite
-    // ignores that switch inside a transaction, so it is here and not in `SchemaWriter`.
     private async void record(MigrationBuilder schema, string id, string row)
     {
         const writer = new SchemaWriter(this.database);

@@ -1,7 +1,5 @@
 namespace Sharp.Data;
 
-// The SQL of one query lambda for each database, with the markers the compiler writes, and the values it captured.
-// `QueryWriter` writes it for a database.
 internal final class QueryText
 {
     internal QueryText(
@@ -12,7 +10,6 @@ internal final class QueryText
         private List<string> decimals,
     ) {}
 
-    // The SQL for `dialect`, with its markers.
     internal string template(Dialect dialect)
     {
         if (dialect == Dialect.Sqlite && !this.decimals.isEmpty()) {

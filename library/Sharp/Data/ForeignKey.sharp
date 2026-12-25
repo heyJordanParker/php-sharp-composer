@@ -2,8 +2,6 @@ namespace Sharp.Data;
 
 import Attribute;
 
-// As Entity Framework Core's `[ForeignKey]` reads: on a relation to an entity, the name of the property that holds its
-// key, `[ForeignKey(nameof(Post.authorId))]` on `author`.
 [Attribute(Attribute.TARGET_PROPERTY)]
 public class ForeignKey
 {

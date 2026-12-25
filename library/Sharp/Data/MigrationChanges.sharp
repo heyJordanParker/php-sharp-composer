@@ -1,8 +1,5 @@
 namespace Sharp.Data;
 
-// The operations that take a schema from one model to another, as Entity Framework Core's differ writes them: the new
-// tables first, each after the tables its foreign keys point at, then what changed in the tables both models hold, then
-// the dropped tables, each before the tables it points at.
 internal static class MigrationChanges
 {
     internal static List<SchemaOperation> between(List<ModelTable> from, List<ModelTable> to)
@@ -36,7 +33,6 @@ internal static class MigrationChanges
         return operations;
     }
 
-    // The changes of one table: the columns added, changed and dropped, the indexes and the foreign keys.
     private static List<SchemaOperation> within(ModelTable from, ModelTable to)
     {
         List<SchemaOperation> operations = [];
@@ -85,7 +81,6 @@ internal static class MigrationChanges
             && left.principalColumns == right.principalColumns
             && left.onDelete == right.onDelete;
 
-    // The tables with each after the tables its foreign keys point at, which `tables` holds.
     private static List<ModelTable> inOrder(List<ModelTable> tables)
     {
         List<ModelTable> ordered = [];

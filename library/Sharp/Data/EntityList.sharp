@@ -1,7 +1,5 @@
 namespace Sharp.Data;
 
-// A property of an entity that lists the entities pointing at it: `posts` of a `User`, which `Post.author` points back
-// to, as `[InverseProperty]` names it.
 internal final class EntityList
 {
     internal EntityList(

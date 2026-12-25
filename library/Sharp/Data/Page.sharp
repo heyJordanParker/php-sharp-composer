@@ -1,6 +1,5 @@
 namespace Sharp.Data;
 
-// One page of a query's rows, as `Database.page` gives it. `index` counts from 1.
 public struct Page<T>
 {
     public Page(

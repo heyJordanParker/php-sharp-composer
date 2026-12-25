@@ -2,30 +2,18 @@ namespace Sharp.Data;
 
 import Sharp.Time.Duration;
 
-// A key-value store. Values are `Bytes`, spec section 18, so text is kept as `text.toBytes()` and a structured value
-// goes through `Json`. An entry set with `tags` is removed with the others of a tag by `removeByTag`, as ASP.NET Core's
-// `HybridCache` does. A module binds `SystemCache` to a SQLite file, and a test passes a `Sharp.Testing.FakeCache`.
 public effect abstract class Cache
 {
-    // null on a miss or an expired entry.
     public abstract async Bytes? get(string key);
 
     public abstract async void set(string key, Bytes value, Duration? expiresAfter = null, List<string> tags = []);
 
-    // A missing key is not an error.
     public abstract async void remove(string key);
 
-    // Adds `by` to the number the key holds, in one step no other process interleaves with, and gives the new value, as
-    // Redis' `INCRBY` does. A missing or expired key starts from 0 and takes `expiresAfter`, and a later increment keeps
-    // the expiry already set, as `EXPIRE … NX` does, so the first increment of a window sets the window's end. A key
-    // whose value is no number throws `FormatException`.
     public abstract async int increment(string key, int by = 1, Duration? expiresAfter = null);
 
-    // Every entry set with `tag`. A tag with no entries is not an error.
     public abstract async void removeByTag(string tag);
 
-    // The cached value, or else the one `create` gives, which the cache keeps with `expiresAfter` and `tags`. Each call
-    // has the effects of `create`.
     public abstract async Bytes getOrCreate(
         string key,
         Function<Async<Bytes>()> create,

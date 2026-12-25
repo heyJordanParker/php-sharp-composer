@@ -3,13 +3,10 @@ namespace Sharp.Data;
 import PDOException;
 import Sharp.Time.Duration;
 
-// A PostgreSQL database, reached through the I/O thread's PostgreSQL driver, spec section 34. It connects on its first
-// use, since building an object has no effect, spec section 29.
 public effect class SystemPostgresDatabase : PostgresDatabase
 {
     private DriverConnection database;
 
-    // The connection's settings, as "host=db;dbname=shop". A module sets them.
     public SystemPostgresDatabase(string connection, string? user = null, string? password = null)
     {
         this.database = new DriverConnection("postgres", connection, user, password);
@@ -27,7 +24,6 @@ public effect class SystemPostgresDatabase : PostgresDatabase
     public override async int execute(string sql, List<Any?> parameters = []) =>
         await this.inTurn(this.database.execute(sql, parameters));
 
-    // The channel is quoted as an identifier, so any name listens.
     public override async void listen(string channel)
     {
         await this.inTurn(this.database.batch(`LISTEN "${channel.replace("\"", "\"\"")}"`));
@@ -48,7 +44,6 @@ public effect class SystemPostgresDatabase : PostgresDatabase
         );
     }
 
-    // Postgres sets the level as its transaction's first statement.
     protected override async void begin()
     {
         await this.database.batch("BEGIN ISOLATION LEVEL SERIALIZABLE");
@@ -64,7 +59,6 @@ public effect class SystemPostgresDatabase : PostgresDatabase
         await this.database.batch("ROLLBACK");
     }
 
-    // A serialization failure or a deadlock, SQLSTATE 40001 or 40P01.
     protected override bool conflicted(Throwable failure) =>
         failure is PDOException refused && (refused.getCode() == "40001" || refused.getCode() == "40P01");
 }

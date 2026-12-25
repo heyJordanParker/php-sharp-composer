@@ -2,14 +2,10 @@ namespace Sharp.Data;
 
 import PDOException;
 
-// A SQLite database, reached through the I/O thread's SQLite driver, spec section 34. It opens its file on its first
-// use, since building an object has no effect, spec section 29.
 public effect class SystemSqliteDatabase : Database
 {
     private DriverConnection database;
 
-    // The database's file, or ":memory:" for one that lives as long as the object. A module sets it. The connection
-    // enforces the database's foreign keys from the moment it opens, as every other database does.
     public SystemSqliteDatabase(string path)
     {
         this.database = new DriverConnection("sqlite", path, null, null);
@@ -27,7 +23,6 @@ public effect class SystemSqliteDatabase : Database
     public override async int execute(string sql, List<Any?> parameters = []) =>
         await this.inTurn(this.database.execute(sql, parameters));
 
-    // SQLite runs every transaction serializable.
     protected override async void begin()
     {
         await this.database.batch("BEGIN");
@@ -43,7 +38,6 @@ public effect class SystemSqliteDatabase : Database
         await this.database.batch("ROLLBACK");
     }
 
-    // SQLITE_BUSY, which SQLite gives a writer another transaction's write blocks.
     protected override bool conflicted(Throwable failure) =>
         failure is PDOException refused && refused.errorInfo is Map<int|string, Any?> info && info.get(1) == 5;
 }

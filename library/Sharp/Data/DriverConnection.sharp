@@ -3,10 +3,6 @@ namespace Sharp.Data;
 import PDOException;
 import Sharp.Internal;
 
-// A connection a driver of the I/O thread holds, spec section 34, opened on its first use and kept, since building an
-// object has no effect, spec section 29. Each statement awaits the driver, so it never blocks the request thread. A
-// failing statement throws the `PDOException` PDO's driver throws: `getCode` is the SQLSTATE, and `errorInfo` holds it,
-// the driver's own error code and the message.
 internal class DriverConnection
 {
     private int? opened = null;
@@ -32,13 +28,11 @@ internal class DriverConnection
     public async int upsert(string sql, List<Any?> parameters) =>
         global.intval(await this.call("upsert", DriverConnection.field(sql) + DriverConnection.encoded(parameters)));
 
-    // Statements with no parameters, run as one.
     public async void batch(string sql)
     {
         await this.call("batch", sql);
     }
 
-    // The next notification as the channel, the payload and the sender's process, or null once `milliseconds` pass.
     public async List<Any?>? wait(int? milliseconds) =>
         global.unserialize(await this.call("wait", milliseconds is int limit ? `${limit}` : ""), [
             "allowed_classes": false,
@@ -76,8 +70,6 @@ internal class DriverConnection
         }
     }
 
-    // The result of an answer that starts with `+`, or the throw of one that starts with `!`: the SQLSTATE, the driver's
-    // own error code and the message, each after a line break.
     private static string answered(string answer)
     {
         if (global.str_starts_with(answer, "+")) {
@@ -101,7 +93,6 @@ internal class DriverConnection
 
     private static string field(string value) => `${global.strlen(value)}:${value}`;
 
-    // Each parameter as its tag and its text: `n` null, `b` a bool, `i` an int, `d` a float, `s` anything else.
     private static string encoded(List<Any?> parameters)
     {
         string encoded = "";

@@ -1,17 +1,10 @@
 namespace Sharp.Data;
 
-// One change of an app's schema, as Entity Framework Core's migrations are: the app declares its migrations as classes,
-// in the order they apply, and `Migrations.migrate` runs each one it has not run yet. `up` and `down` only record the
-// change in a `MigrationBuilder`, as EF Core's `Up` and `Down` do, and `Migrations` writes it as the app's database's SQL.
 public abstract class Migration
 {
-    // What `sharp_migrations` records once the migration has run, so a name no other migration of the app has. A date
-    // first keeps the ids in the order the migrations apply.
     public abstract string id { get; }
 
-    // Records the change `schema` makes.
     public abstract void up(MigrationBuilder schema);
 
-    // Records the change that undoes what `up` recorded.
     public abstract void down(MigrationBuilder schema);
 }

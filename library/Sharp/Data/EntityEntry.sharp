@@ -1,7 +1,5 @@
 namespace Sharp.Data;
 
-// One tracked entity, as Entity Framework Core's `EntityEntry`: the entity, what `saveChanges` does with it, and each
-// column's value now and when it was read.
 public final class EntityEntry<T : Object>
 {
     internal EntityEntry(
@@ -15,11 +13,9 @@ public final class EntityEntry<T : Object>
 
     public EntityState state => this.tracked.state;
 
-    // The property `property` reads, as `part => part.name`.
     public PropertyEntry<TValue> property<TValue>(Expression<Function<TValue(T)>> property) =>
         this.propertyNamed<TValue>(property.text().template(Dialect.Sqlite));
 
-    // Each column's property.
     public List<PropertyEntry<Any?>> properties() =>
         this.tracked.model.columns.map(column => this.propertyNamed<Any?>(column.property.name));
 

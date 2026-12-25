@@ -2,8 +2,6 @@ namespace Sharp.Data;
 
 import Attribute;
 
-// As Entity Framework Core's `[Column]` reads: on an entity's property, the name of its column, the property's own name
-// when there is no attribute.
 [Attribute(Attribute.TARGET_PARAMETER | Attribute.TARGET_PROPERTY)]
 public class Column
 {

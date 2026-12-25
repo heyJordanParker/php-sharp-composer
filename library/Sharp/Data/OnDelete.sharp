@@ -2,8 +2,6 @@ namespace Sharp.Data;
 
 import Attribute;
 
-// As Entity Framework Core's `OnDelete(DeleteBehavior)` says it: on a relation to an entity, what the database does to
-// this entity's rows when the row the relation points at is deleted.
 [Attribute(Attribute.TARGET_PROPERTY)]
 public class OnDelete
 {

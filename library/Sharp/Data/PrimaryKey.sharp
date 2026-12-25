@@ -2,12 +2,9 @@ namespace Sharp.Data;
 
 import Attribute;
 
-// As Entity Framework Core's `[PrimaryKey]` reads: on an entity class, the properties that are its primary key, as
-// `[Key]` on a property says for one. A key of two or more properties is one the app gives, and `saveChanges` writes it.
 [Attribute(Attribute.TARGET_CLASS)]
 public class PrimaryKey
 {
-    // The names of the properties, `property` first.
     public List<string> properties { get; }
 
     public PrimaryKey(string property, string ...additionalProperties)

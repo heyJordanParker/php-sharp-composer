@@ -2,10 +2,8 @@ namespace Sharp.Data;
 
 import Sharp.Encoding.JsonValue;
 
-// The tables of an app's model: those its entities declare, and those `app/Migrations/ModelSnapshot.sharp` records.
 internal static class ModelSchema
 {
-    // The entity classes the `DbSet` properties of the contexts declare, each once.
     internal static List<Class<Object>> entities(List<Class<Object>> contexts)
     {
         List<Class<Object>> found = [];
@@ -26,7 +24,6 @@ internal static class ModelSchema
         return found;
     }
 
-    // The tables the entities declare, in the order of the entities.
     internal static List<ModelTable> of(List<Class<Object>> entities)
     {
         List<ModelTable> tables = [];
@@ -37,7 +34,6 @@ internal static class ModelSchema
         return tables;
     }
 
-    // The tables the operations `build` records make: its `createTable` and `createIndex` calls.
     internal static List<ModelTable> read(Function<void(MigrationBuilder)> build)
     {
         const schema = new MigrationBuilder();
