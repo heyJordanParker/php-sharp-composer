@@ -845,7 +845,7 @@ internal class AnalyzerProtocol
         writer.writeCount(recordedReads);
         for (const read of recordedReads) {
             const [file, issueReads, codeReads, end] = read;
-            if (requestKind != AnalyzerProtocol.BEFORE_ANALYSIS_REQUEST) {
+            if (afterFile) {
                 writer.writeBytes(file ?? throw new ProtocolViolationException("A file analysis read names no file."));
             }
             AnalyzerProtocol.writeCodebaseReads(writer, sentReads, generation, issueReads, codeReads, classLoads, end);

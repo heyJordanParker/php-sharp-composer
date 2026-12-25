@@ -985,8 +985,6 @@ public class Worker
     {
         const request = AnalyzerProtocol.readLifecycleRequest(kind, reader, this.phpVersion, this.nodeKinds);
         this.generation = request.generation;
-        const codebase = new Codebase(request.generation, this.phpVersion, this.nodeKinds);
-        const types = new TypeComparator(request.generation);
         this.pluginIssues = [];
         this.references = [];
         List<[string?, CodebaseReads, CodebaseReads, int]> recordedReads = [];
@@ -1007,7 +1005,6 @@ public class Worker
             kind == AnalyzerProtocol.BEFORE_ANALYSIS_REQUEST
                 ? "before-analysis"
                 : (kind == AnalyzerProtocol.AFTER_ANALYSIS_REQUEST ? "after-analysis" : null);
-        const recording = kind != AnalyzerProtocol.AFTER_ANALYSIS_REQUEST;
         for (const analysis of analyses) {
             const file = analysis is FileAnalysis fileAnalysis ? fileAnalysis.file : null;
             if (file != null && kind == AnalyzerProtocol.AFTER_FILE_ANALYSIS_BATCH_REQUEST) {
@@ -1033,8 +1030,8 @@ public class Worker
                     HostClient.progress(`the ${projectHooks} hooks of plugin \`${identifier}\``);
                 }
                 const providing = this.pluginsWithProviders.contains(identifier);
-                const fileCodebase = !recording ? codebase : (providing ? codeCodebase : issueCodebase);
-                const fileTypes = !recording ? types : (providing ? codeTypes : issueTypes);
+                const fileCodebase = providing ? codeCodebase : issueCodebase;
+                const fileTypes = providing ? codeTypes : issueTypes;
                 const report =
                     (Level level, string code, Issue issue) => {
                         this.pluginIssues.add([pluginIndex, new ReportedPluginIssue(level, code, issue), file]);
@@ -1056,8 +1053,8 @@ public class Worker
                         const context =
                             new AfterAnalysisContext(
                                 this.phpVersion,
-                                codebase,
-                                types,
+                                fileCodebase,
+                                fileTypes,
                                 report,
                                 analysis as ProjectAnalysis ?? throw new ProtocolViolationException(
                                     "An after-analysis request has no project analysis.",
@@ -1096,9 +1093,7 @@ public class Worker
                     throw Worker.failed("Analyzer lifecycle hook", identifier, exception);
                 }
             }
-            if (recording) {
-                recordedReads.add([file, issueReads, codeReads, Hosts.classLoads().end()]);
-            }
+            recordedReads.add([file, issueReads, codeReads, Hosts.classLoads().end()]);
         }
         const reportedIssues = this.takePluginIssues();
         const contributedReferences = this.references;
