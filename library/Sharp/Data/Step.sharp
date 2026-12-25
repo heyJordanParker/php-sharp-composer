@@ -11,6 +11,7 @@ internal final class Step
         internal string sql { get; },
         internal List<Any?> values { get; set; },
         internal List<Bind> binds { get; },
+        internal List<List<Any?>> cells { get; },
     ) {}
 
     internal Any? key { get; set; } = null;

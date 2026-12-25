@@ -829,6 +829,7 @@ public class DbContext
                         `DELETE FROM ${entry.model.table} WHERE ${DbContext.keyTest(entry.model)}`,
                         this.readKey(entry, dialect),
                         [],
+                        [],
                     ),
                 );
             }
@@ -909,7 +910,7 @@ public class DbContext
             }
         }
 
-        return new Step(entry, kind, sql, values, binds);
+        return new Step(entry, kind, sql, values, binds, cells);
     }
 
     // Runs the statements in order, where only the database is reachable.
@@ -1000,7 +1001,11 @@ public class DbContext
                 continue;
             }
             entry.state = EntityState.Unchanged;
-            entry.original = this.cellsOf(entry.model, entry.entity, dialect);
+            // An update that waited for no insert's key wrote these cells, so the next save compares with them. A change
+            // a call made while the statements ran stays to be saved.
+            entry.original = step.kind == StepKind.Update && step.binds.isEmpty()
+                ? step.cells
+                : this.cellsOf(entry.model, entry.entity, dialect);
             this.identity.set(key, entry.entity);
         }
     }
