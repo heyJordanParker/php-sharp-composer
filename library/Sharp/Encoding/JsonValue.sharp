@@ -20,7 +20,7 @@ public struct JsonValue : JsonSerializable
     }
 
     // The value as RFC 8785 writes it: object keys sorted by UTF-16 code units, a number of either kind as one number,
-    // and no whitespace.
+    // and no whitespace. A whole number within `int`'s range keeps every digit, so it equals the `int`.
     private static string canonicalOf(Any? value)
     {
         if (value is bool flag) {
@@ -35,7 +35,7 @@ public struct JsonValue : JsonSerializable
             && fraction >= -9.223372036854775808E18
             && fraction < 9.223372036854775808E18
                 ? `${global.intval(fraction)}`
-                : JsonValue.encoded(fraction);
+                : JsonValue.number(fraction);
         }
         if (value is string text) {
             return JsonValue.encoded(text);
@@ -54,6 +54,36 @@ public struct JsonValue : JsonSerializable
         }
 
         return "null";
+    }
+
+    // A float as RFC 8785 writes it, which is ECMAScript's `Number.toString`: the shortest digits that read back, with an
+    // exponent only below 1e-6 and from 1e21.
+    private static string number(float value)
+    {
+        if (!global.is_finite(value)) {
+            return "null";
+        }
+        // `json_encode` gives the shortest digits, as `1.0e-5`, `0.0001` or `1.5e+300`.
+        const parts = global.explode("e", JsonValue.encoded(global.abs(value)));
+        const mantissa = parts[0];
+        const exponent = parts.count() > 1 ? global.intval(parts[1]) : 0;
+        const all = global.str_replace(".", "", mantissa);
+        const leading = global.strlen(all) - global.strlen(global.ltrim(all, "0"));
+        const digits = global.trim(all, "0");
+        const count = global.strlen(digits);
+        // Where the point stands, counted from before the first of `digits`.
+        const point = (global.strpos(mantissa, ".") as int ?? global.strlen(mantissa)) - leading + exponent;
+        const written =
+            count <= point && point <= 21
+                ? digits + global.str_repeat("0", global.max(0, point - count))
+                : 0 < point && point <= 21
+                    ? global.substr(digits, 0, point) + "." + global.substr(digits, point)
+                    : -6 < point && point <= 0
+                        ? "0." + global.str_repeat("0", global.max(0, -point)) + digits
+                        : (count == 1 ? digits : global.substr(digits, 0, 1) + "." + global.substr(digits, 1))
+                            + (point > 0 ? `e+${point - 1}` : `e${point - 1}`);
+
+        return value < 0.0 ? `-${written}` : written;
     }
 
     private static string encoded(Any? value)
