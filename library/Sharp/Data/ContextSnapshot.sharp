@@ -1,6 +1,5 @@
 namespace Sharp.Data;
 
-// What a `DbContext` held when it joined a transaction.
 internal final class ContextSnapshot
 {
     internal ContextSnapshot(

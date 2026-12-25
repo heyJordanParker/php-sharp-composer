@@ -1,6 +1,5 @@
 namespace Sharp.Data;
 
-// The open transaction of one call chain, and what takes part in it.
 internal final class TransactionScope
 {
     internal List<TransactionParticipant> participants {
@@ -8,12 +7,10 @@ internal final class TransactionScope
         private set;
     } = [];
 
-    // Whether it committed, or rolled back.
     internal bool committed { get; set; } = false;
 
     internal bool rolledBack { get; set; } = false;
 
-    // The dispatches of what the body emitted, which run once the transaction gave up the connection.
     internal HeldDispatches? emitted { get; set; } = null;
 
     internal void join(TransactionParticipant participant)

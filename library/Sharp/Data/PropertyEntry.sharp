@@ -1,7 +1,5 @@
 namespace Sharp.Data;
 
-// One column of a tracked entity, as Entity Framework Core's `PropertyEntry`: the property, the value it held when the
-// entity was read, and whether it holds another one now.
 public final class PropertyEntry<TValue>
 {
     internal PropertyEntry(

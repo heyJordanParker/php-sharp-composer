@@ -2,7 +2,6 @@ namespace Sharp.Data;
 
 import Sharp.Async;
 
-// What a `Database` calls on each participant of its open transaction.
 internal interface TransactionParticipant
 {
     void joined();

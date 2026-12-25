@@ -1,6 +1,5 @@
 namespace Sharp.Data;
 
-// One column that holds a field of a struct or of a family's cases.
 internal final class ColumnField
 {
     internal ColumnField(

@@ -1,6 +1,5 @@
 namespace Sharp.Data;
 
-// One case of a family a column holds: the key its rows store, its struct, and the columns of its fields.
 internal final class ColumnCase
 {
     internal ColumnCase(

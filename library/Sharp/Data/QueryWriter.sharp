@@ -5,8 +5,6 @@ import Sharp.Internal;
 import Sharp.Text.Regex;
 import Sharp.Time.Instant;
 
-// Writes the statements of one query for a database: the SQL with `?` for each value, the values in the order the SQL
-// has them, and the query filters of each entity the statement reads.
 internal final class QueryWriter
 {
     private List<Any?> bound = [];
@@ -20,7 +18,6 @@ internal final class QueryWriter
         private bool qualifyRows = false,
     ) {}
 
-    // The values the statements written so far bind.
     internal List<Any?> values() => this.bound;
 
     internal void bind(List<Any?> values)
@@ -28,7 +25,6 @@ internal final class QueryWriter
         this.bound = [...this.bound, ...values];
     }
 
-    // `?` for `value`, which it binds as a column holds it.
     internal string mark(Any? value)
     {
         this.bound.add(this.cell(value));
@@ -36,7 +32,6 @@ internal final class QueryWriter
         return "?";
     }
 
-    // `?` for the JSON text of `value`.
     internal string json(Any? value)
     {
         this.bound.add(Json.encode(value, escapeHtml: false));
@@ -44,7 +39,6 @@ internal final class QueryWriter
         return "?";
     }
 
-    // `text` for the rows of `model`, which a subquery reads as `<root>.<column>`.
     internal string write(QueryText text, EntityModel model, string root)
     {
         this.expansions += 1;
@@ -55,11 +49,9 @@ internal final class QueryWriter
         );
     }
 
-    // The query filters of `model`'s rows, each as `(…)`, where `root` names their table.
     internal List<string> filters(EntityModel model, string root) =>
         this.context.filtersOf(model.type, this.ignored).map(filter => `(${this.write(filter, model, root)})`);
 
-    // A value as a column holds it.
     private Any? cell(Any? value)
     {
         if (value == null) {
@@ -75,7 +67,6 @@ internal final class QueryWriter
         return Internal.storedValue(value);
     }
 
-    // The template up to `stop` or its end, with each marker written.
     private string read(QueryTemplate template, string stop)
     {
         string text = "";
@@ -150,7 +141,6 @@ internal final class QueryWriter
         return "?";
     }
 
-    // The fragment for a value that is not null, or the one for null, where the other binds nothing.
     private string choice(QueryTemplate template)
     {
         const present = template.values[template.number()] != null;
@@ -182,7 +172,6 @@ internal final class QueryWriter
         return `${column} IN (${list.map(item => this.mark(item)).join(", ")})`;
     }
 
-    // `AND (…)` for each query filter of the related rows a subquery reads.
     private string filtered(QueryTemplate template)
     {
         const name = this.read(template, ";");
@@ -193,7 +182,6 @@ internal final class QueryWriter
         return this.filters(model, alias).map(filter => ` AND ${filter}`).join("");
     }
 
-    // The entity of the row the columns under `qualifier` are read from.
     private EntityModel modelAt(QueryTemplate template, string qualifier) =>
         qualifier == "" || qualifier == template.root
             ? template.model
@@ -210,8 +198,6 @@ internal final class QueryWriter
         throw new FormatException("a query lambda's `get` takes a Property");
     }
 
-    // The column a `Property` picks, read as its marker says: `c` as it is, `a` as a string, `s` as a string or "", and
-    // `o` as an order key.
     private string column(QueryTemplate template)
     {
         const read = template.next();
@@ -237,7 +223,6 @@ internal final class QueryWriter
         return read == "s" ? `COALESCE(${name}, '')` : name;
     }
 
-    // The table and join condition of a relation a `Property` picks, with the related entity's filters.
     private string relation(QueryTemplate template)
     {
         const property = QueryWriter.propertyOf(template.values[template.number()]);
@@ -264,7 +249,6 @@ internal final class QueryWriter
         return `${target.table} AS ${alias} WHERE ${join}${filters}`;
     }
 
-    // The condition of each item of a captured list: any of them, or all of them.
     private string items(QueryTemplate template)
     {
         const all = template.next() == "l";
@@ -289,7 +273,6 @@ internal final class QueryWriter
         return `(${conditions.join(all ? " AND " : " OR ")})`;
     }
 
-    // The database's match of a `Regex` against a text, with the pattern written as that database reads it.
     private string regex(QueryTemplate template)
     {
         const value = template.values[template.number()];
@@ -297,7 +280,6 @@ internal final class QueryWriter
         if (value is not Regex regex) {
             throw new FormatException("a query lambda's `matches` takes a Regex");
         }
-        // A `Regex` keeps its pattern to itself, and the database needs it as it was written.
         const written = global.array_values(global.get_mangled_object_vars(regex));
         const pattern = written[0] as string ?? "";
         const open = global.substr(pattern, 0, 1);

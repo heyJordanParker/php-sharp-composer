@@ -1,7 +1,5 @@
 namespace Sharp.Data;
 
-// An entity a `DbContext` tracks, with what `saveChanges` will do to it, the cells each of its columns held when it was
-// last read or saved, and the cells they held when changes were last looked for.
 internal final class TrackedEntry
 {
     internal TrackedEntry(

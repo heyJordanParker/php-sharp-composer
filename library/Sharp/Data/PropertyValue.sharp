@@ -1,6 +1,5 @@
 namespace Sharp.Data;
 
-// The value one property of a tracked entity held.
 internal final class PropertyValue
 {
     internal PropertyValue(

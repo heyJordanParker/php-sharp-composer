@@ -2,7 +2,6 @@ namespace Sharp.Data;
 
 import Sharp.Async;
 
-// What one `DbContext` keeps for the open transaction: what it held when it joined, and what its saves changed.
 internal final class ContextTransaction : TransactionParticipant
 {
     private ContextSnapshot? before = null;
@@ -18,7 +17,6 @@ internal final class ContextTransaction : TransactionParticipant
         this.before = this.context.snapshot();
     }
 
-    // Adds what the save's statements changed, each row once: a row added and then deleted is no change.
     internal void record(List<Step> steps)
     {
         this.saved = true;

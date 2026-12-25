@@ -1,6 +1,5 @@
 namespace Sharp.Data;
 
-// Where a `QueryWriter` is in one template, the row the template's lambda takes, and the values it captured.
 internal final class QueryTemplate
 {
     internal QueryTemplate(
@@ -13,7 +12,6 @@ internal final class QueryTemplate
 
     internal int at { get; set; } = 0;
 
-    // The next byte, "" past the end.
     internal string next()
     {
         const byte = global.substr(this.text, this.at, 1);
@@ -22,7 +20,6 @@ internal final class QueryTemplate
         return byte;
     }
 
-    // The number up to the next `;`, which it reads past.
     internal int number()
     {
         const end = global.strpos(this.text, ";", this.at) as int ?? throw QueryTemplate.unfinished();
@@ -32,7 +29,6 @@ internal final class QueryTemplate
         return number;
     }
 
-    // The text up to the `end` that closes the marker `open` opened, which it reads past.
     internal string until(string open, string end)
     {
         const from = this.at;
