@@ -4,11 +4,6 @@ import Sharp.Bytes;
 import Sharp.Encoding.Json;
 import Sharp.Time.Instant;
 
-// One record `Logger.record` builds, as the protobuf bytes of OTLP's `LogRecord` message from OpenTelemetry's
-// `logs.proto`, which `SystemLogger` hands to the engine to export: the time `at` as its time and observed time, the
-// level as its severity number and text, the message as its body, each field as an attribute, and an exception as the
-// `exception.type`, `exception.message` and `exception.stacktrace` attributes. A field's string, bool, int and float go
-// as their own value, and any other value as its JSON text.
 public static class OtlpRecord
 {
     private static Map<string, int> severities = [
@@ -46,11 +41,9 @@ public static class OtlpRecord
         return Bytes.held(encoded + OtlpRecord.fixed64(11, time));
     }
 
-    // A `KeyValue` in the record's `attributes`, field 6.
     private static string attribute(string key, Any? value) =>
         OtlpRecord.delimited(6, OtlpRecord.delimited(1, key) + OtlpRecord.delimited(2, OtlpRecord.anyValue(value)));
 
-    // An `AnyValue`: a string, bool, int or float as its own field, and any other value as the string of its JSON.
     private static string anyValue(Any? value)
     {
         if (value is string text) {
@@ -76,7 +69,6 @@ public static class OtlpRecord
 
     private static string fixed64(int field, int value) => OtlpRecord.tag(field, 1) + global.pack("P", value);
 
-    // A base 128 varint, low group first. A negative int takes ten bytes, its two's complement, as protobuf's `int64`.
     private static string varint(int value)
     {
         string bytes = "";

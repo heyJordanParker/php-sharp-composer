@@ -2,13 +2,6 @@ namespace Sharp.Logging;
 
 import Sharp.System.Environment;
 
-// Where `SystemLogger` exports its records over OTLP, read from OpenTelemetry's environment variables as its SDK reads
-// them. `OTEL_LOGS_EXPORTER=otlp` turns export on, and `none` or `console` leave it off, since `SystemLogger` writes
-// every record to standard error already. Unset leaves it off too, so no process sends what its user did not ask for.
-// The endpoint is `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`, else `OTEL_EXPORTER_OTLP_ENDPOINT` with `/v1/logs` added, else
-// `http://localhost:4318/v1/logs`, a Collector beside the app. The headers are `OTEL_EXPORTER_OTLP_LOGS_HEADERS`, else
-// `OTEL_EXPORTER_OTLP_HEADERS`, as `name=value` pairs joined with commas, each value percent-encoded. The service is
-// `OTEL_SERVICE_NAME`, `unknown_service` when it is not set.
 public class OtlpExport
 {
     public OtlpExport(
@@ -17,9 +10,6 @@ public class OtlpExport
         public string serviceName { get; },
     ) {}
 
-    // The export the environment asks for, or null when export is off. Throws a ArgumentException, which stops the app's
-    // start, for an `OTEL_LOGS_EXPORTER` it doesn't know, an endpoint that is no absolute http or https URL, and an
-    // endpoint set while `OTEL_LOGS_EXPORTER` is not, whose records would go nowhere with no word.
     public static OtlpExport? fromEnvironment(Environment environment)
     {
         const logsEndpoint = environment.variable("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT");

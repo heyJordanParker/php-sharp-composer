@@ -1,12 +1,5 @@
 namespace Sharp.Logging;
 
-// Structured logging with levels. Each member writes one record: its level, the message, the fields, and for `error`
-// and `critical` the exception's class, message and trace. A PHP# template string is interpolated before the call, so
-// the named fields of a record go in a map. A module binds `SystemLogger`, which writes one JSON line to standard
-// error, and a test passes a `Sharp.Testing.FakeLogger`. An app may bind its own synchronous `Logger`. To send records,
-// an exception that escapes a web request's `main` included, to a tracking service, set `OTEL_LOGS_EXPORTER=otlp` and
-// the OTLP endpoint variables. `SystemLogger` then exports each record at or above `LOG_LEVEL` over OTLP, as well as
-// writing it to standard error.
 public effect abstract class Logger
 {
     public abstract void trace(string message, Map<string, Any> fields = [:]);
@@ -21,8 +14,6 @@ public effect abstract class Logger
 
     public abstract void critical(string message, Map<string, Any> fields = [:], Throwable? exception = null);
 
-    // The record a call writes, whose keys are `level`, `message`, `fields` and `exception`, the last null or a map of
-    // the exception's `class`, `message` and `trace`.
     protected static Map<string, Any?> record(
         LogLevel level,
         string message,

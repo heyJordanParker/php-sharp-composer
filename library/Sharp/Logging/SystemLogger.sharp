@@ -9,12 +9,6 @@ import Sharp.Interop.PhpDates;
 extern Internal.configureLogExport uses none;
 extern Internal.exportLog uses Logger;
 
-// Writes each record at or above the minimum level as one JSON line to standard error, with its `timestamp`, `level`,
-// `message`, `fields` and `exception`. The minimum level is the constructor's. The library's module builds it from the
-// environment variable `LOG_LEVEL`, one of `Trace`, `Debug`, `Information`, `Warning`, `Error` and `Critical`,
-// `Information` when it is not set, so an unknown name stops the app's start with `level`'s ArgumentException. With an
-// `OtlpExport`, which the module reads from OpenTelemetry's environment variables, it also hands each such record to
-// the engine, which sends them in batches over OTLP from its I/O thread, so no call waits on the network.
 public effect class SystemLogger : Logger
 {
     private static List<LogLevel> order = [
@@ -91,7 +85,6 @@ public effect class SystemLogger : Logger
 
     private static int rank(LogLevel level) => SystemLogger.order.indexOf(level) ?? 0;
 
-    // The level `name` names, or throws a ArgumentException when it is not one of the six levels.
     public static LogLevel level(string name)
     {
         for (const level of SystemLogger.order) {

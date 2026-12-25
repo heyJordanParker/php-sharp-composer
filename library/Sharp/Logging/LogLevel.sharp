@@ -1,6 +1,5 @@
 namespace Sharp.Logging;
 
-// A record's severity, from the least severe to the most.
 public enum LogLevel
 {
     case Trace;
