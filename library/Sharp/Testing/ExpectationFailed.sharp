@@ -5,5 +5,9 @@ import Exception;
 // A check of a test that did not hold, which `sharp test` reports at the line of the check.
 public class ExpectationFailed : Exception
 {
-    public ExpectationFailed(string message) : super(message) {}
+    // `full` holds each value the message cuts, for `sharp test --output detailed`.
+    public ExpectationFailed(
+        string message,
+        public string? full { get; } = null,
+    ) : super(message) {}
 }

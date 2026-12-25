@@ -17,25 +17,36 @@ internal class Expectations
         Any? rightValue,
     ) {
         if (!condition) {
+            const leftShown = Expectations.show(leftValue);
+            const rightShown = Expectations.show(rightValue);
             throw new ExpectationFailed(
                 "Expectation failed: "
-                + Expectations.operand(left, leftValue)
+                + Expectations.operand(left, Expectations.cut(leftShown))
                 + " "
                 + symbol
                 + " "
-                + Expectations.operand(right, rightValue),
+                + Expectations.operand(right, Expectations.cut(rightShown)),
+                full: "Expectation failed: "
+                + Expectations.operand(left, leftShown)
+                + " "
+                + symbol
+                + " "
+                + Expectations.operand(right, rightShown),
             );
         }
     }
 
-    private static string operand(string source, Any? value)
+    private static string operand(string source, string shown)
     {
         if (source.isEmpty()) {
-            return Expectations.show(value);
+            return shown;
         }
 
-        return "(" + source + " → " + Expectations.show(value) + ")";
+        return "(" + source + " → " + shown + ")";
     }
+
+    // A value of a failed check is at most 300 characters in its report.
+    private static string cut(string shown) => shown.length() > 300 ? shown.substring(0, 300) + "…" : shown;
 
     private static string show(Any? value)
     {
