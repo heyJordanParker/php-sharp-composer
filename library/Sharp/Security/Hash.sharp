@@ -1,7 +1,5 @@
 namespace Sharp.Security;
 
-// A hash of bytes, in lowercase hex, so text is hashed as `text.toBytes()`. Each algorithm is a member of its own, so a
-// program never names a weak one.
 public static class Hash
 {
     public static string sha256(Bytes data) => global.hash("sha256", data);
