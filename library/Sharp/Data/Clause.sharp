@@ -1,6 +1,5 @@
 namespace Sharp.Data;
 
-// A piece of a statement, and the values its `?` marks bind.
 internal final class Clause
 {
     internal Clause(

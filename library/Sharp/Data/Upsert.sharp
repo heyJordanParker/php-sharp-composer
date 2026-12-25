@@ -1,7 +1,5 @@
 namespace Sharp.Data;
 
-// One `INSERT` of an upsert. MySQL's count of a changed row is not PostgreSQL's and SQLite's, so there an upsert that
-// changes rows also holds the rows it was given, and how to count the ones a query filter hides.
 internal final class Upsert
 {
     internal Upsert(
@@ -10,7 +8,6 @@ internal final class Upsert
         internal Clause? hidden { get; } = null,
     ) {}
 
-    // How many rows the statement added or changed.
     internal async int run(Database database)
     {
         const written = await database.upsert(this.statement.sql, this.statement.values);
@@ -22,7 +19,6 @@ internal final class Upsert
         if (hidden == null || written == rows) {
             return rows;
         }
-        // A hidden row and one that keeps its values are both left unwritten, so only the hidden ones are read.
         const count = global.intval(await database.scalar(hidden.sql, hidden.values));
 
         return rows - global.min(rows - written, count);

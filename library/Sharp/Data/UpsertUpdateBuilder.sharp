@@ -1,6 +1,5 @@
 namespace Sharp.Data;
 
-// The columns one `executeUpsert` writes in a row that is there, as Entity Framework Core's builder of the same name.
 public final class UpsertUpdateBuilder<T : Object>
 {
     internal List<QueryText> targets {
@@ -18,8 +17,6 @@ public final class UpsertUpdateBuilder<T : Object>
 
     internal UpsertUpdateBuilder() {}
 
-    // Writes `value`, computed in the database from the row that is there and the added one, into the column `property`
-    // names.
     public UpsertUpdateBuilder<T> set<TValue>(
         Expression<Function<TValue(T)>> property,
         Expression<Function<TValue(T, T)>> value,
@@ -33,7 +30,6 @@ public final class UpsertUpdateBuilder<T : Object>
         return this;
     }
 
-    // Leaves a row that is there as it is.
     public UpsertUpdateBuilder<T> doNothing()
     {
         if (!this.targets.isEmpty()) {
