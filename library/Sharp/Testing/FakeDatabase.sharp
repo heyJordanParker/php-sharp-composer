@@ -2,12 +2,8 @@ namespace Sharp.Testing;
 
 import Sharp.Data.Database;
 
-// A database for tests: each statement gets the next of `results`, the rows it gives or, for `execute`, the rows it
-// changes, and no SQL runs.
 public class FakeDatabase : Database
 {
-    // Each statement, in call order, as its SQL followed by its parameters. A `transaction` adds "BEGIN", then
-    // "COMMIT" or "ROLLBACK".
     public List<List<Any?>> ran {
         get;
         private set;
@@ -67,6 +63,5 @@ public class FakeDatabase : Database
         this.ran.add(["ROLLBACK"]);
     }
 
-    // No other transaction runs on a fake, so none conflicts.
     protected override bool conflicted(Throwable failure) => false;
 }

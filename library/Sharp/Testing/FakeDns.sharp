@@ -3,10 +3,8 @@ namespace Sharp.Testing;
 import Sharp.Net.Dns;
 import Sharp.Net.IpAddress;
 
-// A resolver for tests: each lookup gets the next of `answers`, and nothing reaches a DNS server.
 public class FakeDns : Dns
 {
-    // Each host looked up, in call order.
     public List<string> asked {
         get;
         private set;

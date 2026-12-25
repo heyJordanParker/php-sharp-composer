@@ -2,8 +2,6 @@ namespace Sharp.Testing;
 
 import Sharp.System.Environment;
 
-// An environment for tests over `arguments()`, `variables` and `directory`, so the process's own stay as they are. It
-// runs on one processor of the machine `localhost`.
 public class FakeEnvironment : Environment
 {
     private List<string> commandLine;

@@ -2,17 +2,13 @@ namespace Sharp.Testing;
 
 import Sharp.IO.Console;
 
-// A console for tests: each `readLine` gets the next of `input`, then null as at the end of standard input, and every
-// write is kept.
 public class FakeConsole : Console
 {
-    // Each text written to standard output, in call order, a `writeLine`'s with its newline.
     public List<string> written {
         get;
         private set;
     } = [];
 
-    // Each text written to standard error, in call order.
     public List<string> writtenErrors {
         get;
         private set;
@@ -20,7 +16,6 @@ public class FakeConsole : Console
 
     private int read = 0;
 
-    // A test's console is redirected unless it says otherwise, as a captured stream is no terminal.
     public FakeConsole(
         private List<string> input = [],
         private bool inputRedirected = true,

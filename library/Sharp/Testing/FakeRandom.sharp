@@ -4,8 +4,6 @@ import Random.Engine.Mt19937;
 import Random.Randomizer;
 import Sharp.Random;
 
-// Random values for tests, from the seed, so each run gives the same ones. It builds its engine on its first draw,
-// since building an object has no effect, spec section 29.
 public class FakeRandom : Random
 {
     private Randomizer? seeded = null;
@@ -39,7 +37,6 @@ public class FakeRandom : Random
     public override T? pick<T>(List<T> items) =>
         items.count() == 0 ? null : items[this.randomizer().getInt(0, items.count() - 1)];
 
-    // The engine, built from the seed on the first draw and kept.
     private Randomizer randomizer()
     {
         if (this.seeded is Randomizer built) {

@@ -2,8 +2,6 @@ namespace Sharp.Testing;
 
 import Sharp.Net.HttpResponseFeature;
 
-// The response `TestServer` gives the app, kept in memory: the status, 200 until the app sets one, each header under its
-// lowercase name, and the body the app wrote, as bytes. A flush or a finish sends nothing, since nothing is waiting for it.
 public class FakeHttpResponseFeature : HttpResponseFeature
 {
     public int statusCode {
@@ -18,7 +16,6 @@ public class FakeHttpResponseFeature : HttpResponseFeature
 
     private List<Bytes> written = [];
 
-    // The body the app wrote, each write after the one before.
     public Bytes body() => this.written.fold("".toBytes(), (Bytes all, Bytes part) => all + part);
 
     public override void status(int code)

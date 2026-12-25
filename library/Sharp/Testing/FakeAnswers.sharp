@@ -1,8 +1,5 @@
 namespace Sharp.Testing;
 
-// What a fake database answers: each statement gets the next of `results`, the rows it gives or, for `execute`, the
-// rows it changes, and no SQL runs. `FakeDatabase` and `FakePostgresDatabase` each hold one, and `database` names the
-// fake in each refusal.
 internal class FakeAnswers
 {
     private int answered = 0;
@@ -34,7 +31,6 @@ internal class FakeAnswers
 
     public int execute(string sql) => this.rows("execute", sql).count();
 
-    // The next result, for the statement `sql` that `member` runs.
     private List<Map<string, Any?>> rows(string member, string sql)
     {
         if (this.answered >= this.results.count()) {

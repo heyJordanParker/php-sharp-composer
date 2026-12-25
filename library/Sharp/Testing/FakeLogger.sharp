@@ -3,8 +3,6 @@ namespace Sharp.Testing;
 import Sharp.Logging.LogLevel;
 import Sharp.Logging.Logger;
 
-// A logger for tests: every record is kept in `records`, in call order, as `Logger.record` builds it, so each has its
-// `level`, `message`, `fields` and `exception`.
 public class FakeLogger : Logger
 {
     public List<Map<string, Any?>> records {

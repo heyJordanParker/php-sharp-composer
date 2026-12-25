@@ -5,7 +5,6 @@ import Sharp.Internal;
 
 extern Internal.drive uses any;
 
-// Runs a call of an async method to its end and gives its result, for a test method that has no async of its own.
 public static class BlockOn
 {
     public static T run<T>(Async<T> call)

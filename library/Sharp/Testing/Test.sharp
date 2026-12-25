@@ -3,8 +3,6 @@ namespace Sharp.Testing;
 import Attribute;
 import Sharp.DynamicallyAccessed;
 
-// A method `sharp test` runs as a test, as Swift Testing's `@Test` marks one: it runs on a fresh object of its class,
-// once, or once for each of `arguments` when it takes one parameter, and fails when a check in it fails or it throws.
 [Attribute(Attribute.TARGET_METHOD)]
 [DynamicallyAccessed]
 public class Test

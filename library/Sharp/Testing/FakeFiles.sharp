@@ -3,9 +3,6 @@ namespace Sharp.Testing;
 import Sharp.IO.Files;
 import Sharp.Time.Instant;
 
-// Files for tests over `files`, each path to its text, and `directories`, so nothing on disk is read or written. A
-// folder is one of `directories`, or one that holds a file or a folder. Each file and folder last changed at the Unix
-// epoch.
 public synchronized class FakeFiles : Files
 {
     public Map<string, string> files {
@@ -140,7 +137,6 @@ public synchronized class FakeFiles : Files
     public override async Iterable<string>? walk(string directory) =>
         await this.isDirectory(directory) ? await this.below(global.rtrim(directory, "/")) : null;
 
-    // Each path below `folder`, a folder before its contents and each folder's entries in name order.
     private async List<string> below(string folder)
     {
         List<string> paths = [];

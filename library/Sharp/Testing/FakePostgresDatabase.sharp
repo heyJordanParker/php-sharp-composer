@@ -4,17 +4,13 @@ import Sharp.Data.Notification;
 import Sharp.Data.PostgresDatabase;
 import Sharp.Time.Duration;
 
-// A PostgreSQL database for tests: each statement gets the next of `results`, as `FakeDatabase`'s does, each `wait`
-// gets the next of `notifications`, whatever its timeout, and null once none is left, and no SQL runs.
 public class FakePostgresDatabase : PostgresDatabase
 {
-    // Each statement, in call order, as `FakeDatabase.ran` gives it.
     public List<List<Any?>> ran {
         get;
         private set;
     } = [];
 
-    // Each channel `listen` named, in call order.
     public List<string> listened {
         get;
         private set;
@@ -93,6 +89,5 @@ public class FakePostgresDatabase : PostgresDatabase
         this.ran.add(["ROLLBACK"]);
     }
 
-    // No other transaction runs on a fake, so none conflicts.
     protected override bool conflicted(Throwable failure) => false;
 }

@@ -5,10 +5,8 @@ import Sharp.Net.HttpMethod;
 import Sharp.Net.HttpRequest;
 import Sharp.Net.HttpResponse;
 
-// HTTP for tests: each request gets the next of `responses`, and nothing reaches the network.
 public class FakeHttp : Http
 {
-    // Each request, in call order.
     public List<HttpRequest> sent {
         get;
         private set;

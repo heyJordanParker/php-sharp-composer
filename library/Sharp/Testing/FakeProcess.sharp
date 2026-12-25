@@ -7,17 +7,13 @@ import Sharp.System.Process;
 import Sharp.System.ProcessResult;
 import Sharp.Time.Duration;
 
-// Programs for tests: each `run` gets the next of `results`, and no program starts. An `exit` throws, so the test goes
-// on, and a `start` throws, since a running program needs a real one.
 public class FakeProcess : Process
 {
-    // Each program run, in call order, as the program followed by its arguments.
     public List<List<string>> ran {
         get;
         private set;
     } = [];
 
-    // Each code an `exit` was given, in call order.
     public List<int> exited {
         get;
         private set;
@@ -25,7 +21,6 @@ public class FakeProcess : Process
 
     private int delivered = 0;
 
-    // Each `waitForSignal` completes on the next of `signals`, in order, and its signal must be the one it waits for.
     public FakeProcess(
         private List<ProcessResult> results = [],
         private List<PosixSignal> signals = [],
