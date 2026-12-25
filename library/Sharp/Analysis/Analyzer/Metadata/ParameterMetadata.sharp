@@ -2,7 +2,6 @@ namespace Sharp.Analysis.Analyzer.Metadata;
 
 import Sharp.Analysis.SourceLocation;
 
-// A parameter of a function-like.
 public struct ParameterMetadata
 {
     public ParameterMetadata(

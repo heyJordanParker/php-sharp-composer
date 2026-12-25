@@ -1,7 +1,5 @@
 namespace Sharp.Analysis;
 
-// The PHP version an analysis targets, as mago's id: the major version in the high 16 bits, then the minor and the patch
-// in 8 bits each.
 public struct PHPVersion
 {
     public PHPVersion(

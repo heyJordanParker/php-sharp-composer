@@ -4,7 +4,6 @@ import Sharp.Analysis.Type;
 import Sharp.Analysis.Types.GenericParent;
 import Sharp.Analysis.Types.Variance;
 
-// A template a class-like or function-like declares.
 public struct TemplateMetadata
 {
     public TemplateMetadata(

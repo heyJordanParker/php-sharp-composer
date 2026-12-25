@@ -1,6 +1,5 @@
 namespace Sharp.Analysis;
 
-// Writes the fields of a message to mago, each one value of its list, in the order the field's codec gives them.
 internal class ValueWriter
 {
     internal ValueWriter(
@@ -67,7 +66,6 @@ internal class ValueWriter
         this.values.add(value);
     }
 
-    // Writes the fields another writer finished, in order, as fields of this message.
     internal void writeValues(List<Any?> values)
     {
         for (const value of values) {

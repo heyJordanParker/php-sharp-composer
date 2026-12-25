@@ -2,7 +2,6 @@ namespace Sharp.Analysis.Analyzer;
 
 import Sharp.Analysis.Type;
 
-// One type comparison mago evaluates, in a batch with others.
 public class TypeComparison
 {
     public TypeComparison(

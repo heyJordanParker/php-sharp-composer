@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Analyzer.Assertion;
 
-// The relationship between an asserted value and an integer bound, string-length bound, or count.
 public enum IntegerAssertionKind
 {
     case HasExactCount;

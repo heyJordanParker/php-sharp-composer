@@ -3,7 +3,6 @@ namespace Sharp.Analysis.Reporting;
 import Sharp.Analysis.SourceLocation;
 import Sharp.Analysis.Span;
 
-// A change to a source file that fixes a reported issue: the text that takes the place of a span.
 public struct TextEdit
 {
     public TextEdit(

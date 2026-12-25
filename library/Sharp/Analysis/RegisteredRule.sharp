@@ -3,7 +3,6 @@ namespace Sharp.Analysis;
 import Sharp.Analysis.Linter.Rule;
 import Sharp.Analysis.Linter.RuleDefinition;
 
-// A linter rule and the index mago names it by.
 internal struct RegisteredRule
 {
     internal RegisteredRule(

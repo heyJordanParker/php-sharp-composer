@@ -3,7 +3,6 @@ namespace Sharp.Analysis;
 import Sharp.Analysis.Reporting.Issue;
 import Sharp.Analysis.Reporting.Level;
 
-// An issue a plugin reported, with its level and its code under the extension's identifier.
 internal struct ReportedPluginIssue
 {
     internal ReportedPluginIssue(

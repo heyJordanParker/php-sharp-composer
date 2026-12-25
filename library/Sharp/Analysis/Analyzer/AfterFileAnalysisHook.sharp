@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Analyzer;
 
-// Runs after each analyzed file completes.
 public interface AfterFileAnalysisHook
 {
     List<FileAnalysisRequirement> requirements { get; }

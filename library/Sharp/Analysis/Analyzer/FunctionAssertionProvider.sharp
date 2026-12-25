@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Analyzer;
 
-// Gives the flow-sensitive assertions of targeted function calls.
 public interface FunctionAssertionProvider : TargetedProvider<FunctionTarget>
 {
     InvocationAssertions? assertions(AssertionProviderContext context);

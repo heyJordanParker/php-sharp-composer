@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Analyzer;
 
-// A provider registered for one or more analyzer targets.
 public interface TargetedProvider<out TTarget>
 {
     List<TTarget> targets { get; }

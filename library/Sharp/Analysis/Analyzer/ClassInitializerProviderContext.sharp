@@ -3,7 +3,6 @@ namespace Sharp.Analysis.Analyzer;
 import Sharp.Analysis.Analyzer.Metadata.ClassLikeMetadata;
 import Sharp.Analysis.PHPVersion;
 
-// What a class-initializer provider gets for one class-like.
 public struct ClassInitializerProviderContext
 {
     public ClassInitializerProviderContext(

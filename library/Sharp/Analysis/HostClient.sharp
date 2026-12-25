@@ -4,11 +4,8 @@ import Mago.Engine;
 
 extern Any? Engine.ask(string question, Any? ...arguments) uses any;
 
-// Asks mago, which runs the worker in its own process, what a hook or provider needs while it runs.
 internal class HostClient
 {
-    // Sends mago a codebase query, a message of values, and gives its answer, which is one too. Throws
-    // `ProtocolViolationException` when mago refuses the query.
     internal static List<Any?> request(List<Any?> payload)
     {
         Any? answer = null;
@@ -23,8 +20,6 @@ internal class HostClient
             : throw new ProtocolViolationException("mago answered a codebase query with no message.");
     }
 
-    // Tells mago that the request starts `running`, such as "the hooks of app/User.php", which starts its deadline
-    // again. An error for a deadline the request then misses says it made no progress on `running`.
     internal static void progress(string running)
     {
         Engine.ask("progress", running);

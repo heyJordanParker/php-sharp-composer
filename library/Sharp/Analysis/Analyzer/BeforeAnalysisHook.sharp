@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Analyzer;
 
-// Runs once, before the files are analyzed in parallel.
 public interface BeforeAnalysisHook
 {
     void beforeAnalysis(BeforeAnalysisContext context);

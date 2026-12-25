@@ -1,11 +1,7 @@
 namespace Sharp.Analysis;
 
-// The codebase reads one file's hooks and providers made, so mago runs them again when what they read changes. A read is
-// the codebase query that answers it: a class-like, function or constant query names one symbol, and a listing query
-// names the set of names it lists.
 internal class CodebaseReads
 {
-    // Each read's names, by its `"{operation}:{argument}"`, in the order they were made.
     private Map<string, Set<string>> reads = [:];
 
     internal void record(int operation, int argument, string name)
@@ -13,7 +9,6 @@ internal class CodebaseReads
         this.recordAll(operation, argument, [name]);
     }
 
-    // Records a read of each of `names` by the same operation and argument, as one query of several names reads them.
     internal void recordAll(int operation, int argument, List<string> names)
     {
         const query = `${operation}:${argument}`;
@@ -24,8 +19,6 @@ internal class CodebaseReads
         this.reads[query] = known;
     }
 
-    // The reads' identity: the XXH128 of the reads in the order they were made, which two lists share when they hold the
-    // same reads in the same order.
     internal string key()
     {
         const hash = global.hash_init("xxh128");

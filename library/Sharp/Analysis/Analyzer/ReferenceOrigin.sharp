@@ -2,7 +2,6 @@ namespace Sharp.Analysis.Analyzer;
 
 import Sharp.Analysis.Analyzer.Metadata.MemberIdentifier;
 
-// The symbol, class-like member or file a reference comes from.
 public struct ReferenceOrigin
 {
     private ReferenceOrigin(

@@ -3,7 +3,6 @@ namespace Sharp.Analysis.Analyzer;
 import Sharp.Analysis.Span;
 import Sharp.Analysis.Type;
 
-// One instance property access a property type provider is asked about.
 public struct PropertyAccess
 {
     public PropertyAccess(

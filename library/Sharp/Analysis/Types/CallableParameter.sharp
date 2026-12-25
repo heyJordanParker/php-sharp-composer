@@ -3,7 +3,6 @@ namespace Sharp.Analysis.Types;
 import Sharp.Analysis.DefinitionName;
 import Sharp.Analysis.Type;
 
-// A parameter of a callable signature.
 public struct CallableParameter
 {
     public CallableParameter(

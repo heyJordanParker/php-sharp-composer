@@ -1,6 +1,5 @@
 namespace Sharp.Analysis;
 
-// A value worked out on its first read and kept for later reads, so a getter can read it without writing `this`.
 internal class Memo<T>
 {
     private T? held = null;

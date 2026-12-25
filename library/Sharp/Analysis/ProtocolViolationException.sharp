@@ -1,6 +1,5 @@
 namespace Sharp.Analysis;
 
-// A failed exchange between sharp and an extension worker: a message that breaks the protocol the two speak.
 public class ProtocolViolationException : InvalidOperationException
 {
     public ProtocolViolationException(string message, Throwable? previous = null) : super(message, previous) {}

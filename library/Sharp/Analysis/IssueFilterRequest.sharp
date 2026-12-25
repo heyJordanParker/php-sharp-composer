@@ -2,7 +2,6 @@ namespace Sharp.Analysis;
 
 import Sharp.Analysis.Reporting.ReportedIssue;
 
-// An issue-filter request for one file.
 internal struct IssueFilterRequest
 {
     internal IssueFilterRequest(

@@ -2,7 +2,6 @@ namespace Sharp.Analysis.Syntax;
 
 import Sharp.Analysis.Span;
 
-// A node of a file's concrete syntax tree: its id, its kind, its span and its parent's id.
 public struct Node
 {
     public Node(

@@ -2,7 +2,6 @@ namespace Sharp.Analysis.Types;
 
 import Sharp.Analysis.Type;
 
-// An object of a named class-like, with its type arguments.
 public struct NamedObjectType : AtomicType
 {
     public NamedObjectType(

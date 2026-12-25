@@ -3,8 +3,6 @@ namespace Sharp.Analysis;
 import Sharp.Analysis.Syntax.Node;
 import Sharp.Analysis.Syntax.NodeKind;
 
-// The nodes of a source snapshot, read on demand from the records mago sends: 22 bytes a node, its kind's index in
-// two bytes, then its start, end, parent, first child and next sibling in four bytes each, big-endian.
 internal class NodeStore
 {
     internal const int RECORD_SIZE = 22;
@@ -88,7 +86,6 @@ internal class NodeStore
     private NodeKind readKind(int offset) =>
         this.kinds[(global.ord(this.records[offset]) << 8) | global.ord(this.records[offset + 1])];
 
-    // The big-endian four-byte number at `offset` of the records.
     private int word(int offset) =>
         global.unpack("N", this.records, offset) is [int value]
             ? value

@@ -3,8 +3,6 @@ namespace Sharp.Analysis.Analyzer;
 import Sharp.Analysis.PHPVersion;
 import Sharp.Analysis.Type;
 
-// The magic access mago asks a forwarding provider about: `class` is the class the member was asked of, `member` the
-// method or property name, and `receiverType` the object it was asked of.
 public struct CallForwardingProviderContext
 {
     public CallForwardingProviderContext(

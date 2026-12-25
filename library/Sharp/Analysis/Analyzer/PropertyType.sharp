@@ -2,8 +2,6 @@ namespace Sharp.Analysis.Analyzer;
 
 import Sharp.Analysis.Type;
 
-// The types an extension-provided magic property reads and takes. A null side makes that operation invalid, and at
-// least one side is there.
 public struct PropertyType
 {
     public PropertyType(

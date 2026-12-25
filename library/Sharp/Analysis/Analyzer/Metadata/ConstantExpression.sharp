@@ -2,8 +2,6 @@ namespace Sharp.Analysis.Analyzer.Metadata;
 
 import Sharp.Analysis.SourceLocation;
 
-// An attribute argument as the source holds it, with every class name resolved: its kind and its parts, and no value of
-// the app. `items` holds an array's keys and values, and `arguments` a constructor's argument names and values.
 public class ConstantExpression
 {
     public ConstantExpression(
@@ -15,7 +13,6 @@ public class ConstantExpression
         public SourceLocation? location { get; } = null,
     ) {}
 
-    // Whether the argument is the case `name` of the enum `type`.
     public bool isCase<T>(Class<T> type, string name) =>
         this.kind == ConstantExpressionKind.ClassConstant
             && this.constant == name

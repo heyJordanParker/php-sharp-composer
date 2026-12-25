@@ -1,8 +1,5 @@
 namespace Sharp.Analysis.Analyzer.Declaration;
 
-// What one function, closure or arrow function declaration states beyond its native signature. A named function is
-// found by its fully qualified name, and a closure or arrow function, whose `function` is empty, by the byte offset its
-// declaration starts at, as the scanner names it.
 public struct FunctionLikeRefinement
 {
     public FunctionLikeRefinement(

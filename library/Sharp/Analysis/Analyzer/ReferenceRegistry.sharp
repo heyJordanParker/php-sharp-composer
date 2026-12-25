@@ -2,12 +2,9 @@ namespace Sharp.Analysis.Analyzer;
 
 import Sharp.Analysis.Analyzer.Metadata.MemberIdentifier;
 
-// Collects the symbol references a framework knows of. A before-analysis registry adds references for the whole
-// project, and an after-file or node-analysis registry adds references for the analyzed file.
 public class ReferenceRegistry
 {
     public ReferenceRegistry(
-        // Receives each reference added, as its source, target and kind.
         private Function<void(
             string|MemberIdentifier|ReferenceOrigin,
             string|MemberIdentifier,

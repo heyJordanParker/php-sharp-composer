@@ -4,7 +4,6 @@ import Sharp.Analysis.SourceLocation;
 import Sharp.Analysis.Type;
 import Sharp.Visibility;
 
-// A constant of a class-like.
 public struct ClassConstantMetadata
 {
     public ClassConstantMetadata(

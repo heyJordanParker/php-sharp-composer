@@ -20,7 +20,6 @@ import Sharp.Analysis.Types.StringLiteralKind;
 import Sharp.Analysis.Types.StringType;
 import Sharp.Analysis.Types.TypeFlags;
 
-// A type an analyzer provider gives or gets.
 public class Type
 {
     private const int REFERENCE = 0;
@@ -45,8 +44,6 @@ public class Type
     private const int LITERAL_INT = 19;
     private const int COMPLETE = 20;
 
-    // `description` is null for a type mago's engine builds with no constructor run, as each type a provider request
-    // names but an argument's own, and its atomic types describe it then.
     private Type(
         private List<Any?> payload { get; },
         private string? description { get; },
@@ -239,7 +236,6 @@ public class Type
 
     public string toString() => this.description ?? this.atomicTypes.map(atomicType => atomicType.toString()).join("|");
 
-    // The one atomic type of a type that has one.
     private AtomicType? single() => this.atomicTypes.count() == 1 ? this.atomicTypes[0] : null;
 
     private static Type simple(int kind, string description, AtomicType atomicType) =>

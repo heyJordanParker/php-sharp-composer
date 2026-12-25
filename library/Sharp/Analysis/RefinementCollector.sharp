@@ -3,7 +3,6 @@ namespace Sharp.Analysis;
 import Sharp.Analysis.Analyzer.Declaration.ClassLikeRefinement;
 import Sharp.Analysis.Analyzer.Declaration.FunctionLikeRefinement;
 
-// Collects the refinements the codebase-scan hooks give, each with the index of the hook that gave it.
 internal class RefinementCollector
 {
     internal List<[int, ClassLikeRefinement|FunctionLikeRefinement]> refinements { get; set; } = [];

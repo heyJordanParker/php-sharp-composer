@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Analyzer;
 
-// Whether a filtered analyzer issue stays.
 public enum IssueFilterDecision
 {
     case Keep;

@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Analyzer.Metadata;
 
-// The kind of a class-like.
 public enum ClassLikeKind
 {
     case ClassDeclaration;

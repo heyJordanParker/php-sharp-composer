@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Reporting;
 
-// An issue together with its analyzer code and severity.
 public struct ReportedIssue
 {
     public ReportedIssue(

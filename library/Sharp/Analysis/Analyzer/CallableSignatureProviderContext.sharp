@@ -2,8 +2,6 @@ namespace Sharp.Analysis.Analyzer;
 
 import Sharp.Analysis.PHPVersion;
 
-// What a callable-signature provider gets. Mago has not analyzed the arguments yet, so their `type` is null, and their
-// source text, names, flags and spans are there.
 public struct CallableSignatureProviderContext
 {
     public CallableSignatureProviderContext(

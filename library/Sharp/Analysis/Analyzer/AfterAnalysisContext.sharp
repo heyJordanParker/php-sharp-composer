@@ -4,7 +4,6 @@ import Sharp.Analysis.PHPVersion;
 import Sharp.Analysis.Reporting.Issue;
 import Sharp.Analysis.Reporting.Level;
 
-// What an after-analysis hook gets, once the whole analysis result is merged.
 public class AfterAnalysisContext : LifecycleContext
 {
     public AfterAnalysisContext(

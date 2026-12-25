@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Syntax;
 
-// What a resolved name binds to.
 public enum Binding : string
 {
     case ClassName = "ClassName";

@@ -1,7 +1,5 @@
 namespace Sharp.Analysis.Analyzer;
 
-// Names a framework's lifecycle methods that initialize a class's properties. Mago analyzes the methods it names, and
-// the methods they call, with the definite-initialization rules of a constructor.
 public interface ClassInitializerProvider : TargetedProvider<ClassTarget>
 {
     List<string> classInitializers(ClassInitializerProviderContext context);

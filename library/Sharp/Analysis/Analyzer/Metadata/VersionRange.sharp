@@ -2,7 +2,6 @@ namespace Sharp.Analysis.Analyzer.Metadata;
 
 import Sharp.Analysis.PHPVersion;
 
-// The PHP versions a declaration exists in, from `minimum` to `maximum`, either open.
 public struct VersionRange
 {
     public VersionRange(

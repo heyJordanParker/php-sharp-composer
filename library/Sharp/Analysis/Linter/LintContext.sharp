@@ -5,13 +5,11 @@ import Sharp.Analysis.Syntax.Node;
 import Sharp.Analysis.Syntax.ResolvedName;
 import Sharp.Analysis.Syntax.SourceFile;
 
-// The context of one run of a custom rule: the file and the node it runs on, and the issues it reports.
 public class LintContext
 {
     public LintContext(
         public SourceFile file { get; },
         public Node node { get; },
-        // Receives each issue the rule reports.
         private Function<void(Issue)> reportIssue { get; },
     ) {}
 

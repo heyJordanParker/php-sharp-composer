@@ -2,7 +2,6 @@ namespace Sharp.Analysis.Types;
 
 import Sharp.Analysis.Type;
 
-// A known element of a list type: its index, whether it may be missing, and its type.
 public struct ListElement
 {
     public ListElement(

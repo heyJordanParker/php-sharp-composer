@@ -17,7 +17,6 @@ import Sharp.Analysis.Analyzer.InvocationAssertions;
 import Sharp.Analysis.Types.ArrayKey;
 import Sharp.Analysis.Types.ArrayKeyKind;
 
-// Writes an invocation's assertions in the layout mago reads.
 internal class AssertionCodec
 {
     internal static void write(ValueWriter writer, InvocationAssertions assertions)

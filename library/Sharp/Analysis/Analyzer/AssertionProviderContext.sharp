@@ -2,7 +2,6 @@ namespace Sharp.Analysis.Analyzer;
 
 import Sharp.Analysis.PHPVersion;
 
-// What an assertion provider gets for one invocation.
 public struct AssertionProviderContext
 {
     public AssertionProviderContext(

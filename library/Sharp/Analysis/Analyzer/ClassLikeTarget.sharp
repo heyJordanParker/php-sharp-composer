@@ -2,7 +2,6 @@ namespace Sharp.Analysis.Analyzer;
 
 import Sharp.Analysis.DefinitionName;
 
-// Selects the class-like declarations below a named ancestor. The ancestor itself never matches.
 public struct ClassLikeTarget
 {
     private ClassLikeTarget(

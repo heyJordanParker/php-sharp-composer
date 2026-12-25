@@ -3,8 +3,6 @@ namespace Sharp.Analysis.Analyzer;
 import Sharp.Analysis.Analyzer.Assertion.Assertion;
 import Sharp.Analysis.DefinitionName;
 
-// The assertions one invocation makes, by the parameter name they assert on, such as `$actual`. A method provider may
-// use `InvocationAssertions.RECEIVER` to assert on the called object.
 public struct InvocationAssertions
 {
     public const string RECEIVER = "$this";

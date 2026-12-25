@@ -3,12 +3,10 @@ namespace Sharp.Analysis;
 import Sharp.Analysis.Syntax.NodeKind;
 import Sharp.Analysis.Syntax.SourceFile;
 
-// Reads the syntax snapshot the linter and analyzer messages share.
 internal class SourceFileCodec
 {
     private const int MAXIMUM_NODE_KINDS = 65_536;
 
-    // Reads the snapshot from the fields of a message of values, where each table is one string of packed records.
     internal static SourceFile readValues(
         ValueReader reader,
         PHPVersion phpVersion,
@@ -48,7 +46,6 @@ internal class SourceFileCodec
         );
     }
 
-    // Reads the node kinds mago names, which are the cases of `NodeKind` in order, since both come from one build.
     internal static List<NodeKind> readNodeKinds(ValueReader reader)
     {
         const kinds = NodeKind.cases();
@@ -70,7 +67,6 @@ internal class SourceFileCodec
         return kinds;
     }
 
-    // Reads the string that packs `count` records of `size` bytes each.
     private static string readRecords(ValueReader reader, string table, int count, int size)
     {
         const records = reader.readBytes();

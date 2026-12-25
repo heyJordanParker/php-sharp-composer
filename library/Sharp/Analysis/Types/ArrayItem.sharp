@@ -2,7 +2,6 @@ namespace Sharp.Analysis.Types;
 
 import Sharp.Analysis.Type;
 
-// A known item of a keyed array type: its key, whether it may be missing, and its type.
 public struct ArrayItem
 {
     public ArrayItem(

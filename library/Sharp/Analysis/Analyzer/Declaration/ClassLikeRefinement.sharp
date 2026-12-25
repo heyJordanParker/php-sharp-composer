@@ -1,11 +1,5 @@
 namespace Sharp.Analysis.Analyzer.Declaration;
 
-// What one class-like declaration states beyond its native syntax. A codebase-scan hook gives it for a class in a file
-// it got, and mago installs it before it populates the codebase, so inheritance, method bodies and call sites all see the
-// refined types, while the native declarations stay and an incompatible refinement is still reported. `className` is
-// the fully qualified name, or empty for an anonymous class, which `declaredAt`, the byte offset its declaration starts
-// at, names instead. `properties` go by name without `$`, and `requiredExtends` are the classes every user of a trait
-// extends.
 public struct ClassLikeRefinement
 {
     public ClassLikeRefinement(

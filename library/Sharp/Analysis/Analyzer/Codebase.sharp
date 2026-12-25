@@ -19,11 +19,8 @@ import Sharp.Analysis.Syntax.SourceFile;
 import Sharp.Analysis.Types.FunctionLikeIdentifier;
 import Sharp.Analysis.Types.FunctionLikeKind;
 
-// Mago's frozen, merged codebase metadata, read only.
 public class Codebase
 {
-    // `phpVersion` and `nodeKinds` decode a text `parse` gives, as they decode an analyzed file's source. `recordRead` records
-    // every read, cached or not, when the codebase serves one file's hooks or providers.
     public Codebase(
         private int analysisGeneration { get; },
         private PHPVersion phpVersion { get; },
@@ -41,14 +38,8 @@ public class Codebase
         }
     }
 
-    // The analysis this codebase belongs to. Mago analyzes the project again under a new generation after each change,
-    // so a plugin keys a cache of its own by it, in each interpreter, and fills it again when the generation changes.
     public int generation() => this.analysisGeneration;
 
-    // Parses `text` as a file named `name` holds it, as PHP# when the name ends in `.sharp` and as PHP otherwise, into the
-    // syntax tree and resolved names the analysis gives a file it loaded. The text need not be any file of the project,
-    // and nothing is read from disk. A text that doesn't parse gives its tree with the parse's errors in it, as a loaded
-    // file's does.
     public SourceFile parse(string name, string text)
     {
         const generation = this.analysisGeneration;
@@ -216,10 +207,6 @@ public class Codebase
     public List<FunctionLikeMetadata?> multipleMethods(List<MemberIdentifier> methods) =>
         this.queryMembers(AnalyzerProtocol.GET_METHODS, methods).map(found => found as FunctionLikeMetadata);
 
-    // Finds visible methods, with only the metadata fields the extension selects. At most one of `className` and
-    // `descendantsOf` is given. Attribute filters match any of them. `name` is an exact name or ends in one `*`.
-    // `declaredOnly` leaves out inherited methods and those a trait gives. The results are ordered by the class they
-    // appear on and the method name, and hold their identifiers even when `fields` is zero.
     public List<MethodMetadataProjection> findMethods(
         string? className = null,
         string? descendantsOf = null,
@@ -252,12 +239,8 @@ public class Codebase
                 .toSet()
                 .toList()
                 .sortedBy(attribute => attribute);
-        // A search names each class, method and attribute as written, and mago keys it as the codebase does: a PHP# name
-        // exactly, and a plain PHP one in any case.
         const search =
             AnalyzerProtocol.writeMethodSearch(className, descendantsOf, name, attributes, fields, declaredOnly);
-        // A search across classes depends on every class it searched, so it records the search, whose result mago
-        // compares when the codebase changes.
         if (className == null) {
             this.record(AnalyzerProtocol.FIND_METHODS, 0, [search]);
         } else {
@@ -355,8 +338,6 @@ public class Codebase
             throw new ArgumentException("Codebase metadata names cannot be empty.", "names");
         }
         this.record(operation, 0, names);
-        // A function is one name in any case, and a class-like or constant the codebase keys may not be: a PHP#
-        // class-like is keyed by its exact name.
         const keys = operation == AnalyzerProtocol.GET_FUNCTIONS ? names.map(name => name.lowercase()) : names;
 
         return this.query(operation, classLikeKind, names, keys);
@@ -364,9 +345,7 @@ public class Codebase
 
     private List<Any?> queryMembers(int operation, List<MemberIdentifier> members)
     {
-        // As written: a PHP# class-like and its methods are keyed by their exact names.
         const keys = members.map(member => `${member.className}\0${member.member}`);
-        // Each member query reads the members it asks for, so it runs again when one of them changes.
         this.record(operation, 0, keys);
 
         return this.query(operation, null, members, keys);
@@ -454,7 +433,6 @@ public class Codebase
             } else {
                 this.record(AnalyzerProtocol.GET_CLASS_LIKES, 0, [name]);
             }
-            // A namespace and a function are one name in any case, and a class-like or constant may not be.
             const key =
                 predicate == AnalyzerProtocol.EXISTS_NAMESPACE || predicate == AnalyzerProtocol.EXISTS_FUNCTION
                     ? name.lowercase()
@@ -543,13 +521,11 @@ public class Codebase
             if (name.isEmpty()) {
                 throw new ArgumentException("Codebase metadata names cannot be empty.", "names");
             }
-            // Ancestors are part of the class, and descendants are a set of other classes.
             if (relation == AnalyzerProtocol.ALL_ANCESTORS) {
                 this.record(AnalyzerProtocol.GET_CLASS_LIKES, 0, [name]);
             } else {
                 this.record(AnalyzerProtocol.GET_CLASS_LIKE_RELATIONS, relation, [name]);
             }
-            // As written: a PHP# class-like is keyed by its exact name.
             if (!bucket.has(name)) {
                 missingNames.add(name);
             }

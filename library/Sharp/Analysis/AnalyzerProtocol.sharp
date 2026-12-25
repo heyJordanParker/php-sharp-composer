@@ -49,7 +49,6 @@ import Sharp.Analysis.Syntax.SourceFile;
 import Sharp.Analysis.Types.FunctionLikeIdentifier;
 import Sharp.Analysis.Types.Variance;
 
-// The messages between mago and an extension worker about analyzer plugins.
 internal class AnalyzerProtocol
 {
     internal const string NAME = "analyzer";
@@ -182,7 +181,6 @@ internal class AnalyzerProtocol
         return plugins;
     }
 
-    // Each plugin's stubs, a filename and its bytes each, by the plugin's index.
     internal static List<Any?> writeInitializationResponse(Map<int, Map<string, string>> stubs)
     {
         const writer = AnalyzerProtocol.createMessage(AnalyzerProtocol.INITIALIZE_RESPONSE);
@@ -368,7 +366,6 @@ internal class AnalyzerProtocol
         throw new ProtocolViolationException("A registration names a target of no known kind.");
     }
 
-    // Whether this is the first and the last batch, the hooks it runs, and each hook's files, by the hook's index.
     internal static [
         bool,
         bool,
@@ -431,7 +428,6 @@ internal class AnalyzerProtocol
         return new CodebaseScanFile(path, classLikes, properties, functionLikes);
     }
 
-    // Each refinement, paired with the index of the hook that gave it.
     internal static List<Any?> writeCodebaseScanResponse(List<
         [int, ClassLikeRefinement|FunctionLikeRefinement]
     > refinements)
@@ -493,7 +489,6 @@ internal class AnalyzerProtocol
         }
     }
 
-    // An anonymous declaration is named by the offset it starts at.
     private static void writeDeclarationName(ValueWriter writer, int? declaredAt, string name)
     {
         writer.writeBoolean(declaredAt != null);
@@ -581,7 +576,6 @@ internal class AnalyzerProtocol
         return writer.finish();
     }
 
-    // The types asked for, null where mago has none, and the types mago sent ahead with their spans.
     internal static [List<Type?>, List<ExpressionType>] readOptionalAnalysisTypeQueryResponse(
         List<Any?> payload,
         int generation,
@@ -748,8 +742,6 @@ internal class AnalyzerProtocol
         return new ProjectAnalysis(files, issueCount, new SymbolReferences(generation, summary));
     }
 
-    // The issues worker reducers reported, each as the index of the extension whose reducer reported it and the issue,
-    // for the response to a reduce request.
     internal static List<Any?> writeReducedIssues(List<[int, ReportedPluginIssue]> reportedIssues)
     {
         const writer = new ValueWriter();
@@ -762,8 +754,6 @@ internal class AnalyzerProtocol
         return writer.finish();
     }
 
-    // Writes `reported`'s level, code, message, notes, help, link, annotations and edits, each annotation and edit that
-    // names no file pointing into `reportingFile`.
     private static void writeIssue(ValueWriter writer, ReportedPluginIssue reported, string? reportingFile)
     {
         const issue = reported.issue;
@@ -794,12 +784,6 @@ internal class AnalyzerProtocol
         }
     }
 
-    // `reportedIssues` holds each issue with its plugin and the file whose after-file hooks reported it, which a
-    // project-level hook's issue has none of: mago keeps an after-file issue with that file's analysis, so it stays until
-    // the hooks of that file run again. `recordedReads` holds each file's codebase reads, or the before-analysis
-    // hooks', which name no file: the reads of plugins with no provider, then those of plugins with one, then the end of
-    // `classLoads` when the hooks finished, each list written through `sentReads` for `generation`. `ruleTimes` is how
-    // long each rule's calls took, when mago asked.
     internal static List<Any?> writeLifecycleResponse(
         int requestKind,
         ClassLoads classLoads,
@@ -871,9 +855,6 @@ internal class AnalyzerProtocol
         return writer.finish();
     }
 
-    // Places the codebase reads a provider or issue filter made right after `response`'s header, with the class loads
-    // its worker made up to now, then how long each of its rules took, so mago reads them in one place whatever kind the
-    // response is.
     internal static List<Any?> withCodebaseReads(
         List<Any?> response,
         SentReads sentReads,
@@ -899,9 +880,6 @@ internal class AnalyzerProtocol
         return writer.finish();
     }
 
-    // Writes the reads of plugins with no provider, which decide only the issues reported, then those of plugins with
-    // one, which can change the analyzed code, each list through `sentReads` for `generation`, then the class loads of
-    // the worker up to `end`, which the callbacks read.
     private static void writeCodebaseReads(
         ValueWriter writer,
         SentReads sentReads,
@@ -916,7 +894,6 @@ internal class AnalyzerProtocol
         classLoads.write(writer, end);
     }
 
-    // The file analysis, and its node-analysis targets when mago sent any.
     private static [FileAnalysis, NodeTargets?] readFileAnalysis(
         ValueReader reader,
         int generation,
@@ -1055,7 +1032,6 @@ internal class AnalyzerProtocol
     private static Type? readOptionalType(ValueReader reader) =>
         reader.readBoolean() ? TypeCodec.readComplete(reader) : null;
 
-    // Reads a return-type request, which mago's engine builds whole.
     internal static ReturnTypeRequest readReturnTypeRequest(ValueReader reader)
     {
         const request =
@@ -1123,7 +1099,6 @@ internal class AnalyzerProtocol
         return writer.finish();
     }
 
-    // Reads a property-type request, which mago's engine builds whole.
     internal static PropertyTypeRequest readPropertyTypeRequest(ValueReader reader)
     {
         const request =
@@ -1150,7 +1125,6 @@ internal class AnalyzerProtocol
         return writer.finish();
     }
 
-    // Reads a call-forwarding request, which mago's engine builds whole.
     internal static CallForwardingRequest readCallForwardingRequest(ValueReader reader)
     {
         const request =
@@ -1344,7 +1318,6 @@ internal class AnalyzerProtocol
         return writer.finish();
     }
 
-    // Whether the comparison holds, and every class-like either compared type names.
     internal static ComparisonAnswer readTypeComparisonResponse(List<Any?> payload)
     {
         const [kind, reader] = AnalyzerProtocol.readRequest(payload);
@@ -1442,8 +1415,6 @@ internal class AnalyzerProtocol
         return writer.finish();
     }
 
-    // The answer of each key a codebase query asked for, in its order: the object mago built, or null where the
-    // codebase has nothing.
     internal static List<Any?> readCodebaseQueryResponse(
         List<Any?> payload,
         int generation,
@@ -1466,7 +1437,6 @@ internal class AnalyzerProtocol
         return answers;
     }
 
-    // Reads a codebase query response's kind and generation, which `what` names in the error when they don't match.
     private static ValueReader readCodebaseQueryHeader(List<Any?> payload, int generation, string what)
     {
         const [kind, reader] = AnalyzerProtocol.readRequest(payload);
@@ -1482,9 +1452,6 @@ internal class AnalyzerProtocol
         return reader;
     }
 
-    // A method search as mago reads it, both in the request that runs it and in the read that records it: the classes it
-    // searches, the name pattern, whether it skips inherited methods, the attributes a method carries one of, and the
-    // fields it projects.
     internal static string writeMethodSearch(
         string? className,
         string? descendantsOf,
@@ -1526,7 +1493,6 @@ internal class AnalyzerProtocol
         return writer.finish();
     }
 
-    // Each method a method search found, as mago built it.
     internal static List<MethodMetadataProjection> readCodebaseFindMethodsResponse(
         List<Any?> payload,
         int generation,

@@ -1,10 +1,5 @@
 namespace Sharp.Analysis.Analyzer;
 
-// Gives the parameters a targeted callable takes. A registered function or method return-type provider may implement it,
-// and mago asks before it analyzes the arguments of a callable with no declared signature, or of every callable for a
-// `CallableSignatureOverride`. Null leaves the answer to the next matching provider, and in the end to the declared
-// signature. A signature replaces the declared parameters, and the return-type callback still runs after the arguments
-// are analyzed.
 public interface CallableSignatureProvider
 {
     EffectiveCallableSignature? callableSignature(CallableSignatureProviderContext context);

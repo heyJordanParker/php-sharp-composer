@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Analyzer.Assertion;
 
-// An assertion carrying an integer bound, string-length bound, or collection count.
 public struct IntegerAssertion : Assertion
 {
     public IntegerAssertion(

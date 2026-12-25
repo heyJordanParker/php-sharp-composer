@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Reporting;
 
-// How safely a text edit applies.
 public enum Safety : int
 {
     case Safe = 1;

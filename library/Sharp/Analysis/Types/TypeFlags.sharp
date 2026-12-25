@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Types;
 
-// The flags the analyzer keeps on a type.
 public struct TypeFlags
 {
     public TypeFlags(

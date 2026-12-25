@@ -1,6 +1,5 @@
 namespace Sharp.Analysis;
 
-// One codebase read: its query operation, its argument, and the name it read.
 internal struct CodebaseRead
 {
     internal CodebaseRead(

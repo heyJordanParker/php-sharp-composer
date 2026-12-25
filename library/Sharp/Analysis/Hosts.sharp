@@ -2,9 +2,6 @@ namespace Sharp.Analysis;
 
 import Sharp.Internal;
 
-// The extension hosts one interpreter of mago's engine runs: the worker each host's file registered, in the order mago
-// loaded the files, and the interpreter's one class log. mago calls them here, on the analysis thread the interpreter
-// belongs to.
 public static class Hosts
 {
     private static List<Worker> workers { get; set; } = [];
@@ -13,14 +10,11 @@ public static class Hosts
 
     private static SentReads? sent { get; set; } = null;
 
-    // Registers the worker a host's file runs.
     internal static void register(Worker worker)
     {
         Hosts.workers = [...Hosts.workers, worker];
     }
 
-    // Runs the file of the extension host `name`, which registers one worker, the host's next. Throws
-    // `ProtocolViolationException` when the file registers no worker or more than one.
     public static void load(string name, string file)
     {
         const before = Hosts.workers.count();
@@ -32,8 +26,6 @@ public static class Hosts
         }
     }
 
-    // Runs the files of `hosts`, each a host's name and file, in order, up to the first after which the class-like or
-    // function `className` is declared, and returns that host's place: the host that declared it.
     public static int declarer(List<[string, string]> hosts, string className)
     {
         for (let place = 0; place < hosts.count(); place++) {
@@ -53,8 +45,6 @@ public static class Hosts
         return -1;
     }
 
-    // Serves request `payload` with the worker of the host at `host`: true and the response, or false and why the
-    // request failed. A request and its response are each a list of values.
     public static [bool, Any?] handle(int host, List<Any?> payload)
     {
         try {
@@ -64,7 +54,6 @@ public static class Hosts
         }
     }
 
-    // The class log of this interpreter, which every worker in it shares.
     internal static ClassLoads classLoads()
     {
         const known = Hosts.loads;
@@ -77,7 +66,6 @@ public static class Hosts
         return started;
     }
 
-    // The codebase reads this interpreter sent mago, which every worker in it shares, as it shares the class log.
     internal static SentReads sentReads()
     {
         const known = Hosts.sent;

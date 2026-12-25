@@ -3,9 +3,6 @@ namespace Sharp.Analysis;
 import Sharp.Analysis.Syntax.Binding;
 import Sharp.Analysis.Syntax.ResolvedName;
 
-// The resolved names of a source snapshot, read on demand from what mago sends: each name's start in four bytes, in
-// `starts`, and a 14-byte record of its end, its text's offset and length in `bytes`, whether it was imported, and
-// its binding.
 internal class ResolvedNameStore
 {
     internal const int START_SIZE = 4;
@@ -75,10 +72,8 @@ internal class ResolvedNameStore
         return made;
     }
 
-    // The start of the name at the one-based `index`.
     private int start(int index) => this.word(this.starts, (index - 1) * ResolvedNameStore.START_SIZE);
 
-    // The big-endian four-byte number at `offset` of `bytes`.
     private int word(string bytes, int offset) =>
         global.unpack("N", bytes, offset) is [int value]
             ? value

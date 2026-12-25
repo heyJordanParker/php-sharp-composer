@@ -3,7 +3,6 @@ namespace Sharp.Analysis.Types;
 import Sharp.Analysis.Type;
 import Sharp.Visibility;
 
-// A type derived from its operands, in the order its kind gives them.
 public struct DerivedType : AtomicType
 {
     public DerivedType(

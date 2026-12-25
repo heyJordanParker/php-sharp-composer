@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Analyzer.Metadata;
 
-// The form of a constant expression.
 public enum ConstantExpressionKind
 {
     case Literal;

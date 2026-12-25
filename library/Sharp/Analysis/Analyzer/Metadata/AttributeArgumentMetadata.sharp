@@ -3,7 +3,6 @@ namespace Sharp.Analysis.Analyzer.Metadata;
 import Sharp.Analysis.SourceLocation;
 import Sharp.Analysis.Type;
 
-// One positional or named constant argument an attribute is given.
 public struct AttributeArgumentMetadata
 {
     public AttributeArgumentMetadata(

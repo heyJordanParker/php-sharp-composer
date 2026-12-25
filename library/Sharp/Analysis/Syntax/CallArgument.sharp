@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Syntax;
 
-// An argument of a call: its position, its node, its value's node, its name when it is named, and whether it unpacks.
 public struct CallArgument
 {
     public CallArgument(

@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Analyzer.Metadata;
 
-// One class-like member, for batched metadata queries.
 public struct MemberIdentifier
 {
     public MemberIdentifier(

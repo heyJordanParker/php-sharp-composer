@@ -2,7 +2,6 @@ namespace Sharp.Analysis.Types;
 
 import Sharp.Analysis.Type;
 
-// A property of an object shape type.
 public struct ObjectProperty
 {
     public ObjectProperty(

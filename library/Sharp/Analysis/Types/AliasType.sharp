@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Types;
 
-// A type alias a class-like declares.
 public struct AliasType : AtomicType
 {
     public AliasType(

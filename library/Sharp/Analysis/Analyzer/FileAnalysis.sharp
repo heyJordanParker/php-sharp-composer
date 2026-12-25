@@ -12,8 +12,6 @@ import Sharp.Analysis.Type;
 import Sharp.Analysis.TypeCodec;
 import Sharp.Analysis.ValueReader;
 
-// What mago's analysis of one source file found. The data a registered hook requires comes in the lifecycle batch, and
-// other costly data is asked of mago when it is first read.
 public class FileAnalysis
 {
     private Map<string, Type?> expressionTypes = [:];
@@ -26,8 +24,6 @@ public class FileAnalysis
 
     private Memo<SourceFile> loadedSourceFile = new Memo<SourceFile>();
 
-    // `expressionTypeRecords` holds each expression's span and the place and length of its type, four 32-bit big-endian
-    // integers, sorted by span.
     public FileAnalysis(
         private int generation { get; },
         private PHPVersion phpVersion { get; },
@@ -88,8 +84,6 @@ public class FileAnalysis
         return spans.map(span => this.expressionTypes[`${span.start}:${span.end}`] ?? null);
     }
 
-    // The exact source mago analyzed in memory, with its whole syntax and resolved names. When the lifecycle batch did
-    // not hold it, the first read asks mago for it. It is never built again from the file system.
     public SourceFile sourceFile() => this.loadedSourceFile.get(() => this.loadSourceFile());
 
     private SourceFile loadSourceFile()
@@ -145,7 +139,6 @@ public class FileAnalysis
         let high = this.expressionCount - 1;
         while (low <= high) {
             const middle = (low + high) >> 1;
-            // unpack numbers what it reads from 1, so its values are listed first.
             const unpacked = global.unpack("N4", this.expressionTypeRecords, middle * 16);
             const record = unpacked is false ? [] : global.array_values(unpacked);
             if (record is not [int start, int end, int place, int length]) {

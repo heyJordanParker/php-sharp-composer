@@ -1,20 +1,12 @@
 namespace Sharp.Analysis.Analyzer;
 
-// The file-analysis data a lifecycle hook wants in its batch.
 public enum FileAnalysisRequirement
 {
-    // Every expression type in the file. For after-file hooks.
     case ExpressionTypes;
-    // The inferred type of every node a node-analysis hook targets.
     case TargetExpressionTypes;
-    // The direct receiver type of targeted method and static method calls.
     case ReceiverType;
-    // The direct argument value types of targeted calls.
     case ArgumentTypes;
-    // Each targeted node's concrete syntax subtree.
     case TargetSubtree;
-    // The exact source text of the files that hold targeted nodes.
     case SourceText;
-    // Whether each local variable is defined just before each targeted node runs.
     case VariableDefinedness;
 }

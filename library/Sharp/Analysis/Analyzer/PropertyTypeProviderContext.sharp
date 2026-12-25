@@ -2,7 +2,6 @@ namespace Sharp.Analysis.Analyzer;
 
 import Sharp.Analysis.PHPVersion;
 
-// What a property type provider gets for one access.
 public struct PropertyTypeProviderContext
 {
     public PropertyTypeProviderContext(

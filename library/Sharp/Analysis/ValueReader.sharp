@@ -1,6 +1,5 @@
 namespace Sharp.Analysis;
 
-// Reads the fields of a message mago sent, each one value of its list, in the order the field's codec gives them.
 internal class ValueReader
 {
     private int count { get; }
@@ -95,13 +94,11 @@ internal class ValueReader
         return this.readBytes();
     }
 
-    // Reads a field that holds a list of its own, such as a message inside this one.
     internal List<Any?> readList() =>
         this.next() is List<Any?> value
             ? value
             : throw ValueReader.unexpected("a list", this.values.getOrNull(this.position - 1));
 
-    // Reads a field that holds an object mago's engine built.
     internal Any? readObject() => this.next();
 
     internal void finish()

@@ -2,7 +2,6 @@ namespace Sharp.Analysis.Reporting;
 
 import Sharp.Analysis.Span;
 
-// A source range highlighted by a reported issue.
 public struct Annotation
 {
     public Annotation(

@@ -2,6 +2,4 @@ namespace Sharp.Analysis.Analyzer;
 
 import Sharp.Analysis.Syntax.NodeKind;
 
-// Inspects the selected syntax nodes after their file is analyzed. Mago matches targets itself and sends only the files
-// that hold matching nodes, so a hook gets the final inferred types without walking every source file.
 public interface NodeAnalysisHook : TargetedAnalysisHook<NodeKind> {}

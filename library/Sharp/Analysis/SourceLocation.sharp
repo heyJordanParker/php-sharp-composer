@@ -1,6 +1,5 @@
 namespace Sharp.Analysis;
 
-// A source span paired with its logical file name.
 public struct SourceLocation
 {
     public SourceLocation(

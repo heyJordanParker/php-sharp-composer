@@ -1,6 +1,5 @@
 namespace Sharp.Analysis;
 
-// A half-open byte range within a source file.
 public struct Span
 {
     public Span(

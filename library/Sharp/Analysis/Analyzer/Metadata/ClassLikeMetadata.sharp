@@ -3,7 +3,6 @@ namespace Sharp.Analysis.Analyzer.Metadata;
 import Sharp.Analysis.SourceLocation;
 import Sharp.Analysis.Type;
 
-// A snapshot of a class, interface, trait or enum.
 public struct ClassLikeMetadata
 {
     public ClassLikeMetadata(
@@ -40,6 +39,5 @@ public struct ClassLikeMetadata
         public List<VersionRange> availableVersions { get; },
     ) {}
 
-    // Whether the inherited metadata is incomplete because a hierarchy dependency could not be resolved.
     public bool hasIncompleteHierarchy() => !this.unresolvedHierarchyDependencies.isEmpty();
 }

@@ -1,9 +1,5 @@
 namespace Sharp.Analysis.Types;
 
-// A function, method or closure. A method carries its class's rule as the host answers it, spec section 24:
-// `sharp` when the class is a PHP# class-like, found only by its exact name, and `exactNames` when the class keys its
-// methods by their declared names, as a PHP# class-like and a plain PHP class below a PHP# parent or interface do. An
-// identifier a plugin builds has neither, and compares by the rule of the identifier it is compared with.
 public struct FunctionLikeIdentifier
 {
     public FunctionLikeIdentifier(
@@ -28,8 +24,6 @@ public struct FunctionLikeIdentifier
         }
     }
 
-    // Whether both name one function-like: a function in any case, a closure by its name, and a method by its class's
-    // rule, so `Box::total` and `Box::Total` of a class with exact names are two methods.
     public bool equals(FunctionLikeIdentifier other)
     {
         if (this.kind != other.kind) {

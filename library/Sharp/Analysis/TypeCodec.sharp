@@ -53,15 +53,12 @@ import Sharp.Analysis.Types.VariableType;
 import Sharp.Analysis.Types.Variance;
 import Sharp.Visibility;
 
-// Reads and writes types in the layout mago's engine reads and writes them.
 internal class TypeCodec
 {
     private const int MAXIMUM_MEMBERS = 65_536;
 
-    // A method identifier's rule: its class is a PHP# class-like.
     private const int SHARP_CLASS = 1;
 
-    // A method identifier's rule: its class keys its methods by their declared names.
     private const int EXACT_NAMES = 2;
 
     internal static Type readComplete(ValueReader reader)
@@ -713,7 +710,6 @@ internal class TypeCodec
         }
     }
 
-    // A union's flags, after the place mago keeps it at.
     private static TypeFlags readFlags(ValueReader reader)
     {
         reader.readU32();
@@ -734,7 +730,6 @@ internal class TypeCodec
         );
     }
 
-    // A union's atomic types, after its flags.
     private static List<AtomicType> readUnionAtomics(ValueReader reader)
     {
         const count = reader.readCount(TypeCodec.MAXIMUM_MEMBERS);
@@ -798,7 +793,6 @@ internal class TypeCodec
         };
     }
 
-    // A byte that holds null as 0, false as 1 and true as 2.
     private static bool? readOptionalBoolean(ValueReader reader, string what)
     {
         const value = reader.readU8();

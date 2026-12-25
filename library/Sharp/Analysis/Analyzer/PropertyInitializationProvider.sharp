@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Analyzer;
 
-// Marks targeted declared properties as initialized by a framework's behavior outside the class.
 public interface PropertyInitializationProvider : TargetedProvider<PropertyTarget>
 {
     bool isPropertyInitialized(PropertyInitializationProviderContext context);

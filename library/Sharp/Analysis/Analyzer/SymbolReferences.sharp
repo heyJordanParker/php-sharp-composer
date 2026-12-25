@@ -4,7 +4,6 @@ import Sharp.Analysis.Analyzer.Metadata.MemberIdentifier;
 import Sharp.Analysis.AnalyzerProtocol;
 import Sharp.Analysis.HostClient;
 
-// Mago's final merged symbol reference graph, read on demand.
 public class SymbolReferences
 {
     private Map<string, List<SymbolReference>> to = [:];

@@ -3,10 +3,8 @@ namespace Sharp.Analysis;
 import Sharp.Analysis.Analyzer.Plugin;
 import Sharp.Analysis.Linter.Rule;
 
-// A mago extension and the capabilities it contributes.
 public class Extension
 {
-    // `identifier` is stable and globally unique, `name` is for people, and `version` is the extension package's.
     public Extension(
         public string identifier { get; },
         public string name { get; },

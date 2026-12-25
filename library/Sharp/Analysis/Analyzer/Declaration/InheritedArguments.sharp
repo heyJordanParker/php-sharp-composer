@@ -3,7 +3,6 @@ namespace Sharp.Analysis.Analyzer.Declaration;
 import Sharp.Analysis.Span;
 import Sharp.Analysis.Type;
 
-// The arguments a declaration gives a generic direct parent class or interface, in the parent's type parameter order.
 public struct InheritedArguments
 {
     public InheritedArguments(

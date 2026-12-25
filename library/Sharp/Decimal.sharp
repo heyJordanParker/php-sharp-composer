@@ -40,7 +40,6 @@ public struct Decimal : string
 
     public int scale => this.number.scale;
 
-
     public static Decimal operator +(Decimal a, Decimal b) =>
         Decimal.from(new Number(a.number.value).add(b.number.value));
 

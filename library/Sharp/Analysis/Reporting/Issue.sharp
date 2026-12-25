@@ -3,7 +3,6 @@ namespace Sharp.Analysis.Reporting;
 import Sharp.Analysis.SourceLocation;
 import Sharp.Analysis.Span;
 
-// A diagnostic reported by an extension.
 public struct Issue
 {
     private Issue(
@@ -88,7 +87,6 @@ public struct Issue
     public Issue withEdit(TextEdit edit) =>
         new Issue(this.message, this.notes, this.help, this.link, this.annotations, [...this.edits, edit]);
 
-    // `text`, refused with `refusal` when it is empty.
     private static string filled(string text, string refusal) =>
         text.isEmpty() ? throw new ArgumentException(refusal) : text;
 }

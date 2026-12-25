@@ -1,7 +1,5 @@
 namespace Sharp.Analysis.Analyzer;
 
-// Selects the methods with an attribute that a framework calls from outside. An exact class also matches its
-// subclasses and implementations.
 public struct AttributedEntryPoint
 {
     public ClassTarget target { get; }

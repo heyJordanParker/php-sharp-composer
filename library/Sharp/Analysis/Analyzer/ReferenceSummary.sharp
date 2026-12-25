@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Analyzer;
 
-// The dependency reference counts an analysis produced.
 public struct ReferenceSummary
 {
     public ReferenceSummary(

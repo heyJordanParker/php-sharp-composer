@@ -3,8 +3,6 @@ namespace Sharp.Analysis.Analyzer.Declaration;
 import Sharp.Analysis.Reporting.Level;
 import Sharp.Analysis.Span;
 
-// A problem a codebase-scan hook found while it read a declaration. Mago reports it under the hook's plugin, at the span
-// in the refined declaration's file.
 public struct RefinementIssue
 {
     public RefinementIssue(

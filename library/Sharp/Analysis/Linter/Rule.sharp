@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Linter;
 
-// A custom linter rule, run once for each syntax node it subscribes to.
 public interface Rule
 {
     RuleDefinition definition { get; }

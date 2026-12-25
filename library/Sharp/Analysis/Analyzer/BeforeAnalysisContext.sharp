@@ -4,7 +4,6 @@ import Sharp.Analysis.PHPVersion;
 import Sharp.Analysis.Reporting.Issue;
 import Sharp.Analysis.Reporting.Level;
 
-// What a before-analysis hook gets.
 public class BeforeAnalysisContext : LifecycleContext
 {
     public BeforeAnalysisContext(

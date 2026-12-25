@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Analyzer;
 
-// How a function target matches a function's name.
 public enum FunctionTargetKind : int
 {
     case Exact = 1;

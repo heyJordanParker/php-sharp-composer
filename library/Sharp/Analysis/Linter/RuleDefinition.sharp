@@ -3,8 +3,6 @@ namespace Sharp.Analysis.Linter;
 import Sharp.Analysis.Reporting.Level;
 import Sharp.Analysis.Syntax.NodeKind;
 
-// What a custom linter rule is: its globally unique issue code, its name, its description, its default level, whether
-// it runs by default, and the node kinds it runs on.
 public struct RuleDefinition
 {
     public RuleDefinition(

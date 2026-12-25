@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Analyzer;
 
-// A custom analyzer plugin that registers semantic providers and hooks.
 public interface Plugin
 {
     PluginDefinition definition { get; }

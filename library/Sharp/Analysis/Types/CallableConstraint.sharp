@@ -2,7 +2,6 @@ namespace Sharp.Analysis.Types;
 
 import Sharp.Analysis.Type;
 
-// A constraint a callable signature puts on the types of its parameters.
 public struct CallableConstraint
 {
     public CallableConstraint(

@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Types;
 
-// A refined class-like string: any, generic, a literal, or one of a type.
 public struct ClassLikeStringType
 {
     public ClassLikeStringType(

@@ -1,6 +1,5 @@
 namespace Sharp.Analysis;
 
-// A call-forwarding request, which mago's engine builds whole.
 internal struct CallForwardingRequest
 {
     internal CallForwardingRequest(

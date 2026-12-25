@@ -2,7 +2,6 @@ namespace Sharp.Analysis.Syntax;
 
 import Sharp.Analysis.Span;
 
-// A comment of a source file and its span.
 public struct Trivia
 {
     public Trivia(

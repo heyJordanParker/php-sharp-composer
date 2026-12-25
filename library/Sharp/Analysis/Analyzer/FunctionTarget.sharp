@@ -1,7 +1,5 @@
 namespace Sharp.Analysis.Analyzer;
 
-// Selects the functions a function-oriented provider handles: one name, the names that start with a prefix, or the
-// names in a namespace.
 public struct FunctionTarget
 {
     private FunctionTarget(

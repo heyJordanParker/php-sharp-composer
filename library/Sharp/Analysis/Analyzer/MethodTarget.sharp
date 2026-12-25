@@ -1,7 +1,5 @@
 namespace Sharp.Analysis.Analyzer;
 
-// Selects the method calls a return-type or callable-signature provider handles. An exact class also matches its
-// subclasses and implementations, and a trailing `*` matches every name that starts with what comes before it.
 public struct MethodTarget
 {
     public MethodTarget(

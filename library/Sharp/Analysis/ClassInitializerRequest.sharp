@@ -2,7 +2,6 @@ namespace Sharp.Analysis;
 
 import Sharp.Analysis.Analyzer.Metadata.ClassLikeMetadata;
 
-// A class-initializer request.
 internal struct ClassInitializerRequest
 {
     internal ClassInitializerRequest(

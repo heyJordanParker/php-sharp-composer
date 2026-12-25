@@ -3,7 +3,6 @@ namespace Sharp.Analysis.Analyzer.Metadata;
 import Sharp.Analysis.SourceLocation;
 import Sharp.Analysis.Type;
 
-// A case of an enum.
 public struct EnumCaseMetadata
 {
     public EnumCaseMetadata(

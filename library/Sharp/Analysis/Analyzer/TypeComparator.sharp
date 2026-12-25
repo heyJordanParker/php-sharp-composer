@@ -6,17 +6,13 @@ import Sharp.Analysis.HostClient;
 import Sharp.Analysis.MetadataCache;
 import Sharp.Analysis.Type;
 
-// Compares types with mago's own type system, knowing the codebase.
 public class TypeComparator
 {
     private const int MAXIMUM_COMPARISONS = 65_536;
 
     private Map<string, ComparisonAnswer> answers = [:];
 
-    // `recordRead` records a class-level read of every class-like a comparison names, cached or not, when the comparator
-    // serves one file's hooks or providers.
     public TypeComparator(
-        // The analysis generation whose cache keeps each answer, or none when nothing keeps them.
         private int? cacheGeneration { get; } = null,
         private Function<void(int, int, List<string>)>? recordRead { get; } = null,
     ) {}
@@ -29,7 +25,6 @@ public class TypeComparator
     public bool canBeIdentical(Type left, Type right) =>
         this.compareMultiple([TypeComparison.canBeIdentical(left, right)])[0];
 
-    // Evaluates several type relationships, of any kinds, in one request to mago.
     public List<bool> compareMultiple(List<TypeComparison> comparisons)
     {
         if (comparisons.isEmpty()) {
@@ -111,7 +106,6 @@ public class TypeComparator
         this.answers[key] = answer;
     }
 
-    // Records the class-likes one answered comparison named.
     private void recordClassLikes(List<string> classLikes)
     {
         this.record(AnalyzerProtocol.GET_CLASS_LIKES, 0, classLikes);

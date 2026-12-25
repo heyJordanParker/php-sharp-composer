@@ -3,10 +3,8 @@ namespace Sharp.Analysis;
 import Sharp.Analysis.Reporting.Issue;
 import Sharp.Analysis.Syntax.NodeKind;
 
-// The messages between mago and an extension worker about linter rules.
 internal class LinterProtocol
 {
-    // The name every linter message starts with.
     internal const string NAME = "linter";
 
     internal const int DESCRIBE_REQUEST = 1;
@@ -76,8 +74,6 @@ internal class LinterProtocol
         return new LintRequest(activeRules, sourceFile);
     }
 
-    // Each issue comes with the index of the rule that reported it. `ruleTimes` is how long each rule's calls took,
-    // when mago asked.
     internal static List<Any?> writeLintResponse(List<[int, Issue]> reportedIssues, RuleTimes? ruleTimes)
     {
         if (reportedIssues.count() > LinterProtocol.MAXIMUM_ISSUES) {

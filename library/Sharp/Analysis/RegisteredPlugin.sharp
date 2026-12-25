@@ -9,7 +9,6 @@ import Sharp.Analysis.Analyzer.MethodTarget;
 import Sharp.Analysis.Analyzer.Plugin;
 import Sharp.Analysis.Analyzer.PluginDefinition;
 
-// An analyzer plugin a worker registered: what it is, and each of its providers and hooks with the index mago knows it by.
 internal struct RegisteredPlugin
 {
     internal RegisteredPlugin(

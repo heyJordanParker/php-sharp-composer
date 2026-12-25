@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Analyzer;
 
-// What an access does to an extension-provided property.
 public enum PropertyAccessKind
 {
     case Read;

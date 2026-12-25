@@ -2,7 +2,6 @@ namespace Sharp.Analysis.Analyzer.Metadata;
 
 import Sharp.Analysis.SourceLocation;
 
-// A get or set hook of a property.
 public struct PropertyHookMetadata
 {
     public PropertyHookMetadata(

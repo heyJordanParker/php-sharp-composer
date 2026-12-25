@@ -3,18 +3,13 @@ namespace Sharp.Analysis;
 import Sharp.Analysis.Reporting.Issue;
 import Sharp.Analysis.Reporting.Level;
 
-// What a worker reducer gets on the interpreter that reduces every worker's contribution.
 public class WorkerReductionContext
 {
     public WorkerReductionContext(
-        // The workers' contributions, in stable thread order.
         public List<string> workerPayloads { get; },
-        // Receives each issue the reducer reports.
         private Function<void(Level, string, Issue)> reportIssue { get; },
     ) {}
 
-    // Reports `issue` in the analysis the payloads come from, as an after-analysis hook reports one. Its code is `code`
-    // under the extension's identifier, and its primary annotation names the file it points into.
     public void report(Level level, string code, Issue issue)
     {
         if (code.isEmpty()) {

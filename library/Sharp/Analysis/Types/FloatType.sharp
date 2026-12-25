@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Types;
 
-// A refined float: any, an unspecified literal, or one literal value.
 public struct FloatType
 {
     public FloatType(

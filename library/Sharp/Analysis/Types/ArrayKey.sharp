@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Types;
 
-// The key of a known array item: an integer, a string, or a class-like constant.
 public struct ArrayKey
 {
     public ArrayKey(

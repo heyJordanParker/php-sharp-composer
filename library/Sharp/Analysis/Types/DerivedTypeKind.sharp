@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Types;
 
-// The form of a type derived from other types.
 public enum DerivedTypeKind
 {
     case KeyOf;

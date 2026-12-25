@@ -1,6 +1,5 @@
 namespace Sharp.Analysis;
 
-// Mago's answer to one type comparison, and the class-likes it read to give it.
 internal struct ComparisonAnswer
 {
     internal ComparisonAnswer(

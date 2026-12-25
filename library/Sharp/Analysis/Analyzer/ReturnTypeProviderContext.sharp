@@ -2,7 +2,6 @@ namespace Sharp.Analysis.Analyzer;
 
 import Sharp.Analysis.PHPVersion;
 
-// What a return-type provider gets for one invocation.
 public struct ReturnTypeProviderContext
 {
     public ReturnTypeProviderContext(

@@ -1,7 +1,5 @@
 namespace Sharp.Analysis.Analyzer;
 
-// What an analyzer plugin is: its globally unique identifier, which analyzer configuration names, its name, its
-// description, its other configuration names, and whether it runs by default.
 public struct PluginDefinition
 {
     public PluginDefinition(

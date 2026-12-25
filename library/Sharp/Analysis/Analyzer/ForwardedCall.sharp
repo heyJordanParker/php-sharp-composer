@@ -2,7 +2,6 @@ namespace Sharp.Analysis.Analyzer;
 
 import Sharp.Analysis.Type;
 
-// The methods a magic access runs, in order, starting on the receiver.
 public struct ForwardedCall
 {
     public ForwardedCall(

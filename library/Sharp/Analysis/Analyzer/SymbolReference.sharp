@@ -2,7 +2,6 @@ namespace Sharp.Analysis.Analyzer;
 
 import Sharp.Analysis.Analyzer.Metadata.MemberIdentifier;
 
-// One directed edge of mago's final symbol reference graph.
 public struct SymbolReference
 {
     public SymbolReference(

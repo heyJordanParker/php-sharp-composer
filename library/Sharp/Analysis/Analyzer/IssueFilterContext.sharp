@@ -3,8 +3,6 @@ namespace Sharp.Analysis.Analyzer;
 import Sharp.Analysis.PHPVersion;
 import Sharp.Analysis.Reporting.ReportedIssue;
 
-// What an issue filter gets to decide whether one native analyzer issue stays. The contents are the exact bytes mago
-// analyzed in memory, which need not match a file on disk.
 public struct IssueFilterContext
 {
     public IssueFilterContext(

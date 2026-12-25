@@ -22,7 +22,6 @@ import Sharp.Analysis.Analyzer.PluginRegistry;
 import Sharp.Analysis.Analyzer.PropertyInitializationProvider;
 import Sharp.Analysis.Analyzer.PropertyTypeProvider;
 
-// Records each registration a plugin makes, in the order it makes them.
 internal class RecordingPluginRegistry : PluginRegistry
 {
     internal List<InitializationHook> initializationHooks { get; set; } = [];

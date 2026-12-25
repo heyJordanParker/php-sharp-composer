@@ -4,26 +4,20 @@ import Sharp.Analysis.Syntax.Node;
 import Sharp.Analysis.Syntax.SourceFile;
 import Sharp.Analysis.Type;
 
-// What a node-analysis hook gets for one targeted node, after its file is analyzed.
 public class NodeAnalysisContext : LifecycleContext
 {
     public FileAnalysis analysis { get; }
 
-    // The references every hook that targets this file shares.
     public ReferenceRegistry references { get; }
 
-    // The target's inferred type, when the hook requires `TargetExpressionTypes`.
     public Type? targetType { get; }
 
-    // The direct call receiver's type, when the hook requires `ReceiverType`.
     public Type? receiverType { get; }
 
-    // The direct argument value types, in source order, when the hook requires `ArgumentTypes`.
     public List<Type?> argumentTypes { get; }
 
     private Map<string, VariableDefinedness>? definedness { get; }
 
-    // The hook's issues go to `context`'s, since they belong to the same file.
     public NodeAnalysisContext(
         AfterFileAnalysisContext context,
         public SourceFile source { get; },
@@ -43,8 +37,6 @@ public class NodeAnalysisContext : LifecycleContext
         this.definedness = data.variableDefinedness;
     }
 
-    // Whether a local variable exists just before the target node runs, or null when the hook doesn't require
-    // `VariableDefinedness`. The name may come with or without its leading `$`.
     public VariableDefinedness? variableDefinedness(string variable)
     {
         if (variable.isEmpty() || variable == "$") {

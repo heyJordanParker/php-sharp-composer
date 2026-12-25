@@ -28,6 +28,24 @@ public final class CodebaseReadsTest
     }
 
     [Test]
+    public void aMethodSearchRefusesTwoTargetsAndAWildcardBeforeItsEnd()
+    {
+        const codebase = new Codebase(1, PHPVersion.fromParts(8, 4), []);
+
+        const two =
+            Expect.throws<ArgumentException>(() => {
+                codebase.findMethods(className: "App\\Order", descendantsOf: "App\\Model");
+            });
+        const inner =
+            Expect.throws<ArgumentException>(() => {
+                codebase.findMethods(name: "on*Event");
+            });
+
+        Expect.that(two.getMessage().startsWith("A method search cannot target one class and descendants at once."));
+        Expect.that(inner.getMessage().startsWith("Method search wildcards are only allowed at the end."));
+    }
+
+    [Test]
     public void aMemberQueryReadsTheMemberNotItsClass()
     {
         const reads = new CodebaseReads();

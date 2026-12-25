@@ -2,8 +2,6 @@ namespace Sharp.Analysis.Analyzer.Declaration;
 
 import Sharp.Analysis.Types.Variance;
 
-// One type parameter a class or method declares, with the bound every argument satisfies and, for a class, how its
-// members use it. A method's own type parameter is invariant.
 public struct TypeParameter
 {
     public TypeParameter(

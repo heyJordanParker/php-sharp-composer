@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Analyzer.Assertion;
 
-// An assertion carrying the tracked variable on the other side of a comparison.
 public struct VariableAssertion : Assertion
 {
     public VariableAssertion(

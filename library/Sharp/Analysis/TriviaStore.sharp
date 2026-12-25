@@ -3,8 +3,6 @@ namespace Sharp.Analysis;
 import Sharp.Analysis.Syntax.Trivia;
 import Sharp.Analysis.Syntax.TriviaKind;
 
-// The comments of a source snapshot, read from what mago sends: a 9-byte record each, its kind in one byte, then its
-// start and end in four bytes each, big-endian.
 internal class TriviaStore
 {
     internal const int RECORD_SIZE = 9;
@@ -41,7 +39,6 @@ internal class TriviaStore
         return read;
     }
 
-    // The big-endian four-byte number at `offset` of comment `index`'s record.
     private int word(int index, int offset) =>
         global.unpack("N", this.records, offset) is [int value]
             ? value

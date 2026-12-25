@@ -3,8 +3,6 @@ namespace Sharp.Analysis.Analyzer;
 import Sharp.Analysis.Analyzer.Metadata.PropertyMetadata;
 import Sharp.Analysis.PHPVersion;
 
-// What a property-initialization provider gets. The property metadata's name starts with `$`, and a provider target's
-// name doesn't.
 public struct PropertyInitializationProviderContext
 {
     public PropertyInitializationProviderContext(

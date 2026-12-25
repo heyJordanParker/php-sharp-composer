@@ -2,7 +2,6 @@ namespace Sharp.Analysis.Analyzer.Metadata;
 
 import Sharp.Analysis.SourceLocation;
 
-// An attribute on a declaration: its class name, where it is written, and its arguments.
 public class AttributeMetadata
 {
     public AttributeMetadata(
@@ -11,7 +10,6 @@ public class AttributeMetadata
         public List<AttributeArgumentMetadata> arguments { get; },
     ) {}
 
-    // The argument named one of `names`, or else the positional argument at `position`.
     public AttributeArgumentMetadata? argument(int position, string ...names)
     {
         const named = this.arguments.firstOrNull(argument => argument.name is string name && names.contains(name));

@@ -1,7 +1,5 @@
 namespace Sharp.Analysis.Analyzer.Metadata;
 
-// The flags the analyzer sets on scanned metadata. `bits` holds all 64 of them, so bit 63 is the sign bit of `int`.
-// Each flag is named as the analyzer names it, the PHP# ones from `SHARP` on included.
 public struct MetadataFlags
 {
     public const int ABSTRACT = 1;
@@ -20,7 +18,6 @@ public struct MetadataFlags
 
     public const int INTERNAL = 1 << 7;
 
-    // A member no source declares, which the compiler adds, as a PHP# type's `parse` and `tryParse`.
     public const int GENERATED = 1 << 8;
 
     public const int CALLED_BEFORE_FINALLY = 1 << 9;
@@ -91,64 +88,44 @@ public struct MetadataFlags
 
     public const int EXTERNAL = 1 << 43;
 
-    // Declared in a PHP# file.
     public const int SHARP = 1 << 44;
 
-    // A PHP# module, spec section 32, which holds only laws and never runs.
     public const int MODULE = 1 << 45;
 
-    // A PHP# named constructor, spec section 9.1, called as `new Class.name(…)`.
     public const int NAMED_CONSTRUCTOR = 1 << 46;
 
-    // A PHP# property declared with `init`, spec section 6.1, set only while its object is created.
     public const int INIT = 1 << 47;
 
-    // A PHP# event, spec section 15.
     public const int EVENT = 1 << 48;
 
-    // A PHP# extension method, spec section 26.
     public const int EXTENSION_METHOD = 1 << 49;
 
-    // A PHP# extension's computed property, spec section 26.
     public const int EXTENSION_PROPERTY = 1 << 50;
 
-    // A PHP# `effect` class, spec section 29: an effect.
     public const int EFFECT_CLASS = 1 << 51;
 
-    // A PHP# struct, spec section 10.
     public const int STRUCT = 1 << 52;
 
-    // A PHP# property each creation of its object must set, spec sections 6.1 and 10.
     public const int REQUIRED = 1 << 53;
 
-    // A PHP# operator, spec section 19.
     public const int OPERATOR = 1 << 54;
 
-    // A PHP# enum case that runs as a class, spec section 20.
     public const int ENUM_CASE_CLASS = 1 << 55;
 
-    // A PHP# sealed interface, spec section 20.1.
     public const int SEALED = 1 << 56;
 
-    // A PHP# property whose `set` or `init` is `internal`, spec section 5.
     public const int INTERNAL_SET = 1 << 57;
 
-    // A PHP# class-like of a project, whose `composer.json` says `"type": "project"`.
     public const int PROJECT = 1 << 58;
 
-    // A PHP# declaration or member written `internal`, spec section 5. `INTERNAL` stays PHPDoc's `@internal`.
     public const int INTERNAL_REACH = 1 << 59;
 
-    // A PHP# field, spec section 6: storage that is never a property.
     public const int FIELD = 1 << 60;
 
-    // A PHP# static whose initial value runs as code when its class's statics are first used, spec section 6.
     public const int RUNTIME_INITIAL_VALUE = 1 << 61;
 
-    // A PHP# parameter whose default is `Position.current()`, spec section 27.
     public const int CALLER_POSITION = 1 << 62;
 
-    // A PHP# function parameter whose type states no effects, spec section 29. It is bit 63, PHP's `PHP_INT_MIN`.
     public const int TAKES_ON_EFFECTS = 1 << 63;
 
     public MetadataFlags(

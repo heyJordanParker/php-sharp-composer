@@ -4,8 +4,6 @@ import Sharp.Analysis.Analyzer.Declaration.ClassLikeRefinement;
 import Sharp.Analysis.Analyzer.Declaration.FunctionLikeRefinement;
 import Sharp.Analysis.PHPVersion;
 
-// A batch of source files, in a fixed order, that mago selected while it scans the codebase. A scan hook clears what it
-// derived when `firstBatch` is true, and provider requests start only after the batch whose `lastBatch` is true.
 public class CodebaseScanContext
 {
     public CodebaseScanContext(
@@ -13,12 +11,9 @@ public class CodebaseScanContext
         public List<CodebaseScanFile> files { get; },
         public bool firstBatch { get; },
         public bool lastBatch { get; },
-        // Receives each refinement.
         private Function<void(ClassLikeRefinement|FunctionLikeRefinement)> receiveRefinement { get; },
     ) {}
 
-    // Refines a class-like or function-like declared in one of this batch's files. Every worker gets the same batch and
-    // describes it the same way.
     public void refine(ClassLikeRefinement|FunctionLikeRefinement refinement)
     {
         if (!this.files.any(file => file.path == refinement.file)) {

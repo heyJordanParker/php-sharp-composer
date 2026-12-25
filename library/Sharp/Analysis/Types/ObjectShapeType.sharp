@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Types;
 
-// An object shape: its known properties, and whether it holds no others.
 public struct ObjectShapeType : AtomicType
 {
     public ObjectShapeType(

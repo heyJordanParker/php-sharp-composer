@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Types;
 
-// The kind of function-like an identifier names.
 public enum FunctionLikeKind
 {
     case Function;

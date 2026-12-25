@@ -2,7 +2,6 @@ namespace Sharp.Analysis;
 
 import Sharp.Analysis.Analyzer.FileAnalysisRequirement;
 
-// A registered hook or provider: its index, its plugin, the callback, its targets and what it requires.
 internal struct RegisteredTargetedCallback
 {
     internal RegisteredTargetedCallback(

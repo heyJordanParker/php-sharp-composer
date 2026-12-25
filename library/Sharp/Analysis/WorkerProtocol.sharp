@@ -1,9 +1,7 @@
 namespace Sharp.Analysis;
 
-// The messages between mago and an extension worker that manage the worker itself.
 internal class WorkerProtocol
 {
-    // The name every worker management message starts with.
     internal const string NAME = "worker";
 
     internal const int COLLECT_REQUEST = 1;
@@ -28,9 +26,6 @@ internal class WorkerProtocol
         return [kind, reader];
     }
 
-    // Reads the classes a class loads request asks after, each a lowercase class name.
-    // Answers whether the worker's class loads hold one of the classes asked after.
-    // Each payload is keyed by the index of the extension whose reducer collected it.
     internal static List<Any?> writeCollectResponse(Map<int, string> payloadsByExtension)
     {
         const writer = WorkerProtocol.createMessage(WorkerProtocol.COLLECT_RESPONSE);
@@ -43,7 +38,6 @@ internal class WorkerProtocol
         return writer.finish();
     }
 
-    // Each extension's payloads from every worker, by the extension's index.
     internal static Map<int, List<string>> readReduceRequest(ValueReader reader, List<int> reducerIndices)
     {
         const workerCount = reader.readCount(WorkerProtocol.MAXIMUM_WORKERS);
@@ -62,7 +56,6 @@ internal class WorkerProtocol
         return payloadsByExtension;
     }
 
-    // Answers a reduce request with `issues`, the issues the reducers reported, as the analyzer protocol writes them.
     internal static List<Any?> writeReduceResponse(List<Any?> issues) =>
         new ValueWriter([WorkerProtocol.NAME, WorkerProtocol.REDUCE_RESPONSE, issues]).finish();
 

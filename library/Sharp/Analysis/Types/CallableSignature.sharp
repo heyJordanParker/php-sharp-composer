@@ -2,7 +2,6 @@ namespace Sharp.Analysis.Types;
 
 import Sharp.Analysis.Type;
 
-// The parameters and return type of a callable type.
 public struct CallableSignature
 {
     public CallableSignature(

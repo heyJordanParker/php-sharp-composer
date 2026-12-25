@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Types;
 
-// A refined int: a literal, a range, or open at one end.
 public struct IntegerType
 {
     public IntegerType(

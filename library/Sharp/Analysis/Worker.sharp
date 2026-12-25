@@ -52,8 +52,6 @@ import Sharp.Analysis.Reporting.Issue;
 import Sharp.Analysis.Reporting.Level;
 import Sharp.Analysis.Syntax.NodeKind;
 
-// Serves one or more mago extensions from the file of an extension host, which mago runs in the interpreter of each
-// analysis thread.
 public class Worker
 {
     private List<Extension> extensions;
@@ -84,8 +82,6 @@ public class Worker
 
     private List<RegisteredTargetedCallback> codebaseScanHooks;
 
-    // The identifiers of the plugins that register a provider. A provider may answer from anything its plugin read, in
-    // any callback, so what such a plugin reads can change the analyzed code.
     private List<string> pluginsWithProviders;
 
     private List<int> activeRuleIndices = [];
@@ -96,11 +92,8 @@ public class Worker
 
     private PHPVersion phpVersion = new PHPVersion(0);
 
-    // The analysis generation of the request mago sent last.
     private int generation = 0;
 
-    // What the callbacks of the request being served report, each with the index of its rule or plugin, and for a
-    // plugin the file whose hooks reported it.
     private List<[int, Issue]> lintIssues = [];
 
     private List<[int, ReportedPluginIssue, string?]> pluginIssues = [];
@@ -304,9 +297,6 @@ public class Worker
                         ];
                     }
                 }
-                // A hook's targets name class-likes and methods as written, since the worker knows no class's rule:
-                // `Box::open` and `Box::Open` are two methods of a class with exact names, and the PHP# `Demo\Order`
-                // and `Demo\ORDER` two class-likes, spec section 24. mago matches each by the codebase's keys.
                 const registeredMethodCallAnalysisHooks =
                     Worker.registerTargetedCallbacks(
                         registry.methodCallAnalysisHooks,
@@ -396,8 +386,6 @@ public class Worker
         this.pluginsWithProviders = pluginsWithProviders;
     }
 
-    // Registers each of `callbacks`, a `kind` of `plugin`, at the indices from `start`. `targetKey` names a target, so
-    // a callback that names one twice is refused.
     private static List<RegisteredTargetedCallback> registerTargetedCallbacks(
         List<Object> callbacks,
         int start,
@@ -453,8 +441,6 @@ public class Worker
         return registered;
     }
 
-    // Registers this worker with mago, which runs the host's file in each analysis thread's interpreter and calls the
-    // worker there, one request at a time. Throws `ProtocolViolationException` when the file runs outside mago.
     public void run()
     {
         if (!global.function_exists("Mago\\Engine\\ask")) {
@@ -462,12 +448,10 @@ public class Worker
                 "A worker runs inside mago: name its file as an extension host's `file` in composer.json's extra.sharp.extension-hosts, and run mago.",
             );
         }
-        // The log starts before any hook runs, so it hears each class a hook asks the autoloaders for.
         Hosts.classLoads();
         Hosts.register(this);
     }
 
-    // Serves one request of mago's, a list of values, and gives the response, a list of values too.
     internal List<Any?> handleRequest(List<Any?> payload)
     {
         const name = payload.getOrNull(0);
@@ -493,7 +477,6 @@ public class Worker
         }
     }
 
-    // The error for a request of mago's that `exception` says this worker can't read, which names its extensions.
     private ProtocolViolationException unreadable(ProtocolViolationException exception)
     {
         const extensions = this.extensions.map(extension => `\`${extension.identifier}\``).join(", ");
@@ -656,9 +639,6 @@ public class Worker
         );
     }
 
-    // Answers a provider or issue-filter request, recording every codebase read it makes for the file mago is
-    // analyzing: in `codeReads` when the plugin that made it registers a provider, as every provider's plugin does, and
-    // in `issueReads` otherwise.
     private List<Any?> handleProviderRequest(
         int kind,
         ValueReader reader,
@@ -926,7 +906,6 @@ public class Worker
         return AnalyzerProtocol.writeReturnTypeResponse(null);
     }
 
-    // The callback registered at `index`, which mago names a `what` by.
     private static RegisteredTargetedCallback registered(
         List<RegisteredTargetedCallback> callbacks,
         int index,
@@ -936,13 +915,11 @@ public class Worker
             `mago requested unregistered ${what} index ${index}.`,
         );
 
-    // The error for a callback whose object no longer implements the hook it was registered as.
     private static ProtocolViolationException misregistered(RegisteredTargetedCallback registered) =>
         new ProtocolViolationException(
             `A callback registered by \`${registered.plugin}\` is not the hook it was registered as.`,
         );
 
-    // The error for a callback of `plugin`, a `what`, that threw `exception`.
     private static ProtocolViolationException failed(string what, string plugin, Exception exception) =>
         new ProtocolViolationException(`${what} in \`${plugin}\` failed: ${exception.getMessage()}`, exception);
 
@@ -1033,13 +1010,9 @@ public class Worker
         const recording = kind != AnalyzerProtocol.AFTER_ANALYSIS_REQUEST;
         for (const analysis of analyses) {
             const file = analysis is FileAnalysis fileAnalysis ? fileAnalysis.file : null;
-            // A batch runs several files' hooks, so each file's start is progress of its own. mago names the one file
-            // of an after-file request itself.
             if (file != null && kind == AnalyzerProtocol.AFTER_FILE_ANALYSIS_BATCH_REQUEST) {
                 HostClient.progress(`the hooks of ${file}`);
             }
-            // A file's hooks read for it, and the before-analysis hooks for every file, since a rule may keep what it
-            // read there and answer each file from it. What a plugin with a provider reads can change the code.
             const issueReads = new CodebaseReads();
             const codeReads = new CodebaseReads();
             const recordIssue =
@@ -1056,7 +1029,6 @@ public class Worker
                         `mago requested unregistered analyzer plugin index ${pluginIndex}.`,
                     );
                 const identifier = registered.definition.identifier;
-                // One request runs every plugin's project-level hooks, so each plugin's start is progress of its own.
                 if (projectHooks != null) {
                     HostClient.progress(`the ${projectHooks} hooks of plugin \`${identifier}\``);
                 }
@@ -1124,7 +1096,6 @@ public class Worker
                     throw Worker.failed("Analyzer lifecycle hook", identifier, exception);
                 }
             }
-            // A file's hooks read every class their worker had loaded when they finished, so each file names its end.
             if (recording) {
                 recordedReads.add([file, issueReads, codeReads, Hosts.classLoads().end()]);
             }
@@ -1166,10 +1137,6 @@ public class Worker
                 targets.data.getOrNull(targetIndex) ?? throw new ProtocolViolationException(
                     `This file analysis contains no target data at index ${targetIndex}.`,
                 );
-            // A PHP# method call reaches the hooks of the node it means, as mago reads it: a hook that targets function
-            // calls receives `global.max()`, as it receives `max()` in PHP, one that targets static calls receives
-            // `Calc.make()`, whose receiver mago bound to a class, as it receives `Calc::make()`, and one that targets
-            // instantiations receives `PaymentResult.Declined(…)`, as it receives `new PaymentResult\Declined(…)`.
             const meaning = data.meaning;
             const hooks =
                 meaning == null
@@ -1219,7 +1186,6 @@ public class Worker
         }
     }
 
-    // The node analysis hooks that target any of `kinds`, each once, in registration order.
     private static List<RegisteredTargetedCallback> nodeAnalysisHooksTargeting(
         RegisteredPlugin registered,
         List<NodeKind> kinds,

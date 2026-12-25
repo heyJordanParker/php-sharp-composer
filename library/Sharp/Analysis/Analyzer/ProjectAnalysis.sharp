@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Analyzer;
 
-// The merged analysis result of the whole codebase.
 public struct ProjectAnalysis
 {
     private Map<string, FileAnalysis> byFile { get; }

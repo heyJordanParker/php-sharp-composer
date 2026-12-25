@@ -2,7 +2,6 @@ namespace Sharp.Analysis.Syntax;
 
 import Sharp.Analysis.Span;
 
-// A name of a source file as the resolver resolved it.
 public struct ResolvedName
 {
     public ResolvedName(

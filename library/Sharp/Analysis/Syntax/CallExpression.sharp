@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Syntax;
 
-// A structured view over a function, method or static method call.
 public struct CallExpression
 {
     private CallExpression(
@@ -8,8 +7,6 @@ public struct CallExpression
         public Node callee { get; },
         public Node? receiver { get; },
         public Node? member { get; },
-        // The PHP# type arguments the call passes, as the `<Order>` of `Json.decode<Order>(body)`, or null for a call
-        // that passes none, which every PHP call is.
         public Node? typeArguments { get; },
         public List<CallArgument> arguments { get; },
         private bool staticCall { get; },
@@ -35,7 +32,6 @@ public struct CallExpression
                 children.getOrNull(0) ?? throw new ArgumentException("A call node has no callee.", "node"),
             );
         const member = function ? null : children.getOrNull(1);
-        // A PHP# method call's type arguments come before its argument list, as `attributes<Action>()`.
         let next = function ? 1 : 2;
         let typeArguments = children.getOrNull(next);
         if (typeArguments != null && typeArguments.kind == NodeKind.TypeArgumentList) {
@@ -48,13 +44,8 @@ public struct CallExpression
             throw new ArgumentException("A call node has no argument list.", "node");
         }
         const arguments = CallExpression.argumentsOf(source, argumentList);
-        // Mago names a class at the member of `PaymentResult.Declined(…)`, which builds that enum case, spec section 20,
-        // as `new PaymentResult\Declined(…)` does: no call of a function or a method.
         const memberName = member == null ? null : source.resolvedName(member);
         const builds = memberName?.binding == Binding.ClassName;
-        // A PHP# static call is a method call whose receiver is a bare name Mago bound to a class, `Calc.make()`, the
-        // enclosing class, `Self.cap()`, as PHP's `static::cap()`, or its parent, `super.save()` or
-        // `super<HasLabel>.label()`, as PHP's `parent::save()`.
         const staticCall =
             node.kind == NodeKind.StaticMethodCall
                 || node.kind == NodeKind.MethodCall
@@ -62,8 +53,6 @@ public struct CallExpression
                 && (callee.kind == NodeKind.ConstantAccess && source.resolvedName(callee)?.binding == Binding.ClassName
                     || callee.kind == NodeKind.Keyword && ["Self", "super"].contains(source.text(callee))
                     || callee.kind == NodeKind.SuperOf);
-        // A PHP# call of a plain PHP function, `global.max()` or `Pdf.render()`, is a method call whose member Mago
-        // names as the function.
         if (member != null && memberName != null && !builds) {
             return new CallExpression(node, member, null, member, typeArguments, arguments, false, true);
         }
@@ -125,8 +114,6 @@ public struct CallExpression
                 callee = next;
             }
 
-            // A PHP# call of a local, `twice(1)`, calls the function value it holds, which has no name, as `$twice(1)`
-            // has none: Mago names no function there.
             const named =
                 [
                     NodeKind.Identifier,
@@ -142,7 +129,6 @@ public struct CallExpression
         return selector == null || selector.kind != NodeKind.LocalIdentifier ? null : source.text(selector);
     }
 
-    // Each argument of `argumentList`, positional, named or spread, in order.
     private static List<CallArgument> argumentsOf(SourceFile source, Node argumentList)
     {
         List<CallArgument> found = [];

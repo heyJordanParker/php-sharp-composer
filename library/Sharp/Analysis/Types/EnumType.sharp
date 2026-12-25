@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Types;
 
-// An enum, or one of its cases.
 public struct EnumType : AtomicType
 {
     public EnumType(

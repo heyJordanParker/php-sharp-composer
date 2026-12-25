@@ -1,6 +1,5 @@
 namespace Sharp.Analysis.Types;
 
-// A refined string: its literal value and what is known of its contents.
 public struct StringType
 {
     public StringType(

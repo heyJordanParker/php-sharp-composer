@@ -1,7 +1,5 @@
 namespace Sharp.Analysis;
 
-// Packs the fields of one string mago reads whole, such as a method search, in the byte layout mago's PayloadReader
-// reads: big-endian integers, a byte for a boolean, and a string after its 32-bit length.
 internal class PayloadWriter
 {
     private string payload = "";

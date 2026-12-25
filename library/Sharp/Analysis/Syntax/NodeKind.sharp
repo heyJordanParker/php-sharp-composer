@@ -1,7 +1,5 @@
 namespace Sharp.Analysis.Syntax;
 
-// Stable names of concrete syntax tree nodes exposed to extensions, generated from the Rust `NodeKind` by
-// scripts/regen-sdk-node-kinds.php.
 public enum NodeKind : string
 {
     case Program = "Program";
