@@ -74,20 +74,21 @@ public effect abstract class Database
     private async T attempt<T>(Function<Async<T>() uses Database, Events, Clock> body, TransactionScope scope)
     {
         await this.begin();
-        Internal.holdEmits();
+        const held = Internal.holdEmits();
         try {
-            const result = await Internal.scoped(this.scopeKey(), scope, Database.run<T>(body, scope));
+            const run = Internal.scoped("sharp.emits", held, Database.run<T>(body, scope));
+            const result = await Internal.scoped(this.scopeKey(), scope, run);
             await this.commit();
             scope.committed = true;
             for (const participant of scope.participants) {
                 participant.committed();
             }
-            scope.emitted = new HeldDispatches(Internal.releaseEmits());
+            scope.emitted = new HeldDispatches(Internal.releaseEmits(held));
 
             return result;
         } finally {
             if (!scope.committed) {
-                Internal.dropEmits();
+                Internal.dropEmits(held);
                 await this.rollback();
                 for (const participant of scope.participants) {
                     participant.rolledBack();
