@@ -19,6 +19,15 @@ internal final class SchemaWriter
         }
     }
 
+    // Whether running `operations` rebuilds a table.
+    internal bool rebuilds(List<SchemaOperation> operations) =>
+        this.sqlite()
+            && operations.any(
+                (SchemaOperation operation) => operation.kind == OperationKind.AlterColumn
+                || operation.kind == OperationKind.AddForeignKey
+                || operation.kind == OperationKind.DropForeignKey,
+            );
+
     private async void write(SchemaOperation operation)
     {
         const table = this.quote(operation.table);

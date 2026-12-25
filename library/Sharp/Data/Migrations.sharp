@@ -8,7 +8,8 @@ import Sharp.System.ExitCode;
 // `Database.transaction` with the insert of its row there. The table is made when `migrate` runs. A migration that
 // throws stops the command, which writes its message to standard error and returns 1, after the migrations before it.
 // Each migration records its change in a `MigrationBuilder`, which `migrate` writes as the database's SQL inside that
-// transaction. With a `target` id, `migrate` stops there: it reverts each applied migration after the target through its
+// transaction. A migration that rebuilds a SQLite table runs with foreign keys off, as Entity Framework Core's does, and
+// fails when it leaves a row pointing at nothing. With a `target` id, `migrate` stops there: it reverts each applied migration after the target through its
 // `down`, newest first, and deletes its row.
 public final class Migrations
 {
@@ -53,7 +54,9 @@ public final class Migrations
                 continue;
             }
             try {
-                await this.database.transaction(() => this.revert(migration));
+                const schema = new MigrationBuilder();
+                migration.down(schema);
+                await this.record(schema, migration.id, "DELETE FROM sharp_migrations WHERE id = ?");
             } catch (Throwable failure) {
                 this.console.writeError(`${failure.getMessage()}\n`);
 
@@ -69,7 +72,13 @@ public final class Migrations
                 continue;
             }
             try {
-                await this.database.transaction(() => this.apply(migration));
+                const schema = new MigrationBuilder();
+                migration.up(schema);
+                await this.record(
+                    schema,
+                    migration.id,
+                    "INSERT INTO sharp_migrations (id, applied_at) VALUES (?, CURRENT_TIMESTAMP)",
+                );
             } catch (Throwable failure) {
                 this.console.writeError(`${failure.getMessage()}\n`);
 
@@ -81,25 +90,40 @@ public final class Migrations
         return ExitCode.success;
     }
 
-    // Writes what `migration.up` records and the row that records the migration.
-    private async int apply(Migration migration)
+    // Writes `schema`'s operations and `row`, the change of the migration's row, in one transaction. A rebuild drops the
+    // old table, which would delete or empty the rows that point at it, so foreign keys are off while it runs. SQLite
+    // ignores that switch inside a transaction, so it is here and not in `SchemaWriter`.
+    private async void record(MigrationBuilder schema, string id, string row)
     {
-        const schema = new MigrationBuilder();
-        migration.up(schema);
-        await new SchemaWriter(this.database).run(schema.operations);
-
-        return await this.database.execute("INSERT INTO sharp_migrations (id, applied_at) VALUES (?, CURRENT_TIMESTAMP)", [
-            migration.id,
-        ]);
+        const writer = new SchemaWriter(this.database);
+        const rebuilds = writer.rebuilds(schema.operations);
+        if (rebuilds) {
+            await this.database.execute("PRAGMA foreign_keys = 0");
+        }
+        try {
+            await this.database.transaction(() => this.write(writer, schema, rebuilds, id, row));
+        } finally {
+            if (rebuilds) {
+                await this.database.execute("PRAGMA foreign_keys = 1");
+            }
+        }
     }
 
-    // Writes what `migration.down` records and deletes the row that records the migration.
-    private async int revert(Migration migration)
+    private async int write(SchemaWriter writer, MigrationBuilder schema, bool rebuilds, string id, string row)
     {
-        const schema = new MigrationBuilder();
-        migration.down(schema);
-        await new SchemaWriter(this.database).run(schema.operations);
+        await writer.run(schema.operations);
+        if (rebuilds) {
+            const broken = await this.database.queryFirst("PRAGMA foreign_key_check");
+            if (broken != null) {
+                const table = broken.get("table") as string ?? "";
+                const parent = broken.get("parent") as string ?? "";
 
-        return await this.database.execute("DELETE FROM sharp_migrations WHERE id = ?", [migration.id]);
+                throw new InvalidOperationException(
+                    `Migrations.migrate: ${id} leaves a row of ${table} that points at no row of ${parent}`,
+                );
+            }
+        }
+
+        return await this.database.execute(row, [id]);
     }
 }
