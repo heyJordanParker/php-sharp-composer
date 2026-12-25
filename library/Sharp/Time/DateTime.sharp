@@ -106,9 +106,14 @@ public struct DateTime : string
         ) {
             return null;
         }
-        const parsed = new DateTime(instant, zone);
+        const written = Instant.offsetSeconds(instantText);
+        const short = new DateTime(instant, zone).offset.seconds - written;
+        if (short <= -60 || short >= 60) {
+            return null;
+        }
+        const exact = new DateTime(new Instant(instant.epochSeconds - short, instant.nanosecond), zone);
 
-        return parsed.offset.seconds == Instant.offsetSeconds(instantText) ? parsed : null;
+        return exact.offset.seconds - written == short ? exact : null;
     }
 
     // The date and the time of day, as "2026-10-22T21:30:00" or "2026-10-22T21:30:00.250".

@@ -38,13 +38,15 @@ internal final class Query
         return new Query(this.filters, this.orders, this.descending, this.limit, this.offset, includes);
     }
 
-    internal Query withLimit(int count) {
+    internal Query withLimit(int count)
+    {
         const limit = this.limit is int held ? global.min(held, count) : count;
 
         return new Query(this.filters, this.orders, this.descending, limit, this.offset, this.includes);
     }
 
-    internal Query withOffset(int count) {
+    internal Query withOffset(int count)
+    {
         const limit = this.limit is int held ? global.max(held - count, 0) : null;
 
         return new Query(this.filters, this.orders, this.descending, limit, this.offset + count, this.includes);

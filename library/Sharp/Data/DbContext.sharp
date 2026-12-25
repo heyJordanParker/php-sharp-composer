@@ -655,7 +655,7 @@ public class DbContext
                 const written = properties.map(property => `\`${property}\``).join(" and ");
 
                 return new SaveChangesError(
-                    `Saving \`${name}\` broke the table's unique constraint \`${model.table}_${columns}_unique\`: another row has ${properties.count()
+                    `Saving \`${name}\` broke the table's unique constraint \`ix_${model.table}_${columns}\`: another row has ${properties.count()
                         == 1
                             ? "this"
                             : "these"} ${written}.`,

@@ -11,6 +11,11 @@ public struct Date : string
         public int month { get; },
         public int day { get; },
     ) {
+        if (year < 0 || year > 9999) {
+            throw new ArgumentException(
+                `\`Date\` takes a year from 0 to 9999, which its text holds, and ${year} is not one.`,
+            );
+        }
         if (month < 1 || month > 12 || day < 1 || day > Date.daysInMonth(year, month)) {
             throw new ArgumentException(
                 `\`Date\` takes a day of the calendar, and ${year}-${month}-${day} is not one.`,
