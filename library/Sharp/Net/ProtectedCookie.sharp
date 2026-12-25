@@ -5,15 +5,10 @@ import Sharp.Encoding.Json;
 import Sharp.Encoding.JsonValue;
 import Sharp.Internal.ParsesTypeArgument;
 
-// The value of a cookie whose fields are `Secret`s, which `Sessions`, `Authentication`, `Antiforgery` and `SignedLinks`
-// send, and an app's own cookies can: the base64url of the JSON of a struct, each field stored encrypted under
-// `SHARP_KEYS`. The struct's type is the value's purpose: a value protected as one struct does not open as another.
 public static class ProtectedCookie
 {
     public static string protect<T>(T value) => Base64.encode(Json.encode(value).toBytes(), true);
 
-    // The `T` the cookie value holds, or null when it is no value of `protect` that the key ring decrypts: a field that
-    // is not an object holding only `encrypted` is a field no key encrypted.
     [ParsesTypeArgument]
     public static T? unprotect<T>(string? cookie)
     {

@@ -1,9 +1,6 @@
 namespace Sharp.Net;
 
-// The route a request matched, spec section 29: `HttpContext.endpoint` holds it from the moment `Routes` matches the
-// request, before its handler runs. Each `RoutePath` is one.
 public interface Endpoint
 {
-    // The route's template, as its `RoutePath` writes it, as `/orders/{id}`.
     string pattern { get; }
 }

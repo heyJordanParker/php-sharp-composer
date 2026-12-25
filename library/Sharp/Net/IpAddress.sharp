@@ -1,14 +1,11 @@
 namespace Sharp.Net;
 
-// An IPv4 or IPv6 address. It holds the address's bytes, so two texts of one address, as `::1` and
-// `0:0:0:0:0:0:0:1`, give `==` addresses.
 public struct IpAddress : string
 {
     private IpAddress(
         private Bytes bytes { get; },
     ) {}
 
-    // The address it is stored as, which `parse` reads back.
     public string value => this.toString();
 
     public static Result<IpAddress, ParseError> parse(string text) =>
@@ -23,11 +20,8 @@ public struct IpAddress : string
 
     public IpFamily family => this.bytes.length() == 4 ? IpFamily.V4 : IpFamily.V6;
 
-    // `127.0.0.0/8`, or `::1`.
     public bool isLoopback() => this.family == IpFamily.V4 ? this.bytes.toList()[0] == 127 : this.toString() == "::1";
 
-    // `10.0.0.0/8`, `172.16.0.0/12` and `192.168.0.0/16` of RFC 1918, or an IPv6 unique local address, `fc00::/7` of
-    // RFC 4193.
     public bool isPrivate()
     {
         const octets = this.bytes.toList();
@@ -40,7 +34,6 @@ public struct IpAddress : string
         || (octets[0] == 192 && octets[1] == 168);
     }
 
-    // The address as RFC 5952 writes it, as `192.168.0.1` and `2001:db8::1`.
     public string toString() =>
         global.inet_ntop(this.bytes.data) is string text
             ? text

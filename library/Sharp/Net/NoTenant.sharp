@@ -1,8 +1,5 @@
 namespace Sharp.Net;
 
-// The service of an app's tenant type in a scope that holds no tenant, spec section 32: the binding the compiler makes
-// from a `TenantStore<T>` binding builds it, and its constructor throws, so a request to a host no tenant serves answers
-// 404 where its services take the tenant. Outside a request, building its `HttpContext` throws `ContainerError`.
 internal class NoTenant
 {
     public NoTenant(HttpContext context)

@@ -2,8 +2,6 @@ namespace Sharp.Net;
 
 import Sharp.Time.Duration;
 
-// How `Sessions` keeps a session, as ASP.NET Core's session options do. A session's values leave the `Cache`
-// `idleTimeout` after the session's last write, and `Sessions.of` writes them back, so each request restarts it.
 public struct SessionOptions
 {
     public SessionOptions(

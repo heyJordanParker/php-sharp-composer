@@ -5,9 +5,6 @@ import Sharp.Encoding.Base64;
 import Sharp.Encoding.Json;
 import Sharp.Time.Duration;
 
-// The values one visitor keeps across requests, which `Sessions.of` gives. `set`, `remove` and `clear` write the values
-// through to the app's `Cache` at once. The first write of a session that came with no cookie sends the cookie
-// `.Sharp.Session`, so a visitor who never stores a value gets none.
 public synchronized final class Session
 {
     private Cache cache;
@@ -33,7 +30,6 @@ public synchronized final class Session
         this.idle = idle;
     }
 
-    // The value kept under `key`, or null.
     public Bytes? get(string key) => this.values[key] is string text ? Base64.decode(text).unwrap() : null;
 
     public async void set(string key, Bytes value)
@@ -42,7 +38,6 @@ public synchronized final class Session
         await this.write();
     }
 
-    // A key the session doesn't hold is not an error.
     public async void remove(string key)
     {
         this.values.remove(key);

@@ -1,7 +1,5 @@
 namespace Sharp.Net;
 
-// The tokens `BearerTokens.issue` and `refresh` give: an API client sends `accessToken` as `Authorization: Bearer
-// <accessToken>` for `expiresIn` seconds, then trades `refreshToken` for a new pair.
 public struct AccessTokenResponse
 {
     public AccessTokenResponse(

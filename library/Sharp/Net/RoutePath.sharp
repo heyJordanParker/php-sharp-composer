@@ -2,18 +2,6 @@ namespace Sharp.Net;
 
 import Sharp.Text.Regex;
 
-// A web app's route, declared once: the pattern of the route that reads the struct `TRoute`, a whole path from `/`
-// whose `{name}` segments each name a field of `TRoute`. `Routes.get` and the methods beside it register the route from
-// it, and `path` builds a link to the route from a `TRoute`, so no code writes the route's path a second time. A
-// segment that names no field of `TRoute` throws `ArgumentException`.
-//
-// A segment is one of these templates, and each does what it does in endpoint routing:
-// - `{name}` takes one segment of the path. The field's type is its constraint: a segment that doesn't read as the
-//   field's `int`, `float`, `bool` or backed enum matches no route, so the next route is tried.
-// - `{name?}` is optional, so its field must be nullable, and the path matches with or without the segment.
-// - `{**name}` takes the rest of the path, slashes included, so it is the last segment, and its field must be a
-//   `string`.
-// - `{name:regex(pattern)}` takes a segment that the regular expression `pattern` matches, or the route doesn't match.
 public final class RoutePath<TRoute : Object> : Endpoint
 {
     private List<string> segments;
@@ -74,10 +62,6 @@ public final class RoutePath<TRoute : Object> : Endpoint
         }
     }
 
-    // The path of the route for `route`: each `{name}` segment takes that field's value, percent-encoded, a `{**name}`
-    // segment's slashes kept, and a `{name?}` segment with a null value is left out. Each other field of `route` that
-    // isn't null goes in the query string, in field order. With no `route`, a pattern with no required `{name}` segment
-    // is the path, and one with a segment throws `ArgumentException`.
     public string path(TRoute? route = null)
     {
         if (route is null) {
@@ -131,10 +115,6 @@ public final class RoutePath<TRoute : Object> : Endpoint
         return RoutePath<TRoute>.joined(segments) + (query.isEmpty() ? "" : "?" + Url.buildQuery(query));
     }
 
-    // The text each `{name}` segment of the pattern takes from `given`, a request's path split at each `/`, or null when
-    // the path doesn't match the pattern: a literal segment differs, a segment is missing that isn't optional, the path
-    // has more segments than the pattern and no `{**name}` takes them, or a segment doesn't fit its field's type or its
-    // regular expression. A `{name?}` segment the path lacks takes no entry.
     internal Map<int|string, Any?>? values(List<string> given)
     {
         const wanted = this.segments;
@@ -187,8 +167,6 @@ public final class RoutePath<TRoute : Object> : Endpoint
         return given.count() > wanted.count() ? null : values;
     }
 
-    // Whether `text` reads as the type of `field`: an `int`, a `float`, a `bool` as `true` or `false`, or the backing
-    // value of a case of a backed enum. A field of any other type reads any text, and the route's struct judges it.
     private static bool reads(Field field, string text)
     {
         const type = field.type.nonNullable();
@@ -208,7 +186,6 @@ public final class RoutePath<TRoute : Object> : Endpoint
         return true;
     }
 
-    // The path of `segments`, the segments of the pattern that stay, from `/`.
     private static string joined(List<string> segments)
     {
         const path = global.implode("/", segments);
@@ -216,20 +193,16 @@ public final class RoutePath<TRoute : Object> : Endpoint
         return path == "" ? "/" : path;
     }
 
-    // The PHP pattern of the expression a segment's `regex(...)` holds.
     private static string delimited(string expression) => "~" + expression.replace("~", "\\~") + "~";
 
-    // The expression inside `regex(...)`, or null when the constraint is any other.
     private string? expression(string constraint) =>
         constraint.startsWith("regex(") && constraint.endsWith(")")
             ? constraint.substring(6, constraint.length() - 1)
             : null;
 
-    // What a `{...}` segment holds between its braces, or null for a literal segment.
     private string? inner(string segment) =>
         segment.startsWith("{") && segment.endsWith("}") ? segment.substring(1, segment.length() - 1) : null;
 
-    // The part of a `{...}` segment before its constraint: the field's name with a `?` or a leading `**`.
     private string? head(string segment)
     {
         const inner = this.inner(segment);
@@ -240,7 +213,6 @@ public final class RoutePath<TRoute : Object> : Endpoint
         return inner.indexOf(":") is int at ? inner.substring(0, at) : inner;
     }
 
-    // The constraint after the `:` of a `{...}` segment, or null.
     private string? constraint(string segment)
     {
         const inner = this.inner(segment);
@@ -248,7 +220,6 @@ public final class RoutePath<TRoute : Object> : Endpoint
         return inner is string text && text.indexOf(":") is int at ? text.substring(at + 1) : null;
     }
 
-    // The name of the field a `{...}` segment reads, or null for any other segment.
     private string? named(string segment)
     {
         const head = this.head(segment);
@@ -260,9 +231,7 @@ public final class RoutePath<TRoute : Object> : Endpoint
         return name.endsWith("?") ? name.substring(0, name.length() - 1) : name;
     }
 
-    // Whether a `{...}` segment is `{name?}`.
     private bool optional(string segment) => this.head(segment)?.endsWith("?") ?? false;
 
-    // Whether a `{...}` segment is `{**name}`.
     private bool rest(string segment) => this.head(segment)?.startsWith("**") ?? false;
 }

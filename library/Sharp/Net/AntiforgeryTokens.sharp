@@ -2,8 +2,6 @@ namespace Sharp.Net;
 
 import Sharp.Text.Html;
 
-// What `Antiforgery.tokens` gives a page: the request token a form post carries back, as the hidden input `field`
-// writes it, or as the header `headerName` names for a script's post.
 public struct AntiforgeryTokens
 {
     public string formFieldName => Antiforgery.fieldName;

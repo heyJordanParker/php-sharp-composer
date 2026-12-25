@@ -1,14 +1,11 @@
 namespace Sharp.Net;
 
-// The request a web front controller's `main` runs for under php-http, and the response it writes, spec section 27.
 public final class HttpContext
 {
     public HttpRequest request { get; }
 
     public HttpResponseWriter response { get; }
 
-    // The route the request matched, set by `Routes` before the route's handler runs, or null while none has. A group's
-    // filter reads it after its `next` returns.
     public Endpoint? endpoint {
         get;
         internal set;

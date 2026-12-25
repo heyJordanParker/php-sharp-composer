@@ -3,8 +3,6 @@ namespace Sharp.Net;
 import Sharp.Security.Secret;
 import Sharp.Time.Instant;
 
-// What a `BearerTokens` access or refresh token holds, in JSON, each field stored encrypted, bound to its field: which
-// kind of token it is, the user, the user's security stamp and when it expires.
 internal struct BearerTicket
 {
     public BearerTicket(

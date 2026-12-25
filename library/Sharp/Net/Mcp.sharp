@@ -10,11 +10,6 @@ extern Internal.mcpTools uses none;
 extern Internal.callTool uses none;
 extern Internal.reportException uses none;
 
-// An MCP server's answer to one request, spec section 29: JSON-RPC 2.0 over Streamable HTTP, stateless. `initialize`,
-// `tools/list` and `tools/call` read the table `mago compile` writes of each `[McpTool]` method of the tools' class, and
-// `tools/call` calls the method directly and awaits it. A tool that gives a struct, or a `Result` of one, lists its
-// JSON Schema as its `outputSchema` and answers it as `structuredContent` too. A `Result.Err` and a throw answer an
-// error the agent reads. Its effects are those of the `routes.mcp` call that serves the tools.
 internal static class Mcp
 {
     internal static async HttpResponse answer(HttpContext context, Object tools)
@@ -47,10 +42,8 @@ internal static class Mcp
         };
     }
 
-    // What a tool that isn't `async` gave, as `callTool` gives it to be awaited.
     internal static async Any? ready(Any? value) => value;
 
-    // What `tools/list` gives of the tool `row` of `tools`.
     private static Map<string, Any?> listed(Object tools, McpToolRow row)
     {
         Map<string, Any?> listed =
@@ -67,8 +60,6 @@ internal static class Mcp
         return listed;
     }
 
-    // The struct with fields that the method of `row` gives, from inside `Async` and `Result`, and null for a method
-    // that gives any other type, a struct stored as its value among them.
     private static Class<Any?>? structured(Object tools, McpToolRow row)
     {
         const method =
@@ -86,7 +77,6 @@ internal static class Mcp
         return type.isStruct() && Internal.backingType(type) == null ? type : null;
     }
 
-    // Runs the tool `parameters` names with its arguments, read as the struct the tool takes.
     private static async HttpResponse call(Any? id, Object tools, Map<string, Any?> parameters)
     {
         const name = parameters.get("name") as string ?? "";
@@ -117,7 +107,6 @@ internal static class Mcp
         return Mcp.content(id, text, false, Mcp.structured(tools, row) == null ? null : returned);
     }
 
-    // A `tools/call`'s result: `text`, whether the tool failed, and its struct when it gives one.
     private static HttpResponse content(Any? id, string text, bool isError, Any? structured)
     {
         Map<string, Any?> result = ["content": [["type": "text", "text": text]], "isError": isError];

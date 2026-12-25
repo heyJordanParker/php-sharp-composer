@@ -1,6 +1,5 @@
 namespace Sharp.Net;
 
-// The method of an HTTP request.
 public enum HttpMethod : string
 {
     case Get = "GET";

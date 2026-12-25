@@ -6,10 +6,6 @@ import Sharp.Time.Clock;
 import Sharp.Time.Duration;
 import Sharp.Time.Instant;
 
-// Access and refresh tokens for API clients: each a ticket of the user and the user's security stamp, protected under
-// `SHARP_KEYS` as `ProtectedCookie` protects a value. A client sends the access token as `Authorization: Bearer
-// <token>`. With `SecurityStamps`, `user` and `refresh` refuse a token whose stamp is no longer the user's, so a
-// password change ends every client's sign-in.
 public final class BearerTokens
 {
     public BearerTokens(
@@ -31,8 +27,6 @@ public final class BearerTokens
         );
     }
 
-    // The user of the request's `Authorization: Bearer` access token, or null for no token, an expired one, or one whose
-    // stamp is no longer the user's.
     public async string? user(HttpContext context)
     {
         const header = context.request.headers["authorization"] ?? "";
@@ -43,7 +37,6 @@ public final class BearerTokens
         return (await this.held("access", header.substring(7)))?.user.value;
     }
 
-    // A new pair for a refresh token that is still valid, or null.
     public async AccessTokenResponse? refresh(string refreshToken)
     {
         if (await this.held("refresh", refreshToken) is not BearerTicket ticket) {
@@ -53,13 +46,11 @@ public final class BearerTokens
         return this.issue(ticket.user.value, ticket.stamp.value);
     }
 
-    // A route group's filter that answers 401 with `WWW-Authenticate: Bearer` to a request with no user.
     public async HttpResponse required(HttpContext context, Function<Async<HttpResponse>(HttpContext)> next) =>
         await this.user(context) == null
             ? new HttpResponse(401, ["www-authenticate" : ["Bearer"]], "".toBytes())
             : await next(context);
 
-    // The ticket `token` holds, when it is a ticket of `kind` that has not expired and whose stamp is still the user's.
     private async BearerTicket? held(string kind, string token)
     {
         if (ProtectedCookie.unprotect<BearerTicket>(token) is not BearerTicket held || held.kind.value != kind) {

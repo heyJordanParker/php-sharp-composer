@@ -5,16 +5,6 @@ import Sharp.Security.Secret;
 import Sharp.Time.Clock;
 import Sharp.Time.Instant;
 
-// The signed-in user of a web app's visitors, spec section 27. A module binds it `singleton`, as it binds `Sessions`.
-// `signIn` sends the cookie the `cookieName` of its `AuthenticationOptions` names, `.Sharp.Auth` by default, which
-// holds the user, when the sign-in was issued and when it ends, whether it persists and the user's security stamp,
-// stored encrypted under `SHARP_KEYS` as a `Secret` field is, so a cookie the key ring did not encrypt, or cannot
-// decrypt, counts as no user. A sign-in ends at the `expiresUtc` of its `AuthenticationProperties`, else the
-// `expireTimeSpan` of the `AuthenticationOptions` after it, and only a persistent one outlives the browser session.
-// With `slidingExpiration`, `user` signs the visitor in again for the same span, with the same persistence, once more
-// than half of the span is gone. With `SecurityStamps`, `user` compares the cookie's stamp with the user's own once
-// `validationInterval` passed since its last check: a different stamp, or none, signs the visitor out, and an equal one
-// rewrites the cookie with the new check's time.
 public final class Authentication
 {
     public Authentication(
@@ -23,8 +13,6 @@ public final class Authentication
         private SecurityStamps? stamps = null,
     ) {}
 
-    // Signs `user` in. `stamp` is the user's security stamp, which only an `Authentication` with `SecurityStamps`
-    // checks, so passing one to any other throws `ArgumentException`.
     public void signIn(
         HttpContext context,
         string user,
@@ -49,8 +37,6 @@ public final class Authentication
         );
     }
 
-    // The user the request's cookie holds, or null when it holds none, when its sign-in has ended, or when its stamp no
-    // longer matches the user's.
     public async string? user(HttpContext context)
     {
         if (
@@ -99,8 +85,6 @@ public final class Authentication
 
     public void signOut(HttpContext context) => context.response.deleteCookie(this.options.cookieName);
 
-    // A route group's filter: `routes.group("/account", this.authentication.required, …)` answers 401 to a request with
-    // no user.
     public async HttpResponse required(HttpContext context, Function<Async<HttpResponse>(HttpContext)> next) =>
         await this.user(context) == null ? HttpResponse.statusCode(401) : await next(context);
 

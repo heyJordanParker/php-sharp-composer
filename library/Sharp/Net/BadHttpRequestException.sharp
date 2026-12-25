@@ -1,7 +1,5 @@
 namespace Sharp.Net;
 
-// A request the app refuses with `status` and `message`, spec section 27. php-http answers one that escapes `main` with
-// its status and its message as problem details, and logs nothing, since the request, not the app, is at fault.
 public class BadHttpRequestException : IOException
 {
     public BadHttpRequestException(

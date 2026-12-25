@@ -4,19 +4,10 @@ import Sharp.Async;
 import Sharp.Encoding.Json;
 import Sharp.Time.Duration;
 
-// How often a client may call a route, spec section 27. A key stands for one client's count, which the app names in its
-// own filter, so two route groups with different prefixes never share one. A module binds `SystemRateLimits`, whose
-// count holds across every thread of its process, or `RedisRateLimits`, whose count every process and machine that
-// reaches its Redis shares, and a test passes a `Sharp.Testing.FakeRateLimits`.
 public effect abstract class RateLimits
 {
-    // Null when the request may go on, which spends `permitCount` of `key`'s `permits` in a window that starts at the
-    // key's first request, else the time until that window ends. A `permitCount` of 0 spends nothing, so it asks
-    // whether the key has a permit left, as a form that shows "try again in N minutes" asks before it counts an attempt.
-    // A negative `permitCount`, or one above `permits`, throws `ArgumentException`.
     public abstract Duration? take(string key, int permits, Duration window, int permitCount = 1);
 
-    // Throws `ArgumentException` for a `permitCount` below 0 or above `permits`, which each `take` checks first.
     protected static void checkPermitCount(int permits, int permitCount)
     {
         if (permitCount < 0 || permitCount > permits) {
@@ -26,13 +17,8 @@ public effect abstract class RateLimits
         }
     }
 
-    // Clears `key`'s count, so its next request starts a new window with every permit, as an app does once a sign-in
-    // that the key limits succeeds.
     public abstract void reset(string key);
 
-    // A route group's filter, called from a filter method of the app's own: runs `next` while `key` has permits left in
-    // its window, and else answers 429 as problem details, RFC 9457, with `Retry-After` the time until the window ends in
-    // whole seconds, rounded up.
     public async HttpResponse limit(
         HttpContext context,
         Function<Async<HttpResponse>(HttpContext)> next,

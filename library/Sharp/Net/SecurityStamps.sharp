@@ -1,10 +1,6 @@
 namespace Sharp.Net;
 
-// Each user's security stamp: a value the app changes whenever a user's credentials change, such as on a password
-// change, so every sign-in and token issued under the old stamp stops working. The app implements it over its own
-// users, and passes it to `Authentication`, `TokenProvider` and `BearerTokens`.
 public effect abstract class SecurityStamps
 {
-    // The user's stamp now, or null for a user that no longer exists.
     public abstract async string? stamp(string user);
 }

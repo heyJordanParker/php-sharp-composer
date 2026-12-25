@@ -1,6 +1,5 @@
 namespace Sharp.Net;
 
-// A message `Mail.send` sends.
 public struct MailMessage
 {
     public MailMessage(

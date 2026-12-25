@@ -2,8 +2,6 @@ namespace Sharp.Net;
 
 import Sharp.Security.Secret;
 
-// What the `signature` of a signed link holds, in JSON: the link's path with its query, and when it expires in epoch
-// seconds, both stored encrypted, bound to their fields.
 internal struct SignedLink
 {
     public SignedLink(

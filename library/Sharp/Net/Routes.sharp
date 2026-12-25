@@ -10,25 +10,6 @@ extern Internal.openGroup uses none;
 extern Internal.closeGroup uses none;
 extern Internal.callEndpoint uses any;
 
-// Maps a web app's routes in its front controller's `main`, spec section 29, as `new Routes(context).get(Paths.order,
-// this.orders.show)` does, where `Paths.order` is the app's `RoutePath<OrderRoute>` for `/orders/{id}`. Each call is one
-// route, and the first route that matches the request answers: every later call does nothing. A route's path is its
-// whole pattern from `/`, which `RoutePath` declares once for the route and for each link to it. A route's handler
-// takes the context and one struct that holds the request's values, read as `Query.parse` reads a query's values: the
-// pattern's `{name}` segments and the route's `defaults` first, then the URL's query, then the body's fields, a form's
-// or an `application/json` object's, and the first source that holds a name wins. A route's `defaults` are values its
-// mapping fixes, as a loop's item that `defaults: ["slug": page.slug]` passes, so no request replaces them. It returns the
-// `HttpResponse` that `Routes` writes, its status, each header and its body, or an `async` handler's `Async` of it. A call
-// records its match, and the handler runs once `main` returns, inside the filters of its groups, outermost first, each
-// awaited. A call that answers nothing writes the
-// status 404, or 405 once a pattern matched the path under another method, unless `fallback` answers it. A route's
-// pattern takes the templates `RoutePath` names: `{page?}`, `{**path}` and `{slug:regex(...)}`, and a `{name}` segment
-// that its field's type can't read matches no route, so the next route is tried. A POST, PUT, PATCH or DELETE whose body is
-// no `application/json` and whose `authorization` header holds no bearer token is a form post, and it must carry the
-// request token `Antiforgery.tokens` gave its page, in the form field or the header the tokens name, or the call writes
-// 400 as problem details, RFC 9457, with the title "The antiforgery token is missing or invalid." A route or a group
-// that takes `disableAntiforgery: true` asks for none, as a route that only programs post a form to does. A call whose struct can't read the values writes 400 as problem details
-// whose `errors` lists each invalid field's problems. Neither runs the handler.
 public final class Routes
 {
     private HttpContext context;
@@ -82,8 +63,6 @@ public final class Routes
         bool disableAntiforgery = false,
     ) => this.route([HttpMethod.Delete], path, handler, defaults, disableAntiforgery);
 
-    // One route for each of `methods`, as `get` registers one for GET: the same path, handler and values, answered under
-    // any method the list holds.
     public Routes map<TRoute : Object>(
         List<HttpMethod> methods,
         RoutePath<TRoute> path,
@@ -92,9 +71,6 @@ public final class Routes
         bool disableAntiforgery = false,
     ) => this.route(methods, path, handler, defaults, disableAntiforgery);
 
-    // Serves the MCP tools of `tools`, each of its methods marked `[McpTool]`, at `path`, spec section 29: a POST of one
-    // JSON-RPC 2.0 message answers `initialize`, `tools/list` and `tools/call`, as the MCP's Streamable HTTP transport
-    // does with no session. A tool's arguments that its struct can't read answer the error -32602 with their problems.
     public Routes mcp<TRoute : Object, TTools : Object>(RoutePath<TRoute> path, TTools tools)
     {
         if (!this.answered) {
@@ -104,8 +80,6 @@ public final class Routes
         return this.route([HttpMethod.Post], path, this.answerMcp, [:]);
     }
 
-    // Answers the request with `handler`'s response when no route answered it, whatever its path and method, so it comes
-    // last: it returns `void`, and no route can follow it.
     public void fallback(Function<HttpResponse|Async<HttpResponse>(HttpContext)> handler)
     {
         if (!this.answered) {
@@ -114,10 +88,6 @@ public final class Routes
         }
     }
 
-    // Runs `filter` when no route answered yet and the path starts with `prefix`, and writes the response it returns.
-    // Its `next` maps the group's routes, each a whole path under `prefix`, and returns the response of the one that
-    // matched, or the 404 or 405 of the group's path. A route whose pattern doesn't start with `prefix` throws
-    // `ArgumentException`. A filter that returns without calling `next` has answered the request.
     public Routes group(
         string prefix,
         Function<HttpResponse|Async<HttpResponse>(HttpContext, Function<Async<HttpResponse>(HttpContext)>)> filter,
@@ -196,9 +166,6 @@ public final class Routes
         return this;
     }
 
-    // The status of a call that answers nothing: 405 once a pattern matched the path under another method, else 404.
-    // Writes the 404 or 405 of a request no route answered yet, once for each status, since each later refusal writes the
-    // same response.
     private void refuse()
     {
         const status = this.elsewhere ? 405 : 404;
@@ -208,19 +175,14 @@ public final class Routes
         }
     }
 
-    // Spec section 29: the server's run of the route `main` matched, once `main` returns: each open group's filter,
-    // outermost first, then the handler, each awaited, and the response the last of them gives is written.
     internal static async void dispatch(HttpContext context)
     {
         Routes.written(context, await Routes.layer(context, 0));
     }
 
-    // The response of the matched route's layer `depth`: the filter of its group `depth`, whose `next` runs the layer
-    // inside it, or past the last group, its handler, or the response the match itself answered.
     private static async HttpResponse layer(HttpContext context, int depth) =>
         await Internal.callEndpoint(context, depth, (HttpContext next) => Routes.layer(next, depth + 1));
 
-    // A layer whose filter or handler isn't `async`, as `callEndpoint` gives each one: its response, awaited at once.
     internal static async HttpResponse ready(HttpResponse response) => response;
 
     private async HttpResponse answerMcp(HttpContext context, Object route) =>
@@ -246,7 +208,6 @@ public final class Routes
 
     private string path() => this.requestPath;
 
-    // `path` and then the names of the URL's query and of the body that `path` lacks.
     private Map<int|string, Any?> withRequestValues(Map<int|string, Any?> path)
     {
         Map<int|string, Any?> values = path;
@@ -264,7 +225,6 @@ public final class Routes
         return values;
     }
 
-    // The fields of the request's body: the object of an `application/json` body, else the form php-http read.
     private Map<int|string, Any?> body()
     {
         const request = this.context.request;
@@ -284,11 +244,8 @@ public final class Routes
     private bool json() =>
         this.context.request.headers["content-type"]?.lowercase().startsWith("application/json") ?? false;
 
-    // A browser adds no `authorization` header to another site's form, so a bearer token, of a scheme RFC 9110 reads in
-    // any case, is one a program sent.
     private bool bearer() => this.context.request.headers["authorization"]?.lowercase().startsWith("bearer ") ?? false;
 
-    // Whether the request is a form post that doesn't carry the request token its page was given.
     private bool forged()
     {
         const method = this.context.request.method;
@@ -310,7 +267,6 @@ public final class Routes
         );
     }
 
-    // The 400 of a request, RFC 9457's problem details with `title`, and each field's problems when `errors` is given.
     private static HttpResponse problem(string title, Map<string, string>? errors)
     {
         Map<string, Any?> details =

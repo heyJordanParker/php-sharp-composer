@@ -2,21 +2,6 @@ namespace Sharp.Net;
 
 import Sharp.Time.Duration;
 
-// A request `Http.send` sends, with its body as `Bytes`, spec section 18, or none, and a request php-http serves. A line
-// break in a header's name or value would start a header of its own, so it is refused. `headers` is the request's
-// `HttpHeaders`, each name lowercase whoever builds the request, read by name as `headers["accept-language"]`.
-// `cookies` is its `RequestCookies`, what the `Cookie` header holds: each `name=value` pair, split on `;`, with its
-// spaces trimmed and its value percent-decoded as `setcookie` encodes it. A pair with no `=` is skipped, and a name
-// keeps its first pair, RFC 6265 section 5.4. The header is parsed the first time `cookies` is read, and the result
-// is kept for the rest of the request, so a request whose handler never reads `cookies` parses nothing. `form` is the fields of a form php-http served, as `Query.values` gives
-// query text, and `files` its uploaded files. `remoteAddress` is the address of the TCP peer that sent a request
-// php-http served, as `$_SERVER['REMOTE_ADDR']` holds it, and the client's address once a known proxy forwards the
-// request: php-http reads `X-Forwarded-For` from the right, as ASP.NET Core's forwarded headers do, when the peer is
-// one of composer.json's `extra.sharp.server` `known-proxies` or in one of its `known-networks`, applying at most `forward-limit`
-// entries. A request `Http.send` sends leaves it empty. `host` is the host the client named, the `Host` header or
-// HTTP/2's `:authority`, without its port, which php-http fills and `Http.send` leaves empty.
-// `Http.send` alone reads the last three. `connectTo` is the address it connects to in place of looking up the URL's
-// host, `connectTimeout` how long the connection may take, and `allowAutoRedirect` whether it follows redirects.
 public struct HttpRequest
 {
     public HttpHeaders headers { get; }

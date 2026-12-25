@@ -3,11 +3,6 @@ namespace Sharp.Net;
 import Sharp.Async;
 import Sharp.Time.Duration;
 
-// A route group's cross-origin filter, spec section 27, called from a filter method of the app's own: a request whose
-// `Origin` header names one of `origins` is allowed. A preflight, an `OPTIONS` request that carries
-// `Access-Control-Request-Method`, answers 204 with no body, and the response of any other request carries
-// `access-control-allow-origin`, the request's origin, and `vary: Origin`. A request with no `Origin`, or one outside
-// `origins`, goes on to `next` with no CORS header. It never answers `*`, and it sends no credentials header.
 public static class Cors
 {
     public static async HttpResponse allow(

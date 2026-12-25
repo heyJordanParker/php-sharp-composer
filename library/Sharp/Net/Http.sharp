@@ -1,10 +1,7 @@
 namespace Sharp.Net;
 
-// HTTP requests. A 404 or a 500 is a returned response. A module binds `SystemHttp`, which sends through curl, and a
-// test passes a `Sharp.Testing.FakeHttp`.
 public effect abstract class Http
 {
-    // A GET.
     public abstract async HttpResponse get(string url);
 
     public abstract async HttpResponse send(HttpRequest request);

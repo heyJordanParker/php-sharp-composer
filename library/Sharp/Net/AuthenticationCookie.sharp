@@ -3,9 +3,6 @@ namespace Sharp.Net;
 import Sharp.Security.Secret;
 import Sharp.Time.Instant;
 
-// What an `Authentication` cookie holds, in JSON: the signed-in user, when the sign-in was issued and when it ends,
-// whether it persists, the user's security stamp at the sign-in, empty for none, and when the stamp was last checked,
-// which store encrypted, bound to their fields.
 internal struct AuthenticationCookie
 {
     public AuthenticationCookie(

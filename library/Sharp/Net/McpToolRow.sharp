@@ -1,7 +1,5 @@
 namespace Sharp.Net;
 
-// One MCP tool of a class, spec section 29, as the engine reads it from the table `mago compile` writes: its name, its
-// description, the struct its arguments fill and its method.
 internal struct McpToolRow
 {
     internal McpToolRow(

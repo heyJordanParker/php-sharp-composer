@@ -2,9 +2,6 @@ namespace Sharp.Net;
 
 import Sharp.Time.Instant;
 
-// What one sign-in asks for, as ASP.NET Core's `AuthenticationProperties` does. A persistent sign-in sends a cookie
-// that outlives the browser session, up to its end, which is `expiresUtc`, or the options' `expireTimeSpan` after the
-// sign-in when that is null. A sign-in that is not persistent sends a browser-session cookie, and its end is the same.
 public struct AuthenticationProperties
 {
     public AuthenticationProperties(

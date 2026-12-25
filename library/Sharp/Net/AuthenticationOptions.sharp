@@ -2,11 +2,6 @@ namespace Sharp.Net;
 
 import Sharp.Time.Duration;
 
-// How `Authentication` names and ends a sign-in, as ASP.NET Core's cookie authentication options do. `cookieName` is
-// the cookie it sends, so two `Authentication`s with two names sign two kinds of user in, each with its own cookie. A
-// sign-in lasts `expireTimeSpan` from its issue unless its `AuthenticationProperties` name an end. With
-// `slidingExpiration`, `user` issues the sign-in again for the same span once more than half of it is gone. With
-// `SecurityStamps`, `user` checks the cookie's security stamp once `validationInterval` passed since its last check.
 public struct AuthenticationOptions
 {
     public AuthenticationOptions(

@@ -1,10 +1,6 @@
 namespace Sharp.Net;
 
-// The tenants an app serves, each found by the host a request names, spec section 32. The app binds its own, as
-// `singleton TenantStore<Tenant> = AppTenants;`, which alone serves its tenant type as a scoped service: php-http awaits
-// `find` for each request's host before it builds the request's services.
 public effect abstract class TenantStore<TTenant : Object>
 {
-    // The tenant that serves `host`, or null for none.
     public abstract async TTenant? find(string host);
 }

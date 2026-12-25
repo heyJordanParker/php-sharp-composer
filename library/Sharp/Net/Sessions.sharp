@@ -6,12 +6,6 @@ import Sharp.Encoding.Json;
 import Sharp.Security.Secret;
 import Sharp.WeakMap;
 
-// The sessions of a web app's visitors, spec section 27. A module binds it `singleton`, and `of(context)` gives the
-// request's `Session`, the same one each time for one context. The cookie `.Sharp.Session` holds the session's id,
-// stored encrypted under `SHARP_KEYS` as a `Secret` field is, so a cookie the key ring did not encrypt, or cannot
-// decrypt, counts as no cookie. The session's values are one `Cache` entry, `session:<id>`, which expires the
-// `idleTimeout` of the `SessionOptions` after its last write, 20 minutes by default: `of` writes it back, so each
-// request restarts it.
 public final class Sessions
 {
     internal static string cookieName => ".Sharp.Session";
@@ -44,9 +38,7 @@ public final class Sessions
 
     internal static string entry(string id) => `session:${id}`;
 
-    // The cookie's value: a `SessionCookie`, whose id is encrypted, as `ProtectedCookie` protects it.
     internal static string cookieOf(string id) => ProtectedCookie.protect(new SessionCookie(new Secret<string>(id)));
 
-    // The id the cookie value holds, or null when it is no value of `cookieOf` that the key ring decrypts.
     private static string? idIn(string? cookie) => ProtectedCookie.unprotect<SessionCookie>(cookie)?.id.value;
 }

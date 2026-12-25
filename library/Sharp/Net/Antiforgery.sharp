@@ -3,10 +3,6 @@ namespace Sharp.Net;
 import Sharp.Security.Secret;
 import Sharp.WeakMap;
 
-// The antiforgery tokens of a web app's form posts. `tokens` gives the tokens a page writes into its forms, and sends the
-// cookie `__Host-Antiforgery` when the request has none that the key ring decrypts: a random token, stored encrypted as
-// a `Secret` field is, `Secure`, `HttpOnly`, `SameSite.Strict`, on every path and with no domain, so a sibling subdomain
-// can't set it. `Routes` refuses a form post whose request token doesn't hold the cookie's token.
 public static class Antiforgery
 {
     internal static string cookieName => "__Host-Antiforgery";
@@ -25,7 +21,6 @@ public static class Antiforgery
         return new AntiforgeryTokens(Antiforgery.protect(token));
     }
 
-    // Whether `requestToken` holds the token of the request's cookie.
     internal static bool holds(HttpContext context, string? requestToken)
     {
         const expected = Antiforgery.cookieToken(context);

@@ -4,16 +4,8 @@ import Sharp.Internal;
 
 extern Internal.openScopeWith uses none;
 
-// Each request's tenant, found by its host, spec section 32. An app binds its store alone,
-// `singleton TenantStore<Tenant> = AppTenants;`, which serves its tenant type as a scoped service: php-http awaits the
-// store's `find` for each request's host before it builds the request's services, and each scoped service that takes
-// the tenant, as `scoped Database(Tenant tenant) = …`, serves that tenant alone.
 public static class Tenants
 {
-    // Runs `body` for `tenant` outside a request, as a console command or a job does, in a new scope that holds
-    // `tenant` as the service of `TTenant`, the tenant type the app's `TenantStore` serves, whichever subclass `tenant`
-    // is, so each scoped service `body` builds serves that tenant. The scope lasts until the call `body` gives has
-    // ended, as `Scope.run`'s does.
     public static async T run<TTenant : Object, T>(TTenant tenant, Function<Async<T>()> body)
     {
         const scope = Internal.openScopeWith(tenant, typeof(TTenant));

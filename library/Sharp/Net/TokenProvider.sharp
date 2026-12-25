@@ -5,10 +5,6 @@ import Sharp.Time.Clock;
 import Sharp.Time.Duration;
 import Sharp.Time.Instant;
 
-// Purpose tokens, such as a password reset link's or an email confirmation's: `generate` protects the purpose, the
-// user, the user's security stamp and the time it was made under `SHARP_KEYS`, as `ProtectedCookie` does, and
-// `validate` opens it for the same purpose, user and stamp while it is younger than `tokenLifespan`. A token stops
-// working once the user's stamp changes.
 public final class TokenProvider
 {
     public TokenProvider(

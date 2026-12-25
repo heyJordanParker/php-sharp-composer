@@ -6,11 +6,6 @@ import Sharp.Security.Secret;
 import Sharp.Time.Clock;
 import Sharp.Time.Duration;
 
-// Links that expire and refuse a changed query, spec section 27. `path` gives the link of a route with one more query
-// field, `signature`, which holds the link's path and query and the second it expires, stored encrypted under
-// `SHARP_KEYS` as a `Secret` field is, so a link signed under an older key of the ring still opens. `required` is a
-// route group's filter that refuses a link whose signature is missing, not the key ring's, for another path or query,
-// or past its expiry. Every signed link expires. A module binds it `singleton`, as it binds `Authentication`.
 public final class SignedLinks
 {
     private static string field => "signature";
@@ -19,7 +14,6 @@ public final class SignedLinks
         private Clock clock,
     ) {}
 
-    // The path of `route` as `path` builds it, and the `signature` that opens it until `expiresAfter` has passed.
     public string path<TRoute : Object>(RoutePath<TRoute> path, TRoute? route, Duration expiresAfter)
     {
         const target = path.path(route);
@@ -29,8 +23,6 @@ public final class SignedLinks
         return `${target}${target.contains("?") ? "&" : "?"}${SignedLinks.field}=${Url.encode(signature)}`;
     }
 
-    // A route group's filter: `routes.group("/download", this.links.required, …)` answers 403 as problem details, RFC
-    // 9457, to a request whose link is not signed, is changed or has expired, and runs `next` for any other.
     public async HttpResponse required(HttpContext context, Function<Async<HttpResponse>(HttpContext)> next)
     {
         if (this.opens(context.request.url)) {
