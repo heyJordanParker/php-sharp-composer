@@ -3,9 +3,6 @@ namespace Sharp;
 import RuntimeException;
 import Throwable;
 
-// A read or a write that failed outside the program, as .NET's `IOException`: a file, a socket, a process, a database.
-// `previous` is the failure that caused it. It extends PHP's `RuntimeException`, so plain PHP that catches
-// `\RuntimeException` catches it.
 public class IOException : RuntimeException
 {
     public IOException(string message, Throwable? previous = null) : super(message, 0, previous) {}

@@ -2,8 +2,6 @@ namespace Sharp;
 
 import UnexpectedValueException;
 
-// Text or bytes that don't hold the format they must, as .NET's `FormatException`: a stored value that doesn't decode, a
-// reply that breaks its protocol. It extends PHP's `UnexpectedValueException`, so plain PHP that catches it still does.
 public class FormatException : UnexpectedValueException
 {
     public FormatException(string message, Throwable? previous = null) : super(message, 0, previous) {}

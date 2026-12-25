@@ -14,7 +14,6 @@ extern Internal.pairs uses none;
 extern Internal.filterEntries uses none;
 extern Internal.getOrPut uses none;
 
-// The members of a `Map`, spec section 12. A member that changes the map takes it by `ref`, spec section 26.
 public static class MapMembers
 {
     extension<TKey, TValue>(Map<TKey, TValue> map)
@@ -59,11 +58,8 @@ public static class MapMembers
     {
         public bool remove([ComparedByEquality] TKey key) => Internal.removeKey(map, key);
 
-        // `map[key] = value` runs it.
         public void set(TKey key, TValue value) => Internal.put(map, key, value);
 
-        // The value of the key, or, when the map holds no equal key, what `defaultValue` gives, set under the key first.
-        // `defaultValue` runs only for a missing key.
         public TValue getOrPut([ComparedByEquality] TKey key, Function<TValue()> defaultValue) =>
             Internal.getOrPut(map, key, defaultValue);
     }

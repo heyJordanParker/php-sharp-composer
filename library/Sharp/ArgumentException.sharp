@@ -2,10 +2,6 @@ namespace Sharp;
 
 import ValueError;
 
-// An argument a call was given breaks the precondition the callee states, spec section 31, as .NET's
-// `ArgumentException`: `message` says what was wrong, `parameter`, when given, names the parameter, and
-// `previous` is the failure that caused it. It extends PHP's
-// `ValueError`, so plain PHP that catches `\ValueError` catches it.
 public class ArgumentException : ValueError
 {
     public ArgumentException(

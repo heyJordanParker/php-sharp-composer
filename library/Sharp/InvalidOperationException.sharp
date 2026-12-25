@@ -2,9 +2,6 @@ namespace Sharp;
 
 import LogicException;
 
-// A call the object's state doesn't allow, as .NET's `InvalidOperationException`: `unwrap()` of an `Err`, a fake asked for
-// what no test told it, a second start. It extends PHP's `LogicException`, so plain PHP that catches `\LogicException`
-// catches it.
 public class InvalidOperationException : LogicException
 {
     public InvalidOperationException(string message, Throwable? previous = null) : super(message, 0, previous) {}

@@ -1,7 +1,5 @@
 namespace Sharp;
 
-// An argument outside the range its parameter takes, as .NET's `ArgumentOutOfRangeException`: an index past the end, a
-// count below 0. `parameter` names the parameter, and `message` says the range.
 public class ArgumentOutOfRangeException : ArgumentException
 {
     public ArgumentOutOfRangeException(string parameter, string message, Throwable? previous = null) : super(

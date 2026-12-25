@@ -6,11 +6,8 @@ import Sharp.Encoding.JsonValue;
 extern Internal.variants uses none;
 extern Internal.backingType uses none;
 
-// The one definition of the JSON Schema rules, spec section 10, which `Json.schema<T>()` and an MCP server's
-// `tools/list` both give.
 internal static class JsonSchema
 {
-    // The JSON Schema, draft 2020-12, of `type`, as `Json.schema<T>()` documents it.
     internal static JsonValue of(Class<Any?> type)
     {
         Map<string, Any?> document = ["$schema": "https://json-schema.org/draft/2020-12/schema"];
@@ -21,8 +18,6 @@ internal static class JsonSchema
         return new JsonValue(document);
     }
 
-    // The schema of `type`, which stands at the JSON pointer `at` of the document, with `around`, where each struct,
-    // class and family around it stands, so a type that holds itself is a `$ref` to where it first stands.
     private static Map<string, Any?> describe(Class<Any?> type, string at, Map<string, string> around)
     {
         if (type.isNullable()) {
@@ -89,8 +84,6 @@ internal static class JsonSchema
             : JsonSchema.describeObject(type, at, inside);
     }
 
-    // The object schema of the struct or class `type`: a property for each parameter of its main constructor, then for
-    // each other stored field, as `parse` reads them.
     private static Map<string, Any?> describeObject(Class<Any?> type, string at, Map<string, string> around)
     {
         Map<string, Any?> properties = [:];
@@ -135,8 +128,6 @@ internal static class JsonSchema
         return JsonSchema.described(object, JsonSchema.textOf(type.attributeData<Description>()));
     }
 
-    // The variants of the family `type`, in the order of their names, as `parse` reads them, and none for a class that is
-    // no family.
     private static List<Class<Any?>> variantsOf(Class<Any?> type) =>
         Internal.variants(type).map(
             (Any? variant) => variant as Class<Any?> ?? throw new InvalidOperationException(
@@ -144,7 +135,6 @@ internal static class JsonSchema
             ),
         );
 
-    // The `oneOf` schema of the family `type`, one object for each of its variants.
     private static Map<string, Any?> describeFamily(Class<Any?> type, string at, Map<string, string> around)
     {
         const key = JsonSchema.keyOf(type.attributeData<Tag>(), "type");
@@ -160,7 +150,6 @@ internal static class JsonSchema
         return JsonSchema.described(["oneOf": alternatives], JsonSchema.textOf(type.attributeData<Description>()));
     }
 
-    // The JSON pointer of the property `key` of the object schema at `at`.
     private static string property(string at, string key)
     {
         const escaped = global.str_replace(["~", "/"], ["~0", "~1"], key);
@@ -168,7 +157,6 @@ internal static class JsonSchema
         return `${at}/properties/${escaped}`;
     }
 
-    // The object `schema` with the property `key` first, a `const` of `tag`, and required.
     private static Map<string, Any?> tagged(Map<string, Any?> schema, string key, string tag)
     {
         Map<string, Any?> properties = [key : ["const": tag]];
@@ -184,7 +172,6 @@ internal static class JsonSchema
         return result;
     }
 
-    // `schema` with its `description` set to `text`, when there is one.
     private static Map<string, Any?> described(Map<string, Any?> schema, string? text)
     {
         Map<string, Any?> result = schema;
@@ -195,8 +182,6 @@ internal static class JsonSchema
         return result;
     }
 
-    // `schema` that also accepts null: `"null"` joins its `type`, and its `enum`, when it has one, a family's `oneOf`
-    // takes it as one more alternative, and a `$ref` becomes one of two.
     private static Map<string, Any?> orNull(Map<string, Any?> schema)
     {
         if (schema.get("$ref") != null) {
@@ -216,11 +201,9 @@ internal static class JsonSchema
         return result;
     }
 
-    // The key a `[Key]` among `attributes` gives a field, and `name` when none gives one.
     private static string keyOf(List<AttributeData> attributes, string name) =>
         attributes.count() > 0 && attributes[0].arguments[0] is string key ? key : name;
 
-    // The text of the first `[Description]` among `attributes`, null when there is none.
     private static string? textOf(List<AttributeData> attributes) =>
         attributes.count() > 0 && attributes[0].arguments[0] is string text ? text : null;
 }

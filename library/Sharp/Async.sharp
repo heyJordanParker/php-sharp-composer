@@ -4,20 +4,12 @@ import Sharp.Internal;
 
 extern Internal.fork uses none;
 
-// What a call of an `async` method gives, spec section 34: the call has run nothing, and `await` runs it once and gives
-// its `T`. A program never builds one, and the compiler lowers every `Async<T>` to PHP's generator.
 public final class Async<T>
 {
     private Async(T result) {}
 
-    // Runs the calls at once, each as a new call chain, and gives each result at its call's place: `await
-    // Async.parallel(a, b)` is a tuple of the two results, each typed as its own call, and a spread list of calls gives
-    // a list of results. When one call throws, the others stop at their `await`, their cleanup runs, and the error is
-    // thrown.
     public static async List<T> parallel(Async<T> ...calls) => Internal.fork(0, calls);
 
-    // The same, with at most `atOnce` of the calls running together: the next starts as one ends. An `atOnce` below 1
-    // throws `ArgumentException`.
     public static async List<T> parallelAtMost(int atOnce, Async<T> ...calls)
     {
         if (atOnce < 1) {

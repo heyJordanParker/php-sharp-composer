@@ -1,6 +1,5 @@
 namespace Sharp;
 
-// Runs each listener in order, and `await emit` returns once the last has returned.
 public class ImmediateDispatcher : Dispatcher
 {
     public async void dispatch(Any emitted, List<Function<Async<void>(Any)>> listeners)

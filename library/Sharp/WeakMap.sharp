@@ -2,16 +2,12 @@ namespace Sharp;
 
 import WeakMap as PhpWeakMap;
 
-// A map that keys by object identity and keeps no key alive, as PHP's WeakMap does: an entry leaves the map once
-// nothing else holds its key, spec section 12. A `Map` keys by `==` and `hash()` instead, and keeps every key.
 public class WeakMap<TKey : Object, TValue>
 {
     private PhpWeakMap<TKey, TValue> entries = new PhpWeakMap();
 
-    // The value of `key`, or null when the map holds no entry for it.
     public TValue? get(TKey key) => this.entries.offsetExists(key) ? this.entries.offsetGet(key) : null;
 
-    // Sets the value of `key`, in place of the value it had.
     public void set(TKey key, TValue value)
     {
         this.entries.offsetSet(key, value);
@@ -19,7 +15,6 @@ public class WeakMap<TKey : Object, TValue>
 
     public bool containsKey(TKey key) => this.entries.offsetExists(key);
 
-    // Removes the entry of `key`, and whether the map held one.
     public bool remove(TKey key)
     {
         if (!this.entries.offsetExists(key)) {
@@ -30,6 +25,5 @@ public class WeakMap<TKey : Object, TValue>
         return true;
     }
 
-    // How many entries the map holds, each of a key something else still holds.
     public int count() => this.entries.count();
 }

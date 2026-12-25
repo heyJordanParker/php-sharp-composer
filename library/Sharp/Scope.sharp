@@ -7,9 +7,6 @@ extern Internal.closeScope uses none;
 
 public static class Scope
 {
-    // Runs body in a new scope, spec section 32, and gives what it gives once it has ended. Each scoped service its
-    // call chain builds, in each call it awaits or starts under `Async.parallel` or `Clock.timeout`, lives until body
-    // ends, throws or is stopped, and is then disposed if it is Disposable, newest first.
     public static async T run<T>(Function<Async<T>()> body)
     {
         const scope = Internal.openScope();

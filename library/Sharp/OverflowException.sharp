@@ -2,8 +2,6 @@ namespace Sharp;
 
 import ArithmeticError;
 
-// An arithmetic result outside the range of its type, as .NET's `OverflowException`: an `int` sum past `Int.max`. It
-// extends PHP's `ArithmeticError`, so plain PHP that catches `\ArithmeticError` catches it.
 public class OverflowException : ArithmeticError
 {
     public OverflowException(string message, Throwable? previous = null) : super(message, 0, previous) {}

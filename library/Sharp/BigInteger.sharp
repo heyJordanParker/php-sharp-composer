@@ -2,8 +2,6 @@ namespace Sharp;
 
 import BcMath.Number;
 
-// An integer of any size. `/` and `%` round toward 0, as an `int`'s do, so -7 / 2 is -3 and -7 % 2 is -1, and a
-// divisor of 0 throws `DivideByZeroException`. It runs on PHP's BcMath\Number.
 public struct BigInteger : string
 {
     private BigInteger(
@@ -24,7 +22,6 @@ public struct BigInteger : string
 
     private static BigInteger from(Number number) => new BigInteger(number.value);
 
-    // The decimal digits it is stored as, which `parse` reads back.
     public string value => this.digits;
 
     public static Result<BigInteger, ParseError> parse(string text) =>
@@ -32,7 +29,6 @@ public struct BigInteger : string
             ? Result.Ok(value)
             : Result.Err(new ParseError(["": `BigInteger.parse: "${text}" is not an integer, such as "-12"`]));
 
-    // Decimal digits with an optional sign, as "12", "-7" and "+9223372036854775808".
     private static BigInteger? read(string text) =>
         global.preg_match("/\\A[+-]?[0-9]+\\z/", text) == 1 && global.is_numeric(text)
             ? BigInteger.from(new Number(text))
@@ -40,8 +36,6 @@ public struct BigInteger : string
 
     public static BigInteger of(int value) => BigInteger.from(new Number(value));
 
-    // An operator's operands are readonly, and PHP# checks no plain PHP class's methods, so each operator runs on a
-    // `Number` of its own, made from the first operand's digits.
     public static BigInteger operator +(BigInteger a, BigInteger b) =>
         BigInteger.from(new Number(a.number.value).add(b.number.value));
 
@@ -64,7 +58,6 @@ public struct BigInteger : string
 
     public int hash() => global.crc32(this.digits);
 
-    // The number to the power `exponent`. A negative exponent throws `OverflowException`, as an `int`'s `**` does.
     public BigInteger pow(int exponent) =>
         exponent < 0
             ? throw new OverflowException(
@@ -72,7 +65,6 @@ public struct BigInteger : string
             )
             : BigInteger.from(this.number.pow(exponent));
 
-    // The digits in `radix`, from 2 to 36, with the letters a to z past 9: 255 in 16 is "ff".
     public string toString(int radix = 10)
     {
         if (radix < 2 || radix > 36) {
@@ -91,7 +83,6 @@ public struct BigInteger : string
         return this.number.compare(0) < 0 ? "-" + written : written;
     }
 
-    // The number as an `int`, or null past `Int.MAX` and `Int.MIN`.
     public int? toIntOrNull() =>
         this.number.compare(Int.MAX) <= 0 && this.number.compare(Int.MIN) >= 0
             ? global.intval(this.number.value)

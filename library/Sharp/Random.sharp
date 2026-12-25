@@ -1,23 +1,17 @@
 namespace Sharp;
 
-// Random values. A module binds `SystemRandom`, which is secure, and a test passes a seeded `Sharp.Testing.FakeRandom`.
 public effect abstract class Random
 {
-    // min ≤ n < max, and min when they are equal.
     public abstract int nextInt(int min, int max);
 
-    // 0.0 ≤ n < 1.0.
     public abstract float nextFloat();
 
     public abstract Bytes nextBytes(int length);
 
-    // A new list in random order.
     public abstract List<T> shuffle<T>(List<T> items);
 
-    // One random element, null for an empty list.
     public abstract T? pick<T>(List<T> items);
 
-    // A version 4 UUID, lowercase with hyphens, as .NET's `Guid` prints.
     public string newGuid()
     {
         List<int> bytes = this.nextBytes(16).toList();
@@ -29,7 +23,6 @@ public effect abstract class Random
         + `${hex.substring(16, 20)}-${hex.substring(20)}`;
     }
 
-    // `length` characters, each one of `choices` and each of them as likely as the next.
     public string getString(string choices, int length)
     {
         if (choices == "") {

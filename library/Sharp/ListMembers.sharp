@@ -33,7 +33,6 @@ extern Internal.sortedWith uses none;
 extern Internal.minBy uses none;
 extern Internal.maxBy uses none;
 
-// The members of a `List`, spec section 12. A member that changes the list takes it by `ref`, spec section 26.
 public static class ListMembers
 {
     extension<T>(List<T> items)
@@ -64,7 +63,6 @@ public static class ListMembers
 
         public List<TResult> map<TResult>(Function<TResult(T)> transform) => Internal.map(items, transform);
 
-        // The list's `map` and `filter` on every core, for work that waits on the processor.
         public ParallelList<T> parallel() => new ParallelList<T>(items);
 
         public List<TResult> flatMap<TResult>(Function<Iterable<TResult>(T)> transform) =>
@@ -92,22 +90,18 @@ public static class ListMembers
 
         public Map<TKey, T> associateBy<TKey>(Function<TKey(T)> key) => Internal.associateBy(items, key);
 
-        // A tuple key, as `p => [p.last, p.first]` gives, orders element by element.
         public List<T> sortedBy<TKey>([ComparedByOrder] Function<TKey(T)> selector) =>
             Internal.sortedBy(items, selector);
 
         public List<T> sortedByDescending<TKey>([ComparedByOrder] Function<TKey(T)> selector) =>
             Internal.sortedByDescending(items, selector);
 
-        // The comparison gives below 0 when its first element goes before its second.
         public List<T> sortedWith(Function<int(T, T)> comparison) => Internal.sortedWith(items, comparison);
 
-        // The first element of the smallest key.
         public T minBy<TKey>([ComparedByOrder] Function<TKey(T)> selector) => Internal.minBy(items, selector);
 
         public T maxBy<TKey>([ComparedByOrder] Function<TKey(T)> selector) => Internal.maxBy(items, selector);
 
-        // Each pair of elements at one index, as long as the shorter list.
         public List<[T, TOther]> zip<TOther>(List<TOther> other)
         {
             List<[T, TOther]> pairs = [];
@@ -117,7 +111,6 @@ public static class ListMembers
             return pairs;
         }
 
-        // Each run of `size` elements in a row, in order, so none for a size past the length.
         public List<List<T>> windowed(int size)
         {
             if (size < 1) {
@@ -130,7 +123,6 @@ public static class ListMembers
             return windows;
         }
 
-        // The elements the predicate matches, then the others, each in order.
         public [List<T>, List<T>] partition(Function<bool(T)> predicate)
         {
             List<T> matches = [];
@@ -145,8 +137,6 @@ public static class ListMembers
             return [matches, others];
         }
 
-        // In a list sorted by the comparison, the index of an element it gives 0 for, or null when none. It gives an
-        // element's order against what is sought.
         public int? binarySearch(Function<int(T)> comparison)
         {
             let low = 0;
@@ -166,8 +156,6 @@ public static class ListMembers
             return null;
         }
 
-        // In a list where the predicate holds for each element before the first it fails for, that element's index, or
-        // the count when it holds for all: where a sought element goes.
         public int partitionPoint(Function<bool(T)> predicate)
         {
             let low = 0;
@@ -216,7 +204,6 @@ public static class ListMembers
 
         public void insert(int index, T value) => Internal.insert(list, index, value);
 
-        // `list[i] = v` runs it, and it gives the element it replaced.
         public T set(int index, T value) => Internal.set(list, index, value);
 
         [SearchesElements]
@@ -230,7 +217,6 @@ public static class ListMembers
 
         public void clear() => Internal.clear(list);
 
-        // Removes each element the predicate matches, and gives whether it removed one.
         public bool removeAll(Function<bool(T)> predicate)
         {
             const count = list.count();
@@ -245,14 +231,11 @@ public static class ListMembers
 
         public int min() => global.min(Internal.nonEmpty(numbers));
 
-        // The `Bytes` of the values, each an `int` from 0 to 255, spec section 18.
         public Bytes toBytes() => Bytes.of(numbers);
     }
 
     extension(List<string> fields)
     {
-        // The fields as one CSV record of RFC 4180, which `parseCsv()` reads back as an `Ok`: a field that holds a comma,
-        // a quote or a line break is quoted, with each quote doubled.
         public string toCsv() => global.implode(",", fields.map((string field) => global.strpbrk(
                 field,
                 ",\"\r\n",

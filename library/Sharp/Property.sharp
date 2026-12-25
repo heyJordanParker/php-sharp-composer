@@ -9,11 +9,6 @@ extern Internal.propertyType uses none;
 extern Internal.read uses any;
 extern Internal.write uses any;
 
-// A property a class declares, as `Class<T>.properties()` gives it, spec section 25: the class that declares
-// it, its name, its visibility, its type as declared, the visibility that reaches its `set` or `init`, null for a
-// get-only one, whether it has an `init`, and its modifiers. A property is virtual when a subclass may replace it, as
-// `Method.isVirtual` says, and extern when the class declares it `extern`, the plain PHP parent's `__get` and `__set`
-// serving it, spec section 14.3. The engine creates it, for the class value it was read from.
 public class Property
 {
     internal Property(
@@ -31,59 +26,34 @@ public class Property
         public bool isOverride { get; },
     ) {}
 
-    // Two values are one property when they name it in the class that declares it, so a `Map<Property, V>` keys by the
-    // property whenever `properties()` read it.
     public static bool operator ==(Property a, Property b) => a.declaringClass == b.declaringClass && a.name == b.name;
 
     public int hash() => global.crc32(this.declaringClass.name() + "::$" + this.name);
 
-    // The property's type as declared, read once and kept, spec section 25.
     public lazy Class<Any?> type => ClassMembers.classValue(Internal.propertyType(this.readOn, this.name));
 
-    // The property's value on `receiver`, and a static's, which takes null. The calling code reaches the property as a
-    // direct read would. A computed property runs its `get`, whose body may have any effect (spec section 6.1), so the
-    // read may have every effect, spec section 29. An instance property given null throws ArgumentException.
     public Any? get(Object? receiver) => Internal.read(receiver, this.declaringClass, this.name);
 
-    // Writes `value` into the property on `receiver`, or into a static, which takes null. The calling code reaches the
-    // property as a direct write would, a get-only one included, and `value` is checked against the property's type
-    // there. A `set` may run any code, so the write may have every effect, spec section 29.
     public void set(Object? receiver, Any? value) => Internal.write(receiver, this.declaringClass, this.name, value);
 
-    // Whether the property holds a value on `receiver`, as `ClassMembers.isInitialized` reads it: false for a `late`
-    // property no code has set.
     public bool isInitialized(Object receiver) => ClassMembers.isInitialized(this.declaringClass, this.name, receiver);
 
-    // The `get` accessor of a property that runs one, as PHP's `ReflectionProperty::getHook` gives it, named
-    // `$name::get` as PHP names a property hook, or null for a plain stored property, which is how code tells a property
-    // with accessors apart. Its `createDelegate` and `createInvoker` give a function that reads the property, as `get`
-    // does.
     public Method? getter() => this.accessor(0);
 
-    // The `set` accessor of a property that runs one, named `$name::set`, or null. Its `createDelegate` and
-    // `createInvoker` give a function that writes its one argument into the property, as `set` does.
     public Method? setter() => this.accessor(1);
 
     private Method? accessor(int which) => Internal.accessors(this.readOn, this.name)[which];
 
-    // Whether the declaration gives the property an initial value, constant or not, as `ClassMembers.hasDefaultValue`
-    // reads it, read once and kept, spec section 25.
     public lazy bool hasDefaultValue => ClassMembers.hasDefaultValue(this.declaringClass, this.name);
 
-    // The initial value the declaration gives the property, as `ClassMembers.defaultValue` gives it: one that is not
-    // constant runs on each read, so `= new Draft()` gives a new Draft each time, and a property with none throws
-    // `ArgumentOutOfRangeException`. A read has the effects of the initial values it can run, spec section 29.
     [RunsInitialValues]
     public Any? defaultValue() => ClassMembers.defaultValue(this.declaringClass, this.name);
 
-    // The attributes of the property of the class `TAttribute` or of a class that extends or implements it, as
-    // `Class<T>.attributes()` gives a class's.
     [CreatesAttributes]
     public List<TAttribute> attributes<
         TAttribute : Object
     >() => ClassMembers.memberAttributes<TAttribute>(this.declaringClass, this.name);
 
-    // The attributes `attributes<TAttribute>()` gives, each as written, building none, spec section 25.
     public List<AttributeData> attributeData<TAttribute : Object>() =>
         ClassMembers.memberAttributeData<TAttribute>(this.declaringClass, this.name);
 }

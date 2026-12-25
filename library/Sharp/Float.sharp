@@ -2,7 +2,6 @@ namespace Sharp;
 
 public static class Float
 {
-    // The float `text` writes, or an `Err` that says why the text writes none.
     public static Result<float, ParseError> parse(string text)
     {
         if (Float.read(text) is float number) {
@@ -17,7 +16,6 @@ public static class Float
         return Result.Err(new ParseError(["": problem]));
     }
 
-    // The finite float `text` writes, or null.
     private static float? read(string text)
     {
         const number = Float.isNumber(text) ? global.floatval(text) : null;
@@ -47,7 +45,6 @@ public static class Float
 
         public bool isFinite() => global.is_finite(value);
 
-        // Whether the value is NaN, the one float `==` finds unequal to itself.
         public bool isNaN() => global.is_nan(value);
 
         public string format(int decimals = 0, string decimalSeparator = ".", string thousandsSeparator = ",") =>

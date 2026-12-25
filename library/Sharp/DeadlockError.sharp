@@ -1,7 +1,5 @@
 namespace Sharp;
 
-// Spec section 34: a call waits to enter a `synchronized` object that a call holds which waits, directly or through
-// other calls, for the call that waits. The message names the objects.
 public class DeadlockError : InvalidOperationException
 {
     public DeadlockError(string description) : super(description) {}

@@ -2,7 +2,6 @@ namespace Sharp;
 
 import Random.Randomizer;
 
-// Secure random values, through PHP's Randomizer.
 public effect class SystemRandom : Random
 {
     private Randomizer randomizer;

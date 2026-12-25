@@ -4,27 +4,19 @@ import Sharp.Internal;
 
 extern Internal.text uses none;
 
-// Binary data, spec section 18: the bytes another system gives, counts or signs, as an address, a hash or a file that
-// is not text. A `string` is always valid UTF-8, so bytes that may not be are `Bytes`. Two are `==` when they hold the
-// same bytes. It stores as standard base64 text, its `value`, which the engine reads back through `parse`, as .NET's
-// JSON stores a `byte[]`. Code reads base64 with `Base64.decode`.
 public struct Bytes : string
 {
-    // The bytes as PHP's string holds them. The engine fills it for a plain PHP string that crosses into a `Bytes`
-    // place, and the standard library hands it to PHP's functions.
     private Bytes(
         internal string data { get; },
     ) {}
 
     public string value => this.toString();
 
-    // The bytes standard base64 `text` writes, as a stored `Bytes` reads back, spec section 10.
     internal static Result<Bytes, ParseError> parse(string text) =>
         global.base64_decode(text, true) is string data
             ? Result.Ok(new Bytes(data))
             : Result.Err(new ParseError(["": "the text is not valid base64"]));
 
-    // The bytes of `values`, each an int from 0 to 255.
     internal static Bytes of(List<int> values)
     {
         if (values.any(value => value < 0 || value > 255)) {
@@ -34,12 +26,10 @@ public struct Bytes : string
         return new Bytes(global.pack("C*", ...values));
     }
 
-    // The bytes a plain PHP function gave, kept as they are.
     internal static Bytes held(string data) => new Bytes(data);
 
     public int length() => global.strlen(this.data);
 
-    // The bytes from `start` up to `end`, the length by default. A range outside the bytes throws.
     public Bytes slice(int start, int? end = null)
     {
         const stop = end ?? global.strlen(this.data);
@@ -53,7 +43,6 @@ public struct Bytes : string
         return new Bytes(global.substr(this.data, start, stop - start));
     }
 
-    // Each byte as an int from 0 to 255.
     public List<int> toList()
     {
         const values = global.unpack("C*", this.data);
@@ -64,16 +53,13 @@ public struct Bytes : string
         return global.array_values(values);
     }
 
-    // The bytes read as UTF-8, each byte sequence that is not UTF-8 replaced by U+FFFD.
     public string toText() => Internal.text(this.data);
 
     public static bool operator ==(Bytes a, Bytes b) => a.data == b.data;
 
-    // The bytes of `a` followed by those of `b`, the one way to join two `Bytes`.
     public static Bytes operator +(Bytes a, Bytes b) => new Bytes(a.data + b.data);
 
     public int hash() => global.crc32(this.data);
 
-    // The bytes as standard base64, which `parse` reads.
     public string toString() => global.base64_encode(this.data);
 }

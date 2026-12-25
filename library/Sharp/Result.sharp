@@ -5,13 +5,11 @@ public enum Result<out T, out TError : Error>
     case Ok(T value);
     case Err(TError error);
 
-    // The Ok value, or null for an Err, as Rust's Result::ok.
     public T? ok() => match (this) {
             Result.Ok(T value) => value,
             Result.Err(TError error) => null,
         };
 
-    // The Ok value. An Err throws InvalidOperationException with the error's message, as Rust's Result::unwrap panics.
     public T unwrap() => match (this) {
             Result.Ok(T value) => value,
             Result.Err(TError error) => throw new InvalidOperationException(error.message),
