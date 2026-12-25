@@ -80,7 +80,7 @@ public final class DbSet<T : Object>
         }
 
         return new Page<T>(
-            await this.context.load(this.type, this.query.withLimit(size).withOffset((index - 1) * size)),
+            await this.context.load(this.type, this.query.withPage(index, size)),
             index,
             size,
             await this.context.count(this.type, this.query),

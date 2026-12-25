@@ -56,14 +56,11 @@ public struct JsonValue : JsonSerializable
         return "null";
     }
 
-    // A float as RFC 8785 writes it, which is ECMAScript's `Number.toString`: the shortest digits that read back, with an
-    // exponent only below 1e-6 and from 1e21.
     private static string number(float value)
     {
         if (!global.is_finite(value)) {
             return "null";
         }
-        // `json_encode` gives the shortest digits, as `1.0e-5`, `0.0001` or `1.5e+300`.
         const parts = global.explode("e", JsonValue.encoded(global.abs(value)));
         const mantissa = parts[0];
         const exponent = parts.count() > 1 ? global.intval(parts[1]) : 0;
@@ -71,7 +68,6 @@ public struct JsonValue : JsonSerializable
         const leading = global.strlen(all) - global.strlen(global.ltrim(all, "0"));
         const digits = global.trim(all, "0");
         const count = global.strlen(digits);
-        // Where the point stands, counted from before the first of `digits`.
         const point = (global.strpos(mantissa, ".") as int ?? global.strlen(mantissa)) - leading + exponent;
         const written =
             count <= point && point <= 21

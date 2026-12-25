@@ -20,15 +20,15 @@ internal final class Query
         return new Query(filters, this.orders, this.descending, this.limit, this.offset, this.includes);
     }
 
-    internal Query withOrder(QueryText order, bool descending)
-    {
-        List<QueryText> orders = this.orders;
-        orders.add(order);
-        List<bool> directions = this.descending;
-        directions.add(descending);
-
-        return new Query(this.filters, orders, directions, this.limit, this.offset, this.includes);
-    }
+    internal Query withOrder(QueryText order, bool descending) =>
+        new Query(
+            this.filters,
+            [order, ...this.orders],
+            [descending, ...this.descending],
+            this.limit,
+            this.offset,
+            this.includes,
+        );
 
     internal Query withInclude(string relation)
     {
@@ -38,11 +38,20 @@ internal final class Query
         return new Query(this.filters, this.orders, this.descending, this.limit, this.offset, includes);
     }
 
-    internal Query withLimit(int limit) =>
-        new Query(this.filters, this.orders, this.descending, limit, this.offset, this.includes);
+    internal Query withLimit(int count) {
+        const limit = this.limit is int held ? global.min(held, count) : count;
 
-    internal Query withOffset(int offset) =>
-        new Query(this.filters, this.orders, this.descending, this.limit, offset, this.includes);
+        return new Query(this.filters, this.orders, this.descending, limit, this.offset, this.includes);
+    }
+
+    internal Query withOffset(int count) {
+        const limit = this.limit is int held ? global.max(held - count, 0) : null;
+
+        return new Query(this.filters, this.orders, this.descending, limit, this.offset + count, this.includes);
+    }
+
+    internal Query withPage(int index, int size) =>
+        new Query(this.filters, this.orders, this.descending, size, (index - 1) * size, this.includes);
 
     // The statement reading `columns` of `table` that meets the query, and its values in `parameters`.
     internal string select(string columns, string table, Dialect dialect, QueryParameters parameters)
