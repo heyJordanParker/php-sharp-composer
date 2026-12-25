@@ -2,7 +2,6 @@ namespace Sharp.Psr;
 
 import Psr.Container.NotFoundExceptionInterface;
 
-// PSR-11's error for an id no module binds.
 public class NotFoundException : InvalidOperationException, NotFoundExceptionInterface
 {
     public NotFoundException(string message) : super(message) {}

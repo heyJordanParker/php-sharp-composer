@@ -4,8 +4,6 @@ import Psr.Container.ContainerInterface;
 import Sharp.Container as Modules;
 import Sharp.ContainerError;
 
-// Spec section 32: PHP#'s container as a PSR-11 container, so any framework's container can ask it for a PHP# class. It
-// throws the container's own failures as PSR-11's, and a constructor's exception unchanged.
 public class Container : ContainerInterface
 {
     private Modules container = new Modules();

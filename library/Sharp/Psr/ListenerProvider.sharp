@@ -5,9 +5,6 @@ import Sharp.Internal;
 
 extern Internal.listenersFor uses none;
 
-// Spec section 15: PHP#'s listeners as a PSR-14 listener provider, so a plain PHP library whose dispatcher follows
-// PSR-14 runs every `on` method and scoped listener of the events it dispatches. Each listener runs on a new object of
-// its class, as for `emit`.
 public class ListenerProvider : ListenerProviderInterface
 {
     public List<Function<void(Any?)>> getListenersForEvent(Object @event) => Internal.listenersFor(@event);

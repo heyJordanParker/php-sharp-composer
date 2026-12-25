@@ -2,7 +2,6 @@ namespace Sharp.Psr;
 
 import Psr.Container.ContainerExceptionInterface;
 
-// PSR-11's error for a service the container can't build, with the engine's `Sharp.ContainerError` as its previous.
 public class ContainerException : InvalidOperationException, ContainerExceptionInterface
 {
     public ContainerException(string message, Throwable? previous = null) : super(message, previous) {}
