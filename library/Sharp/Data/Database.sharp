@@ -43,7 +43,7 @@ public effect abstract class Database
                 if (!scope.rolledBack) {
                     throw failure;
                 }
-                const refused = failure;
+                const refused = failure is SaveChangesError ? failure.getPrevious() ?? failure : failure;
                 if (!this.conflicted(refused)) {
                     throw failure;
                 }
