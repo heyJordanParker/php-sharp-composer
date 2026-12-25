@@ -2,8 +2,6 @@ namespace Sharp.Encoding;
 
 import Attribute;
 
-// Spec section 10: on a type or on a field `parse` reads, the text `Json.schema` writes as its `description`, which a model
-// reads to call a tool well, as .NET reads `[Description]`.
 [Attribute(Attribute.TARGET_CLASS | Attribute.TARGET_PARAMETER | Attribute.TARGET_PROPERTY)]
 public class Description
 {

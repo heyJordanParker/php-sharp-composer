@@ -10,11 +10,6 @@ extern Internal.jsonDecode uses none;
 
 public static class Json
 {
-    // The value of type `T` that JSON text holds, any type a field `parse` reads can hold, as `List<Payment>`: each
-    // struct, class, family and enum case in it built as a field of `T` reads it. `Json.parse<JsonValue>` reads any
-    // JSON, an object as a `Map`, which compares by structure. An `Err` holds one `ParseError` that lists every bad
-    // part (spec section 10), or the text's own problem, at "", for text that is no JSON. A number or a bool must be
-    // one in the JSON, so `"2"` is no `int`.
     [ParsesTypeArgument]
     public static Result<T, ParseError> parse<T>(string json)
     {
@@ -27,28 +22,9 @@ public static class Json
         return Internal.parseAs(typeof(T), value, false);
     }
 
-    // The JSON Schema, draft 2020-12, of the type `T`, which accepts what `Json.parse<T>` reads, as .NET's
-    // `JsonSchemaExporter` writes the schema of a type, spec section 10. `string`, `int`, `float` and `bool` give
-    // `string`, `integer`, `number` and `boolean`, a nullable type adds `"null"` to its `type`, a `List<T>` gives an
-    // array of its `items`, a `Map<string, T>` an object whose `additionalProperties` is the schema of `T`, and an enum
-    // its `enum` of the values `parse` reads. A struct or a class gives an object with the `properties` its `parse` reads,
-    // under its keys in the order it reads them, and `required` for each that is neither nullable nor defaulted. As
-    // `parse` reads past a field it doesn't know, the schema leaves `additionalProperties` out. A family, spec section
-    // 10, gives a `oneOf` of its variants, each variant's object requiring the family's tag key as a `const` of the
-    // variant's `[Key]`. `[Description]` on the type or the field gives its `description`. A type that refers to itself
-    // throws `ArgumentException`.
     [ParsesTypeArgument]
     public static JsonValue schema<T>() => JsonSchema.of(typeof(T));
 
-    // JSON text of the value. By default `/` stays `/`, each character outside ASCII stays itself and `1.0` stays
-    // `1.0`. `escapeSlashes` writes `/` as `\/`, `escapeUnicode` writes each character outside ASCII as `\u` and its
-    // code, and `keepZeroFraction: false` writes `1.0` as `1`, so a payload matches the bytes another system signs:
-    // all three give PHP's `json_encode` default.
-    // The text is one line. An `indent` above 0 writes each nested value on its own line, `indent` spaces deeper than
-    // its parent, with `": "` after a key and `[]` and `{}` for an empty value, so `indent: 4` writes PHP's
-    // `JSON_PRETTY_PRINT`. A negative `indent` throws `ArgumentException`. By default `escapeHtml` writes `<`, `>`, `&`, `'`
-    // and `"` inside a string as `<`, `>`, `&`, `'` and `"`, so JSON put inside a `<script>`
-    // can't close it. `escapeHtml: false` writes them as themselves, `"` as `\"`.
     public static string encode(
         [EncodedAsJson]
         Any? value,
@@ -74,7 +50,5 @@ public static class Json
         );
     }
 
-    // An empty object reads as an empty `Map` and an empty array as an empty `List`, which `encode` writes back as
-    // `{}` and `[]`.
     private static Any? read(string json) => Internal.jsonDecode(json);
 }

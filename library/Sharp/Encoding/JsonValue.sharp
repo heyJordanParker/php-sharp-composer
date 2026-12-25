@@ -4,10 +4,6 @@ import Sharp.Internal;
 
 extern Internal.jsonProblem uses none;
 
-// The value JSON text holds, as `Json.parse` gives it, spec section 24: `null`, a `bool`, an `int`, a `float`, a
-// `string`, a `List` or a `Map<string, …>` of them. Two are equal when their JSON is, as RFC 8785 reads it: 1 and 1.0
-// are, and so are two maps with the same entries in another order, so decoded settings or payloads compare without
-// encoding them again. `Json.encode` writes the value it holds.
 public struct JsonValue : JsonSerializable
 {
     public Any? value { get; }
@@ -19,8 +15,6 @@ public struct JsonValue : JsonSerializable
         this.canonical = JsonValue.canonicalOf(value);
     }
 
-    // The value as RFC 8785 writes it: object keys sorted by UTF-16 code units, a number of either kind as one number,
-    // and no whitespace. A whole number within `int`'s range keeps every digit, so it equals the `int`.
     private static string canonicalOf(Any? value)
     {
         if (value is bool flag) {
@@ -100,13 +94,9 @@ public struct JsonValue : JsonSerializable
         return converted is string text ? text : key;
     }
 
-    // A value JSON can hold, as a field `parse` reads gives it, spec section 10: a `JsonValue` field holds the value
-    // under its key, whatever JSON value it is. An `Err` names the first part JSON can't hold by its path, as
-    // `["items"][1]`.
     public static Result<JsonValue, ParseError> parse(Any? value) =>
         JsonValue.problem(value) is ParseError error ? Result.Err(error) : Result.Ok(new JsonValue(value));
 
-    // The first part of `value` JSON can't hold, under its path from `value`, or null when JSON can hold all of it.
     private static ParseError? problem(Any? value)
     {
         const found = Internal.jsonProblem(value);
