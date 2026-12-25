@@ -9,7 +9,8 @@ extern Internal.request uses Cache, Locks;
 // until Redis answers. It connects on its first command, since building an object has no effect, spec section 29. A
 // command Redis refuses throws `IOException` with Redis' message, and so does one Redis doesn't answer within
 // `syncTimeout`, or a connection that doesn't open within `connectTimeout`, each 5 seconds as StackExchange.Redis has
-// them.
+// them. Once Redis closes the connection, the next command opens another, and a command Redis may already have read is
+// never sent again.
 public class RedisConnection
 {
     private int? opened = null;
