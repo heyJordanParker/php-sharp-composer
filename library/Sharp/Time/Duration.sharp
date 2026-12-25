@@ -1,9 +1,7 @@
 namespace Sharp.Time;
 
-// A length of time in nanoseconds. `Clock`, `Process`, `Http` and `Cache` take it.
 public struct Duration : string
 {
-    // The ISO-8601 duration it is stored as, which `parse` reads back.
     public string value => this.toString();
 
     public Duration(
@@ -22,7 +20,6 @@ public struct Duration : string
 
     public static Duration ofDays(int days) => new Duration(days * 86_400_000_000_000);
 
-    // Each whole unit, toward zero.
     public int milliseconds => this.nanoseconds / 1_000_000;
 
     public int seconds => this.nanoseconds / 1_000_000_000;
@@ -45,7 +42,6 @@ public struct Duration : string
 
     public Duration negated() => new Duration(-this.nanoseconds);
 
-    // ISO-8601 in hours, minutes and seconds: "PT1H30M", "PT0.5S", "-PT5S", "PT0S".
     public string toString()
     {
         if (this.nanoseconds == 0) {
@@ -71,7 +67,6 @@ public struct Duration : string
                 "": `\`Duration.parse\` reads ISO-8601, such as "PT1H30M", and "${text}" is not.`,
             ]));
 
-    // ISO-8601 days, hours, minutes and seconds. A day is 24 hours.
     private static Duration? read(string text)
     {
         Map<int|string, string> found = [:];
@@ -95,7 +90,6 @@ public struct Duration : string
         return global.str_starts_with(text, "-") ? length.negated() : length;
     }
 
-    // A fraction of a second in nanoseconds, as text after its point in groups of 3 digits: "", ".500", ".000001".
     internal static string fractionOf(int nanoseconds)
     {
         if (nanoseconds == 0) {

@@ -2,7 +2,6 @@ namespace Sharp.Time;
 
 import Sharp.Error;
 
-// What `Clock.timeout` gives when its limit passed before its call ended: the call was stopped and its cleanup ran.
 public class TimedOut : Error
 {
     public string message {

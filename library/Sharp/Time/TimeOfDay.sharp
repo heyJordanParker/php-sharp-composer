@@ -1,9 +1,7 @@
 namespace Sharp.Time;
 
-// A time of day on a clock, with no date and no time zone.
 public struct TimeOfDay : string
 {
-    // The ISO-8601 time it is stored as, which `parse` reads back.
     public string value => this.toString();
 
     public TimeOfDay(
@@ -28,10 +26,8 @@ public struct TimeOfDay : string
         }
     }
 
-    // Earlier first, which is the order of the nanoseconds since midnight.
     public static int operator <=>(TimeOfDay a, TimeOfDay b) => a.nanosecondOfDay <=> b.nanosecondOfDay;
 
-    // ISO-8601, as "21:30:00", and "21:30:00.250" with a fraction of a second.
     public string toString() =>
         `${global.sprintf(
             "%02d:%02d:%02d",
@@ -47,7 +43,6 @@ public struct TimeOfDay : string
                 "": `\`TimeOfDay.parse\` reads an ISO-8601 time of day, such as "21:30:00", and "${text}" is not.`,
             ]));
 
-    // "21:30", "21:30:00" or "21:30:00.250", as an HTML time input gives them.
     private static TimeOfDay? read(string text)
     {
         Map<int|string, string> found = [:];

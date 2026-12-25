@@ -7,7 +7,6 @@ import Sharp.Internal;
 
 extern Internal.timeout uses none;
 
-// The machine's clock.
 public effect class SystemClock : Clock
 {
     public override Instant now() => new DateTimeImmutable("now").toInstant();

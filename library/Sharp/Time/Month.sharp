@@ -1,6 +1,5 @@
 namespace Sharp.Time;
 
-// A month of the year, numbered from January.
 public enum Month : int
 {
     case January = 1;
@@ -16,7 +15,6 @@ public enum Month : int
     case November = 11;
     case December = 12;
 
-    // The English name, as "January".
     public string toString() => match (this) {
             Month.January => "January",
             Month.February => "February",

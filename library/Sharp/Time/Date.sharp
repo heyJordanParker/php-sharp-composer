@@ -1,9 +1,7 @@
 namespace Sharp.Time;
 
-// A day of the proleptic Gregorian calendar, with no time and no time zone.
 public struct Date : string
 {
-    // The ISO-8601 day it is stored as, which `parse` reads back.
     public string value => this.toString();
 
     public Date(
@@ -23,7 +21,6 @@ public struct Date : string
         }
     }
 
-    // The day `days` after 1970-01-01, as Howard Hinnant's civil_from_days computes it.
     public static Date ofEpochDay(int days)
     {
         const shifted = days + 719_468;
@@ -41,20 +38,16 @@ public struct Date : string
         );
     }
 
-    // The days since 1970-01-01.
     public int epochDay => Date.daysFromCivil(this.year, this.month, this.day);
 
-    // 1970-01-01 was a Thursday.
     public Weekday weekday => Weekday.from((this.epochDay + 3).mod(7) + 1);
 
     public Month monthOfYear => Month.from(this.month);
 
-    // The days of the date's month, 28 to 31.
     public int lengthOfMonth => Date.daysInMonth(this.year, this.month);
 
     public Date plusDays(int days) => Date.ofEpochDay(this.epochDay + days);
 
-    // The same day `months` later, or the month's last day when it is shorter.
     public Date plusMonths(int months)
     {
         const index = this.year * 12 + this.month - 1 + months;
@@ -66,13 +59,10 @@ public struct Date : string
 
     public int daysUntil(Date later) => later.epochDay - this.epochDay;
 
-    // By year, then month, then day, which is the order of the days since 1970-01-01.
     public static int operator <=>(Date a, Date b) => a.epochDay <=> b.epochDay;
 
-    // The first moment of the day in `zone`, which is later than midnight on a day whose clocks skip midnight.
     public DateTime atStartOfDay(TimeZone zone) => zone.instantAt(this.epochDay * 86400).inZone(zone);
 
-    // ISO-8601, as "2026-10-22".
     public string toString()
     {
         const year =
@@ -83,14 +73,11 @@ public struct Date : string
         return year + "-" + Date.padded(this.month, 2) + "-" + Date.padded(this.day, 2);
     }
 
-    // `value`, 0 or more, in decimal with zeros before it to `width` digits, as "%02d" writes 7 as "07". A law reads it,
-    // since it calls no plain PHP.
     internal static string padded(int value, int width) =>
         width <= 1
             ? (string) value
             : value >= Date.tenTo(width - 1) ? (string) value : "0" + Date.padded(value, width - 1);
 
-    // 10 to the power `power`, 0 or more.
     private static int tenTo(int power) => power <= 0 ? 1 : 10 * Date.tenTo(power - 1);
 
     public static Result<Date, ParseError> parse(string text) =>
@@ -114,7 +101,6 @@ public struct Date : string
             : null;
     }
 
-    // Howard Hinnant's days_from_civil.
     private static int daysFromCivil(int year, int month, int day)
     {
         const shiftedYear = month <= 2 ? year - 1 : year;

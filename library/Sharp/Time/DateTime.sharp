@@ -1,9 +1,7 @@
 namespace Sharp.Time;
 
-// An instant as the clocks of a time zone show it.
 public struct DateTime : string
 {
-    // The ISO-8601 text with its zone that it is stored as, which `parse` reads back.
     public string value => this.toString();
 
     public DateTime(
@@ -23,7 +21,6 @@ public struct DateTime : string
 
     public int nanosecond => this.instant.nanosecond;
 
-    // The time of day on the zone's clocks, from one read of them.
     public TimeOfDay timeOfDay {
         get {
             const seconds = this.localSeconds.mod(86400);
@@ -42,23 +39,15 @@ public struct DateTime : string
 
     public DateTime inZone(TimeZone zone) => new DateTime(this.instant, zone);
 
-    // By the instant, then by the zone's name, so it gives 0 exactly when `==` is true.
     public static int operator <=>(DateTime a, DateTime b) =>
         a.instant == b.instant ? a.zone.name <=> b.zone.name : a.instant <=> b.instant;
 
-    // ISO-8601 with the offset, then the zone's name, as RFC 9557 writes it: "2026-10-22T21:30:00+03:00[Europe/Sofia]".
     public string toString() => `${this.toOffsetString()}[${this.zone.name}]`;
 
-    // ISO-8601 with the offset and no zone, as RFC 3339 and PHP's date("c") write it: "2026-10-22T21:30:00+03:00".
     public string toOffsetString() => `${this.localText()}${this.offsetText()}`;
 
-    // The date and the time of day on the zone's clocks, as a SQL DATETIME column holds them: "2026-10-22 21:30:00".
     public string toSqlString() => this.clockText(" ");
 
-    // The date and time of day `text` writes on the clocks of `zone`, with a space or a "T" between them, as a SQL
-    // DATETIME column or an HTML datetime-local input gives them: "2026-10-22 21:30:00", "2026-10-22T21:30" or
-    // "2026-10-22T21:30:00.250". A time the clocks show twice is the earlier instant, and one they skip is the time the
-    // gap's length later.
     public static Result<DateTime, ParseError> parseLocal(string text, TimeZone zone) =>
         DateTime.readLocal(text, zone) is DateTime value
             ? Result.Ok(value)
@@ -93,7 +82,6 @@ public struct DateTime : string
                 "": `\`DateTime.parse\` reads ISO-8601 with an offset and a zone, such as "2026-10-22T21:30:00+03:00[Europe/Sofia]", and "${text}" is not.`,
             ]));
 
-    // Null when the offset is not the zone's offset at that instant, since the offset and the zone then disagree.
     private static DateTime? read(string text)
     {
         if (global.strrpos(text, "[") is not int open || !global.str_ends_with(text, "]")) {
@@ -116,11 +104,8 @@ public struct DateTime : string
         return exact.offset.seconds - written == short ? exact : null;
     }
 
-    // The date and the time of day, as "2026-10-22T21:30:00" or "2026-10-22T21:30:00.250".
     internal string localText() => `${this.clockText("T")}${Duration.fractionOf(this.nanosecond)}`;
 
-    // The date, `between`, and the time of day to the second, from one read of the zone's clocks, since each read of
-    // `offset` asks the zone's rules again.
     private string clockText(string between)
     {
         const seconds = this.localSeconds;
@@ -130,7 +115,6 @@ public struct DateTime : string
         return `${Date.ofEpochDay(seconds.floorDiv(86400)).toString()}${between}${time}`;
     }
 
-    // The offset as ISO-8601 writes it, as "+03:00".
     private string offsetText()
     {
         const minutes = this.offset.minutes;
