@@ -3,9 +3,6 @@ namespace Sharp.Internal;
 import Sharp.Encoding.Json;
 import Sharp.Testing.ExpectationFailed;
 
-// What the compiler makes of `Expect.that(left == right)` and of the other comparisons: the same check, whose failure
-// prints each operand that is not a literal with its value, as `(Codes.format(123456) → "123-654") == "123-456"`. The
-// engine calls it.
 internal class Expectations
 {
     public static void compared(
@@ -45,7 +42,6 @@ internal class Expectations
         return "(" + source + " → " + shown + ")";
     }
 
-    // A value of a failed check is at most 300 characters in its report.
     private static string cut(string shown) => shown.length() > 300 ? shown.substring(0, 300) + "…" : shown;
 
     private static string show(Any? value)

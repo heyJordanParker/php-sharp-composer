@@ -1,7 +1,5 @@
 namespace Sharp.Internal;
 
-// The `Async` of a value a sync call gave where an `Async` is awaited, spec section 34: a sync body is awaited as a call
-// that completes at once. The engine calls it.
 internal class Settled
 {
     public static async Any? of(Any? value) => value;
