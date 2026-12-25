@@ -1,0 +1,46 @@
+namespace Sharp.Data;
+
+// The columns one `executeUpsert` writes in a row that is there, as Entity Framework Core's builder of the same name.
+public final class UpsertUpdateBuilder<T : Object>
+{
+    internal List<QueryText> targets {
+        get;
+        private set;
+    } = [];
+    internal List<QueryText> values {
+        get;
+        private set;
+    } = [];
+    internal bool isDoNothing {
+        get;
+        private set;
+    } = false;
+
+    internal UpsertUpdateBuilder() {}
+
+    // Writes `value`, computed in the database from the row that is there and the added one, into the column `property`
+    // names.
+    public UpsertUpdateBuilder<T> set<TValue>(
+        Expression<Function<TValue(T)>> property,
+        Expression<Function<TValue(T, T)>> value,
+    ) {
+        if (this.isDoNothing) {
+            throw new InvalidOperationException("DbSet.executeUpsert: one whenMatched sets columns or does nothing.");
+        }
+        this.targets.add(property.text());
+        this.values.add(value.text());
+
+        return this;
+    }
+
+    // Leaves a row that is there as it is.
+    public UpsertUpdateBuilder<T> doNothing()
+    {
+        if (!this.targets.isEmpty()) {
+            throw new InvalidOperationException("DbSet.executeUpsert: one whenMatched sets columns or does nothing.");
+        }
+        this.isDoNothing = true;
+
+        return this;
+    }
+}

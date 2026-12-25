@@ -73,6 +73,31 @@ public final class DbSet<T : Object>
     // no tracked entity. A set with `take`, `skip` or `include` throws `InvalidOperationException`.
     public async int executeDelete() => await this.context.executeDelete(this.type, this.query);
 
+    // Adds each row of `source` whose key is new, and changes the one whose key is there, with one statement for as many
+    // rows as the database takes values for, and gives how many rows it added or changed. The key is the primary key, or
+    // the columns `buildMatch` names. A row that is there takes every other column of the added one, or what
+    // `buildUpsert` says. A row a query filter hides is never changed. It runs no interceptor, and changes no tracked
+    // entity. A set with `filter`, `sortedBy`, `take`, `skip`, `include` or `fromSql` throws
+    // `InvalidOperationException`.
+    public async int executeUpsert(
+        List<T> source,
+        Function<UpsertMatchBuilder<T>(UpsertMatchBuilder<T>)>? buildMatch = null,
+        Function<UpsertBuilder<T>(UpsertBuilder<T>)>? buildUpsert = null,
+    ) {
+        const matched = buildMatch == null ? null : buildMatch(new UpsertMatchBuilder<T>());
+        const upsert = buildUpsert == null ? null : buildUpsert(new UpsertBuilder<T>());
+
+        return await this.context.executeUpsert(
+            this.type,
+            this.query,
+            source,
+            matched?.targets ?? [],
+            upsert?.update?.targets ?? [],
+            upsert?.update?.values ?? [],
+            upsert?.update?.isDoNothing ?? false,
+        );
+    }
+
     // Adds `entity`, and each entity its relations hold, for the next `saveChanges` to insert.
     public void add(T entity)
     {

@@ -26,6 +26,10 @@ public effect class SystemMySqlDatabase : Database
     public override async int execute(string sql, List<Any?> parameters = []) =>
         await this.inTurn(this.database.execute(sql, parameters));
 
+    // MySQL counts a row it changed twice, so its driver takes the changed rows from the count.
+    internal override async int upsert(string sql, List<Any?> parameters) =>
+        await this.inTurn(this.database.upsert(sql, parameters));
+
     // MySQL sets the level of its next transaction before it begins.
     protected override async void begin()
     {

@@ -1,0 +1,14 @@
+namespace Sharp.Data;
+
+// What an upsert's statement says about a row that is there.
+internal final class Conflict
+{
+    internal Conflict(
+        internal Clause clause { get; },
+        internal bool changes { get; } = false,
+        // The condition of the class's query filters, `""` where it has none.
+        internal Clause shown { get; } = new Clause(""),
+        // Whether it writes a column a query filter reads, so a row it changed may be hidden after it.
+        internal bool moves { get; } = false,
+    ) {}
+}

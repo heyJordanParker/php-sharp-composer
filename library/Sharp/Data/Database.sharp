@@ -31,6 +31,9 @@ public effect abstract class Database
     // The number of rows a change affected.
     public abstract async int execute(string sql, List<Any?> parameters = []);
 
+    // Runs one upsert, and gives how many rows it added or changed.
+    internal virtual async int upsert(string sql, List<Any?> parameters) => await this.execute(sql, parameters);
+
     // Runs `body` in one serializable transaction, which commits when it returns and rolls back when it throws. When
     // the database refuses the transaction because another one changed what it read, the whole body runs again, up to
     // `ATTEMPTS` times. Each `emit` of the body reaches the app's dispatcher once the transaction commits, and never

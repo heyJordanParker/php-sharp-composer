@@ -29,6 +29,9 @@ internal class DriverConnection
     public async int execute(string sql, List<Any?> parameters) =>
         global.intval(await this.call("execute", DriverConnection.field(sql) + DriverConnection.encoded(parameters)));
 
+    public async int upsert(string sql, List<Any?> parameters) =>
+        global.intval(await this.call("upsert", DriverConnection.field(sql) + DriverConnection.encoded(parameters)));
+
     // Statements with no parameters, run as one.
     public async void batch(string sql)
     {

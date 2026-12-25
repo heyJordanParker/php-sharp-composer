@@ -160,6 +160,21 @@ internal final class Query
         return `SELECT count(*) FROM (${this.select("1 AS one", model, writer)}) AS counted`;
     }
 
+    // Refuses a query that any call but `ignoreQueryFilters` shaped, which `call` can't write.
+    internal void checkUntouched(string call)
+    {
+        if (
+            !this.filters.isEmpty()
+            || !this.orders.isEmpty()
+            || !this.includes.isEmpty()
+            || this.limit != null
+            || this.offset != 0
+            || this.sql != null
+        ) {
+            throw new InvalidOperationException(`DbSet.${call}: it writes no query but the whole set.`);
+        }
+    }
+
     // Refuses a query that reads part of its rows or their relations, which `call` can't write.
     internal void checkWritable(string call)
     {

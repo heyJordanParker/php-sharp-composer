@@ -17,6 +17,7 @@ internal final class QueryWriter
         internal Dialect dialect { get; },
         private DbContext context,
         private List<Object> ignored = [],
+        private bool qualifyRows = false,
     ) {}
 
     // The values the statements written so far bind.
@@ -78,7 +79,7 @@ internal final class QueryWriter
     private string read(QueryTemplate template, string stop)
     {
         string text = "";
-        const markers = "\u{1}\u{2}\u{5}\u{7}\u{8}\u{11}\u{12}\u{13}\u{15}\u{17}" + stop;
+        const markers = "\u{1}\u{2}\u{5}\u{7}\u{8}\u{11}\u{12}\u{13}\u{15}\u{17}\u{18}" + stop;
         const length = global.strlen(template.text);
         while (template.at < length) {
             const plain = global.strcspn(template.text, markers, template.at);
@@ -107,6 +108,9 @@ internal final class QueryWriter
         }
         if (marker == "\u{5}") {
             return this.contains(template);
+        }
+        if (marker == "\u{18}") {
+            return this.qualifyRows ? template.root : "";
         }
         if (marker == "\u{7}") {
             return template.root;

@@ -1,0 +1,23 @@
+namespace Sharp.Data;
+
+// The key of one `executeUpsert`, as Entity Framework Core's builder of the same name: each `match` adds a column that
+// tells whether a row is there. A primary key or a unique index of the class holds those columns, which the build checks.
+public final class UpsertMatchBuilder<T : Object>
+{
+    internal List<QueryText> targets {
+        get;
+        private set;
+    } = [];
+
+    internal UpsertMatchBuilder() {}
+
+    // A row is there when its column `target` names holds the added row's `source`, the same column.
+    public UpsertMatchBuilder<T> match<TValue>(
+        Expression<Function<TValue(T)>> target,
+        Expression<Function<TValue(T)>> source,
+    ) {
+        this.targets.add(target.text());
+
+        return this;
+    }
+}

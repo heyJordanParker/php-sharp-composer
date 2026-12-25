@@ -1,0 +1,19 @@
+namespace Sharp.Data;
+
+// What one `executeUpsert` does to a row that is there, as Entity Framework Core's builder of the same name.
+public final class UpsertBuilder<T : Object>
+{
+    internal UpsertUpdateBuilder<T>? update {
+        get;
+        private set;
+    } = null;
+
+    internal UpsertBuilder() {}
+
+    public UpsertBuilder<T> whenMatched(Function<UpsertUpdateBuilder<T>(UpsertUpdateBuilder<T>)> buildAction)
+    {
+        this.update = buildAction(new UpsertUpdateBuilder<T>());
+
+        return this;
+    }
+}
