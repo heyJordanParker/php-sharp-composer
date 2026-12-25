@@ -3,8 +3,6 @@ namespace Sharp.System;
 import Sharp.Internal;
 import Sharp.Time.Duration;
 
-// This process, and real programs. A program runs from an argument list, so no shell reads it. Its output goes to
-// temporary files, so a program that writes a lot never waits on a full pipe.
 public effect class SystemProcess : Process
 {
     public override never exit(ExitCode code)
@@ -15,7 +13,6 @@ public effect class SystemProcess : Process
     public override int id() =>
         global.getmypid() is int id ? id : throw new IOException("Process.id: the process id cannot be read");
 
-    // The program runs on the I/O thread's process driver, spec section 34, so the request thread never waits on it.
     public override async ProcessResult run(string program, List<string> arguments = [], Duration? timeout = null)
     {
         const limit = timeout is Duration after ? `${global.intdiv(after.nanoseconds + 999_999, 1_000_000)}` : "";
@@ -69,7 +66,6 @@ public effect class SystemProcess : Process
         return new ChildProcess(this, process, pipes.get(0), pipes.get(1), errorOutput);
     }
 
-    // Writes all of `text` to the pipe `input`, or throws once it is closed.
     internal void write(Any? input, string text)
     {
         if (!global.is_resource(input)) {
@@ -85,7 +81,6 @@ public effect class SystemProcess : Process
         }
     }
 
-    // Closes the pipe `input`, unless it is closed already.
     internal void close(Any? input)
     {
         if (global.is_resource(input)) {
@@ -93,7 +88,6 @@ public effect class SystemProcess : Process
         }
     }
 
-    // Ends the program with SIGKILL, unless it was waited for already.
     internal void kill(Any process)
     {
         if (global.is_resource(process)) {
@@ -101,18 +95,14 @@ public effect class SystemProcess : Process
         }
     }
 
-    // Waits for the program to end, and gives its exit code, -1 for a program a signal ended, as PHP reports it. Past
-    // `timeout`, it ends the program and gives null. A `child`'s output is read on each turn of the wait, so a child that fills its pipe goes on.
     internal int? waitFor(Any process, Duration? timeout = null, ChildProcess? child = null)
     {
         if (!global.is_resource(process)) {
             throw new IOException("Process: the program was waited for already");
         }
         const deadline = timeout is Duration limit ? SystemProcess.timestamp() + limit.nanoseconds : null;
-        // PHP reports the exit code once, to the first status read after the program ends, so the loop keeps that read.
         let status = global.proc_get_status(process);
         while (status.get("running") == true) {
-            // Past the deadline, the whole process group the program leads ends, so no program it started is left.
             if (deadline is int end && SystemProcess.timestamp() > end) {
                 if (status.get("pid") is int pid) {
                     global.posix_kill(-pid, 15);
@@ -125,14 +115,12 @@ public effect class SystemProcess : Process
             global.usleep(1_000);
             status = global.proc_get_status(process);
         }
-        // proc_close closes the child's pipes, so the rest of its output is read first.
         child?.readRest();
         global.proc_close(process);
 
         return status.get("exitcode") is int code ? code : -1;
     }
 
-    // The next line of the pipe `output` with its line ending, waiting for it. null once the output has ended.
     internal string? readLine(Any? output)
     {
         if (!global.is_resource(output)) {
@@ -146,7 +134,6 @@ public effect class SystemProcess : Process
         return null;
     }
 
-    // The rest of the pipe `output`, read to its end.
     internal string readAll(Any? output)
     {
         if (!global.is_resource(output)) {
@@ -158,7 +145,6 @@ public effect class SystemProcess : Process
         return text;
     }
 
-    // What the pipe `output` holds now, "" when nothing arrived, read without waiting. null once the output has ended.
     internal string? readAvailable(Any? output)
     {
         if (!global.is_resource(output)) {
@@ -176,7 +162,6 @@ public effect class SystemProcess : Process
         return text is string chunk ? chunk : "";
     }
 
-    // All a program wrote to the temporary file `file`.
     internal string written(Any file)
     {
         if (!global.is_resource(file)) {
@@ -187,7 +172,6 @@ public effect class SystemProcess : Process
         return global.stream_get_contents(file) is string text ? text : "";
     }
 
-    // The I/O thread waits on tokio::signal, spec section 34, so no request thread wakes until the signal arrives.
     public override async void waitForSignal(PosixSignal signal)
     {
         Internal.suspend(`signal\n${SystemProcess.number(signal)}\nwait`);

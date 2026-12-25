@@ -4,14 +4,6 @@ import Sharp.Async;
 import Sharp.IO.Console;
 import Sharp.Internal;
 
-// Maps a program's console commands in its `main`, spec section 27, as System.CommandLine does:
-// `new Commands(this.environment, this.console).add("orders:prune", "Deletes old orders.", this.orders.prune).run()`.
-// A command's handler takes one struct that holds its options, read as `Routes` reads a route's values, so
-// `--dry-run` binds the parameter `dryRun`, a parameter the line leaves out takes its default, and `--help` prints the
-// commands, or a command's arguments and options. A parameter marked `[Argument]` is read by position instead: the next
-// token without `--` binds it, in parameter order, and it is required unless its type is nullable or it has a default. A matched command's handler runs once `main` returns, awaited when it is `async`, and its
-// `ExitCode` is the program's. `run` returns 1 for a line it refuses, after it writes the problem and the command's name
-// to standard error.
 public final class Commands
 {
     private List<string> names = [];
@@ -23,9 +15,6 @@ public final class Commands
         private Console console,
     ) {}
 
-    // Maps the command `name`, whose options are the parameters of the constructor of `TOptions`. The call records the
-    // command the program's arguments name, and its handler runs once `main` returns, awaited when it is `async`, and
-    // its exit code is the program's.
     public Commands add<TOptions : Object>(
         string name,
         string description,
@@ -42,7 +31,6 @@ public final class Commands
         return this;
     }
 
-    // The exit code of the command the program's arguments name, after the script's name, or of the listing.
     public ExitCode run()
     {
         const outcome = this.outcome;
@@ -157,7 +145,6 @@ public final class Commands
         return ExitCode.failure;
     }
 
-    // Each command's name and description, one to a line.
     private string listing()
     {
         const width =
@@ -170,7 +157,6 @@ public final class Commands
         );
     }
 
-    // Throws `ArgumentException` for a required argument after an optional one, as System.CommandLine's arities cannot read.
     private static void checkArgumentOrder<TOptions : Object>()
     {
         let optional = "";
@@ -195,7 +181,6 @@ public final class Commands
     private static Result<TOptions, ParseError> read<TOptions : Object>(Map<int|string, Any?> values) =>
         Internal.parseAs(typeof(TOptions), values, true);
 
-    // `dryRun` as `dry-run`.
     private static string kebab(string name)
     {
         let flag = "";
@@ -206,7 +191,6 @@ public final class Commands
         return flag;
     }
 
-    // `dry-run` as `dryRun`.
     private static string camel(string flag)
     {
         const parts = flag.split("-");
@@ -214,7 +198,6 @@ public final class Commands
         return parts[0] + parts.slice(1).map((string part) => part.capitalized()).join("");
     }
 
-    // A default value as the text it prints.
     private static string text(Any? value) =>
         value is string text
             ? text

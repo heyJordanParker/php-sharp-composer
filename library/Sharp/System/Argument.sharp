@@ -2,9 +2,6 @@ namespace Sharp.System;
 
 import Attribute;
 
-// Spec section 27: on a parameter of the options type of a console command that `Commands` maps, the parameter is read by
-// position, as System.CommandLine's `Argument<T>` is: it takes the next token without `--`, in parameter order, and a
-// parameter of the type that is nullable or has a default is optional.
 [Attribute(Attribute.TARGET_PARAMETER)]
 public class Argument
 {

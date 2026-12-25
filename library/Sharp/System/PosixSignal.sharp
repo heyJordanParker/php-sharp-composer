@@ -1,14 +1,9 @@
 namespace Sharp.System;
 
-// A POSIX signal a program waits for with `Process.waitForSignal`, as .NET's `PosixSignal` names them.
 public enum PosixSignal
 {
-    // Ctrl-C in a terminal.
     case SIGINT;
-    // A request to end, as a container's stop sends.
     case SIGTERM;
-    // The terminal closed.
     case SIGHUP;
-    // Ctrl-\ in a terminal.
     case SIGQUIT;
 }

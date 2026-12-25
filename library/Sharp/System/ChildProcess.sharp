@@ -2,18 +2,12 @@ namespace Sharp.System;
 
 import Sharp.Time.Duration;
 
-// A program `Process.start` started, which runs while the code goes on. Its input is a pipe, its output is a pipe a
-// program reads line by line or whole, and its error output goes to a temporary file, so a program that writes a lot of
-// errors never waits on a reader. Each member runs through the `SystemProcess` that started it, so code that holds one
-// has the effect `Process`.
 public synchronized class ChildProcess
 {
     private int? exitCode = null;
 
-    // What the program wrote to its output that no member has given yet.
     private string received = "";
 
-    // Whether the program's output has ended, so `received` holds the rest of it.
     private bool outputEnded = false;
 
     internal ChildProcess(
@@ -24,21 +18,16 @@ public synchronized class ChildProcess
         private Any errorOutput,
     ) {}
 
-    // Writes `text` to the program's input, and waits while the pipe is full. Once the input is closed, it throws
-    // `IOException`.
     public async void writeInput(string text)
     {
         this.process.write(this.input, text);
     }
 
-    // Closes the program's input, so a program that reads it to its end, as `cat`, goes on.
     public async void closeInput()
     {
         this.process.close(this.input);
     }
 
-    // The next line of the program's output without its line ending, waiting for it while the program runs. null once
-    // the output has ended.
     public async string? readOutputLine()
     {
         while (true) {
@@ -65,8 +54,6 @@ public synchronized class ChildProcess
         }
     }
 
-    // Closes the input and gives the program's output to its end, past each line `readOutputLine` gave, then waits for
-    // the program. The output is read before the wait, so a program that fills the pipe never blocks it.
     public async string readOutput()
     {
         await this.closeInput();
@@ -76,7 +63,6 @@ public synchronized class ChildProcess
         return this.received;
     }
 
-    // Everything the program writes to its error output, once it ends.
     public async string readError()
     {
         await this.wait();
@@ -84,10 +70,6 @@ public synchronized class ChildProcess
         return this.process.written(this.errorOutput);
     }
 
-    // Closes the input, waits for the program to end and gives its exit code, -1 for a program a signal ended, as
-    // `Process.run` gives it. While it waits, it reads the program's output as it arrives, so a program that fills the
-    // pipe goes on. Past `timeout`, it ends the program, as `Process.run` does, records -1 and throws
-    // `IOException`, so `readOutput` and `readError` still give what the program wrote.
     public async int wait(Duration? timeout = null)
     {
         if (this.exitCode is int code) {
@@ -103,7 +85,6 @@ public synchronized class ChildProcess
         return status;
     }
 
-    // Reads the program's output to its end, past what was read already.
     internal void readRest()
     {
         if (!this.outputEnded) {
@@ -112,7 +93,6 @@ public synchronized class ChildProcess
         }
     }
 
-    // Reads what the program wrote to its output since the last read, without waiting.
     internal void drain()
     {
         if (this.outputEnded) {
@@ -125,7 +105,6 @@ public synchronized class ChildProcess
         }
     }
 
-    // Ends the program at once, with SIGKILL. A program that was waited for already is left as it is.
     public async void kill()
     {
         this.process.kill(this.handle);
