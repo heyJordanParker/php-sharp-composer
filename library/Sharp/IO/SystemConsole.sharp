@@ -2,11 +2,8 @@ namespace Sharp.IO;
 
 import SplFileObject;
 
-// The process's streams, through PHP's `php://` streams, which every host has, a web server's included, where standard
-// output is the response. Each stream is opened by its first use and kept, so each write goes to the one stream.
 public effect class SystemConsole : Console
 {
-    // Standard input, so each read takes the next line of the one stream.
     private SplFileObject? input = null;
     private SplFileObject? output = null;
     private SplFileObject? error = null;
@@ -29,13 +26,11 @@ public effect class SystemConsole : Console
     public override string? readLine()
     {
         const input = this.input ??= new SplFileObject("php://stdin", "r");
-        // A line holds its line ending, so only the end of the input reads as "".
         const line = input.fgets();
 
         return line == "" ? null : global.rtrim(line, "\r\n");
     }
 
-    // A web server's standard output is the response, which no terminal reads.
     public override bool isInputRedirected() => !global.posix_isatty(0);
 
     public override bool isOutputRedirected() => !global.posix_isatty(1);

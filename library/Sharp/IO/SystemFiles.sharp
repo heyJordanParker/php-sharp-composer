@@ -5,8 +5,6 @@ import Sharp.Time.Instant;
 
 extern Internal.directoryEntries uses Files;
 
-// The disk's files and folders, reached through the I/O thread's files driver, spec section 34, so a read or a write
-// never blocks the request thread.
 public effect class SystemFiles : Files
 {
     public override async string? read(string path) => (await SystemFiles.contents(path, "Files.read"))?.toText();
@@ -150,7 +148,6 @@ public effect class SystemFiles : Files
         }
     }
 
-    // The bytes of the file at `path` for `member`, or null when the file doesn't exist.
     private static async Bytes? contents(string path, string member)
     {
         SystemFiles.local(path, member);
@@ -160,8 +157,6 @@ public effect class SystemFiles : Files
             : null;
     }
 
-    // The files driver's result of `operation` on `fields`, or null for a file or folder that doesn't exist. A failure
-    // throws `failure`.
     private static async string? call(string operation, List<string> fields, string failure)
     {
         const answer =
@@ -178,7 +173,6 @@ public effect class SystemFiles : Files
         throw new IOException(failure);
     }
 
-    // A path names a file on this disk, never a URL that PHP's stream wrappers would fetch.
     private static void local(string path, string member)
     {
         if (global.preg_match("~^[a-z][a-z0-9+.-]*://~i", path) == 1) {

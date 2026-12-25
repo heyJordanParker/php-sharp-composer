@@ -2,67 +2,45 @@ namespace Sharp.IO;
 
 import Sharp.Time.Instant;
 
-// Whole files and folders. A missing file is a returned null. A module binds `SystemFiles`, the disk's, and a test
-// passes a `Sharp.Testing.FakeFiles`.
 public effect abstract class Files
 {
-    // The file as text, each byte sequence that is not UTF-8 read as U+FFFD, spec section 18. null when the file
-    // doesn't exist.
     public abstract async string? read(string path);
 
-    // The file's bytes, every one kept. null when the file doesn't exist.
     public abstract async Bytes? readBytes(string path);
 
-    // The lines without their endings, null when the file doesn't exist.
     public abstract async List<string>? readLines(string path);
 
-    // The lines without their endings, read one at a time as a loop reaches them, so a file of any size streams
-    // through. null when the file doesn't exist.
     public abstract async Iterable<string>? readLinesLazily(string path);
 
-    // Replaces the file.
     public abstract async void write(string path, string contents);
 
-    // Replaces the file with the bytes.
     public abstract async void writeBytes(string path, Bytes contents);
 
-    // Adds to the end of the file.
     public abstract async void append(string path, string contents);
 
     public abstract async bool exists(string path);
 
     public abstract async bool isDirectory(string path);
 
-    // A missing file is not an error.
     public abstract async void delete(string path);
 
     public abstract async void copy(string from, string to);
 
     public abstract async void move(string from, string to);
 
-    // Entry names without . and .., in name order, null when the folder doesn't exist.
     public abstract async List<string>? list(string directory);
 
-    // Creates the parents too. An existing folder is not an error.
     public abstract async void createDirectory(string path);
 
-    // An empty folder.
     public abstract async void deleteDirectory(string path);
 
-    // Bytes, null when the file is missing.
     public abstract async int? size(string path);
 
-    // The time the file last changed, null when the file is missing.
     public abstract async Instant? lastModified(string path);
 
-    // A new empty file's path.
     public abstract async string temporaryFile();
 
-    // The folder temporary files go in.
     public abstract async string temporaryDirectory();
 
-    // The full path of each file and folder below the folder, a folder before its contents and each folder's entries
-    // in name order, read as a loop reaches them. A link to a folder is given and not followed.
-    // null when the folder doesn't exist.
     public abstract async Iterable<string>? walk(string directory);
 }
