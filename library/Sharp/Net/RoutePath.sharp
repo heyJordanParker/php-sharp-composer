@@ -1,5 +1,6 @@
 namespace Sharp.Net;
 
+import Sharp.Internal;
 import Sharp.Text.Regex;
 
 public final class RoutePath<TRoute : Object> : Endpoint
@@ -87,7 +88,7 @@ public final class RoutePath<TRoute : Object> : Endpoint
         for (const segment of this.pattern.split("/")) {
             const name = this.named(segment);
             if (name is string) {
-                const value = fields.first((Field field) => field.name == name).get(route);
+                const value = RoutePath<TRoute>.read(route, fields.first((Field field) => field.name == name));
                 named.add(name);
                 if (value is null) {
                     continue;
@@ -106,7 +107,7 @@ public final class RoutePath<TRoute : Object> : Endpoint
             }
         }
         for (const field of fields) {
-            const value = field.get(route);
+            const value = RoutePath<TRoute>.read(route, field);
             if (!named.contains(field.name) && value is not null) {
                 query[field.name] = value;
             }
@@ -114,6 +115,9 @@ public final class RoutePath<TRoute : Object> : Endpoint
 
         return RoutePath<TRoute>.joined(segments) + (query.isEmpty() ? "" : "?" + Url.buildQuery(query));
     }
+
+    private static Any? read(Object route, Field field) =>
+        Internal.readProperty(route, field.declaringClass, field.name);
 
     internal Map<int|string, Any?>? values(List<string> given)
     {

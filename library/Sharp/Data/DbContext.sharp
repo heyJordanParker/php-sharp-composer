@@ -5,7 +5,7 @@ import Sharp.Internal;
 import Sharp.Internal.EntityType;
 
 extern Internal.fill uses none;
-extern Internal.readColumn uses none;
+extern Internal.readProperty uses none;
 
 import Sharp.Time.Date;
 import Sharp.Time.Instant;
@@ -102,7 +102,7 @@ public class DbContext
     private string interceptingKey() => `intercepting.${global.spl_object_id(this)}`;
 
     internal static Any? read(Property property, Object entity) =>
-        Internal.readColumn(entity, property.declaringClass, property.name);
+        Internal.readProperty(entity, property.declaringClass, property.name);
 
     private void participate()
     {
