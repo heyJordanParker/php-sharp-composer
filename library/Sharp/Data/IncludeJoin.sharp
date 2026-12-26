@@ -3,7 +3,8 @@ namespace Sharp.Data;
 internal final class IncludeJoin
 {
     internal IncludeJoin(
-        internal Property property { get; },
+        internal EntityProperty property { get; },
+        internal bool isNullable { get; },
         internal EntityModel target { get; },
         internal bool isList { get; },
         internal string prefix { get; },

@@ -4,7 +4,7 @@ internal final class PropertyValue
 {
     internal PropertyValue(
         internal Object entity { get; },
-        internal Property property { get; },
+        internal EntityProperty property { get; },
         internal Any? value { get; },
     ) {}
 }

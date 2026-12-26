@@ -28,7 +28,7 @@ internal static class ModelSchema
     {
         List<ModelTable> tables = [];
         for (const entity of entities) {
-            tables.add(ModelSchema.tableOf(EntityModel.of(entity)));
+            tables.add(ModelSchema.tableOf(EntityModel.mappingOf(entity)));
         }
 
         return tables;
@@ -57,7 +57,7 @@ internal static class ModelSchema
     {
         List<ColumnDefinition> columns = [];
         for (const column of model.columns) {
-            const length = column.property.attributes<MaxLength>().firstOrNull(any => true)?.length;
+            const length = column.property.reflected.attributes<MaxLength>().firstOrNull(any => true)?.length;
             const generated = column.isKey && model.generated;
             if (!column.cases.isEmpty()) {
                 columns.add(ColumnDefinition.ofType(
@@ -81,7 +81,7 @@ internal static class ModelSchema
                 ));
             }
             for (const field of column.fields) {
-                const declared = field.property.type;
+                const declared = field.type;
                 columns.add(ColumnDefinition.ofType(
                     field.name,
                     declared,
@@ -95,8 +95,8 @@ internal static class ModelSchema
         }
         List<SchemaOperation> foreignKeys = [];
         for (const relation of model.relations) {
-            const target = EntityModel.of(relation.target);
-            const behavior = relation.property.attributes<OnDelete>().firstOrNull(any => true)?.behavior;
+            const target = EntityModel.mappingOf(relation.target);
+            const behavior = relation.property.reflected.attributes<OnDelete>().firstOrNull(any => true)?.behavior;
             foreignKeys.add(
                 new SchemaOperation(
                     OperationKind.AddForeignKey,

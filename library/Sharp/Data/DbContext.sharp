@@ -101,9 +101,6 @@ public class DbContext
 
     private string interceptingKey() => `intercepting.${global.spl_object_id(this)}`;
 
-    internal static Any? read(Property property, Object entity) =>
-        Internal.readProperty(entity, property.declaringClass, property.name);
-
     private void participate()
     {
         if (!this.database.inTransaction()) {
@@ -124,7 +121,7 @@ public class DbContext
             entries.add(entry.copy());
             for (const property of entry.model.properties()) {
                 if (property.isInitialized(entry.entity)) {
-                    values.add(new PropertyValue(entry.entity, property, DbContext.read(property, entry.entity)));
+                    values.add(new PropertyValue(entry.entity, property, property.read(entry.entity)));
                 }
             }
         }
@@ -141,7 +138,7 @@ public class DbContext
         this.tracked = tracked;
         this.identity = snapshot.identity;
         for (const value of snapshot.values) {
-            Internal.fill(value.entity, value.property.declaringClass, value.property.name, value.value);
+            value.property.fill(value.entity, value.value);
         }
     }
 
@@ -159,9 +156,7 @@ public class DbContext
         const model = this.modelOf(type);
         this.tracked.set(global.spl_object_id(entity), new TrackedEntry(entity, model, EntityState.Added));
         for (const relation of model.relations) {
-            if (
-                relation.property.isInitialized(entity) && DbContext.read(relation.property, entity) is Object related
-            ) {
+            if (relation.property.isInitialized(entity) && relation.property.read(entity) is Object related) {
                 this.add(related, relation.target);
             }
         }
@@ -245,20 +240,15 @@ public class DbContext
                 if (join.isList) {
                     const known = lists.get(`${position}#${identity}`) ?? [];
                     lists.set(`${position}#${identity}`, child == null ? known : [...known, child]);
-                } else if (child != null || join.property.type.isNullable()) {
-                    Internal.fill(parent, join.property.declaringClass, join.property.name, child);
+                } else if (child != null || join.isNullable) {
+                    join.property.fill(parent, child);
                 }
             }
         }
         for (let index = 0; index < loaded.count(); index++) {
             for (let position = 0; position < joins.count(); position++) {
                 if (joins[position].isList) {
-                    Internal.fill(
-                        loaded[index],
-                        joins[position].property.declaringClass,
-                        joins[position].property.name,
-                        lists.get(`${position}#${identities[index]}`) ?? [],
-                    );
+                    joins[position].property.fill(loaded[index], lists.get(`${position}#${identities[index]}`) ?? []);
                 }
             }
         }
@@ -277,6 +267,7 @@ public class DbContext
 
             return new IncludeJoin(
                 list.property,
+                false,
                 target,
                 true,
                 prefix,
@@ -292,6 +283,7 @@ public class DbContext
 
         return new IncludeJoin(
             relation.property,
+            relation.isNullable,
             target,
             false,
             prefix,
@@ -652,7 +644,7 @@ public class DbContext
         if (known != null) {
             return known;
         }
-        const model = EntityModel.of(type);
+        const model = EntityModel.mappingOf(type);
         this.models.set(type.name(), model);
 
         return model;
@@ -716,7 +708,7 @@ public class DbContext
             const value =
                 relation != null
                     ? this.keyOf(entity, relation)
-                    : column.property.isInitialized(entity) ? DbContext.read(column.property, entity) : null;
+                    : column.property.isInitialized(entity) ? column.property.read(entity) : null;
             cells.add(this.cellsOfColumn(column, value, dialect));
         }
 
@@ -894,23 +886,13 @@ public class DbContext
     {
         for (const step of steps) {
             if (step.kind == StepKind.Insert && step.entry.model.generated) {
-                Internal.fill(
-                    step.entry.entity,
-                    step.entry.model.key.property.declaringClass,
-                    step.entry.model.key.property.name,
-                    DbContext.asInt(step.key),
-                );
+                step.entry.model.key.property.fill(step.entry.entity, DbContext.asInt(step.key));
             }
         }
         for (const step of steps) {
             if (step.kind != StepKind.Delete) {
                 for (const relation of step.entry.model.relations) {
-                    Internal.fill(
-                        step.entry.entity,
-                        relation.foreignKey.property.declaringClass,
-                        relation.foreignKey.property.name,
-                        this.keyOf(step.entry.entity, relation),
-                    );
+                    relation.foreignKey.property.fill(step.entry.entity, this.keyOf(step.entry.entity, relation));
                 }
             }
         }
@@ -919,19 +901,15 @@ public class DbContext
     private static int asInt(Any? value) => value is int number ? number : global.intval(value);
 
     private Object? relatedOf(Object entity, EntityRelation relation) =>
-        relation.property.isInitialized(entity) && DbContext.read(relation.property, entity) is Object related
-            ? related
-            : null;
+        relation.property.isInitialized(entity) && relation.property.read(entity) is Object related ? related : null;
 
     private void settle(List<Step> steps)
     {
         const dialect = this.dialect();
         for (const step of steps) {
             const entry = step.entry;
-            const key = DbContext.identityKey(entry.model, entry.model.keys.map(column => DbContext.read(
-                    column.property,
-                    entry.entity,
-                )));
+            const key =
+                DbContext.identityKey(entry.model, entry.model.keys.map(column => column.property.read(entry.entity)));
             if (step.kind == StepKind.Delete) {
                 this.identity.remove(key);
                 this.tracked.remove(entry.id);
@@ -955,20 +933,14 @@ public class DbContext
         if (related != null) {
             const target = this.modelOf(relation.target);
 
-            return target.key.property.isInitialized(related) ? DbContext.read(target.key.property, related) : null;
+            return target.key.property.isInitialized(related) ? target.key.property.read(related) : null;
         }
 
-        return relation.foreignKey.property.isInitialized(entity)
-            ? DbContext.read(relation.foreignKey.property, entity)
-            : null;
+        return relation.foreignKey.property.isInitialized(entity) ? relation.foreignKey.property.read(entity) : null;
     }
 
     private List<Any?> readKey(TrackedEntry entry, Dialect dialect) =>
-        entry.model.keys.flatMap(column => this.cellsOfColumn(
-            column,
-            DbContext.read(column.property, entry.entity),
-            dialect,
-        ));
+        entry.model.keys.flatMap(column => this.cellsOfColumn(column, column.property.read(entry.entity), dialect));
 
     private static string keyTest(EntityModel model) =>
         model
@@ -995,7 +967,7 @@ public class DbContext
 
         return column.fields.map(field => held == null
             ? null
-            : this.toCell(DbContext.read(field.property, held), field.property.type, dialect));
+            : this.toCell(field.property.read(held), field.type, dialect));
     }
 
     private List<Any?> cellsOfCase(EntityColumn column, Any? value, Dialect dialect)
@@ -1012,7 +984,7 @@ public class DbContext
         List<Any?> cells = [variant.key];
         for (const field of column.fields) {
             const own = variant.fields.firstOrNull(candidate => candidate.name == field.name);
-            cells.add(own == null ? null : this.toCell(DbContext.read(own.property, held), own.property.type, dialect));
+            cells.add(own == null ? null : this.toCell(own.property.read(held), own.type, dialect));
         }
 
         return cells;
@@ -1053,12 +1025,7 @@ public class DbContext
         const entity = type.createInstance(arguments);
         for (const column of model.columns) {
             if (!constructed.contains(column.property.name)) {
-                Internal.fill(
-                    entity,
-                    column.property.declaringClass,
-                    column.property.name,
-                    this.readColumn(column, row, dialect),
-                );
+                column.property.fill(entity, this.readColumn(column, row, dialect));
             }
         }
 
@@ -1118,7 +1085,7 @@ public class DbContext
 
                 continue;
             }
-            const declared = field.property.type;
+            const declared = field.type;
             arguments.add(DbContext.fromCell(
                 row.get(field.name),
                 declared.isNullable() ? declared.nonNullable() : declared,

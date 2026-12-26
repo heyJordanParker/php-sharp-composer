@@ -3,8 +3,9 @@ namespace Sharp.Data;
 internal final class EntityRelation
 {
     internal EntityRelation(
-        internal Property property { get; },
+        internal EntityProperty property { get; },
         internal Class<Object> target { get; },
         internal EntityColumn foreignKey { get; },
+        internal bool isNullable { get; },
     ) {}
 }

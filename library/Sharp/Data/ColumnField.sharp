@@ -4,6 +4,7 @@ internal final class ColumnField
 {
     internal ColumnField(
         internal string name { get; },
-        internal Property property { get; },
+        internal EntityProperty property { get; },
+        internal Class<Any?> type { get; },
     ) {}
 }

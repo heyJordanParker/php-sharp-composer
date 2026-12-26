@@ -1,0 +1,25 @@
+namespace Sharp.Data;
+
+import Sharp.Internal;
+
+/// A stored property of an entity, or of a struct or case in one, as the build names it.
+internal final class EntityProperty
+{
+    internal EntityProperty(
+        internal Class<Object> declaringClass { get; },
+        internal string name { get; },
+    ) {}
+
+    internal Property reflected => this.declaringClass.property(this.name) ?? throw new InvalidOperationException(
+        `${this.declaringClass.name()} has no property ${this.name}.`,
+    );
+
+    internal bool isInitialized(Object entity) => ClassMembers.isInitialized(this.declaringClass, this.name, entity);
+
+    internal Any? read(Object entity) => Internal.readProperty(entity, this.declaringClass, this.name);
+
+    internal void fill(Object entity, Any? value)
+    {
+        Internal.fill(entity, this.declaringClass, this.name, value);
+    }
+}

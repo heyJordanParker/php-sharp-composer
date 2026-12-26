@@ -3,7 +3,7 @@ namespace Sharp.Data;
 internal final class EntityColumn
 {
     internal EntityColumn(
-        internal Property property { get; },
+        internal EntityProperty property { get; },
         internal string name { get; },
         internal Class<Any?> type { get; },
         internal bool isKey { get; },
