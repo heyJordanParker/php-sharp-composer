@@ -4,11 +4,14 @@ import Sharp.Async;
 import Sharp.IO.Console;
 import Sharp.Internal;
 
+extern Internal.runCommand uses none;
+
 public final class Commands
 {
     private List<string> names = [];
     private Map<string, string> descriptions = [:];
     private ExitCode? outcome = null;
+    private bool recorded = false;
 
     public Commands(
         private Environment environment,
@@ -24,7 +27,7 @@ public final class Commands
         this.names.add(name);
         this.descriptions.set(name, description);
         const words = this.environment.arguments();
-        if (this.outcome is null && words.count() > 1 && words[1] == name) {
+        if (this.outcome is null && !this.recorded && words.count() > 1 && words[1] == name) {
             this.outcome = this.invoke<TOptions>(name, description, words.slice(2), handler);
         }
 
@@ -33,6 +36,9 @@ public final class Commands
 
     public ExitCode run()
     {
+        if (this.recorded) {
+            return Internal.runCommand();
+        }
         const outcome = this.outcome;
         if (outcome is not null) {
             return outcome;
@@ -54,7 +60,7 @@ public final class Commands
         return ExitCode.failure;
     }
 
-    private ExitCode invoke<TOptions : Object>(
+    private ExitCode? invoke<TOptions : Object>(
         string name,
         string description,
         List<string> rest,
@@ -131,8 +137,9 @@ public final class Commands
         const options = Commands.read<TOptions>(values);
         if (options is Result.Ok(TOptions value)) {
             Internal.endpoint(handler, value);
+            this.recorded = true;
 
-            return ExitCode.success;
+            return null;
         }
 
         return this.refuse(name, options is Result.Err(ParseError error) ? error.message : "");
