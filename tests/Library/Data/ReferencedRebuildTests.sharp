@@ -1,0 +1,127 @@
+namespace Sharp.Tests.Data;
+
+import Sharp.Data.Database;
+import Sharp.Data.MigrateOptions;
+import Sharp.Data.Migration;
+import Sharp.Data.Migrations;
+import Sharp.Data.ReferentialAction;
+import Sharp.Data.SystemSqliteDatabase;
+import Sharp.Testing.Expect;
+import Sharp.Testing.FakeConsole;
+import Sharp.Testing.Test;
+import Sharp.Tests.Data.References.CreateLibrary;
+import Sharp.Tests.Data.References.Lengthen;
+import Sharp.Tests.Data.References.Link;
+import Sharp.Tests.Data.References.Unlink;
+import Sharp.Tests.Data.References.Strand;
+
+module : Sharp.Tests.Data
+{
+    singleton Database = new SystemSqliteDatabase(":memory:");
+}
+
+// A rebuilt table keeps the rows that point at it, whatever their foreign key does on delete.
+public synchronized final class ReferencedRebuildTests
+{
+    private const List<string> UNTOUCHED = [
+        "0 1,1",
+        "0 1,1",
+        "0 1,1",
+        "0 1,1",
+        "authors 1",
+    ];
+
+    private FakeConsole console = new FakeConsole();
+
+    public ReferencedRebuildTests(
+        private Database database,
+    ) {}
+
+    [Test]
+    public async void aRebuildKeepsTheRowsOfACascadingKey()
+    {
+        Expect.that(await this.kept(ReferentialAction.Cascade) == ReferencedRebuildTests.UNTOUCHED);
+    }
+
+    [Test]
+    public async void aRebuildKeepsTheRowsOfAKeyThatSetsNull()
+    {
+        Expect.that(await this.kept(ReferentialAction.SetNull) == ReferencedRebuildTests.UNTOUCHED);
+    }
+
+    [Test]
+    public async void aRebuildKeepsTheRowsOfAKeyWithNoAction()
+    {
+        Expect.that(await this.kept(ReferentialAction.NoAction) == ReferencedRebuildTests.UNTOUCHED);
+    }
+
+    [Test]
+    public async void aRebuildThatWouldStrandARowFailsChangesNothingAndLeavesKeysEnforced()
+    {
+        await this.fill(ReferentialAction.Cascade);
+        // Book 2 has no country 2 to point at.
+        await this.database.execute("INSERT INTO countries (id) VALUES (1)");
+
+        const code = await this.migrate(ReferentialAction.Cascade, 5);
+        bool refused = false;
+        try {
+            await this.database.execute("INSERT INTO books (author_id) VALUES (9)");
+        } catch (PDOException failure) {
+            refused = true;
+        }
+
+        Expect.that(code == 1);
+        Expect.that(await this.books() == ["1", "1"]);
+        Expect.that((await this.database.query("PRAGMA foreign_key_list(books)")).count() == 1);
+        Expect.that(refused);
+        Expect.that(
+            this.console.writtenErrors.join("").trim()
+            == "Migrations.migrate: M5_Strand leaves a row of books that points at no row of countries",
+        );
+    }
+
+    // Alters, links, unlinks and reverts the table the books point at: each step's exit code and books.
+    private async List<string> kept(ReferentialAction onDelete)
+    {
+        await this.fill(onDelete);
+
+        List<string> steps = [];
+        for (const count of [2, 3, 4]) {
+            const code = await this.migrate(onDelete, count);
+            steps.add(`${code} ${(await this.books()).join(",")}`);
+        }
+        const reverted = await this.migrate(onDelete, 2, "M1_CreateLibrary");
+        steps.add(`${reverted} ${(await this.books()).join(",")}`);
+        steps.add(`authors ${await this.database.scalar("SELECT COUNT(*) FROM authors") as int ?? -1}`);
+
+        return steps;
+    }
+
+    private async void fill(ReferentialAction onDelete)
+    {
+        await this.migrate(onDelete, 1);
+        await this.database.execute("INSERT INTO authors (name) VALUES ('Ada')");
+        await this.database.execute("INSERT INTO books (author_id) VALUES (1), (1)");
+    }
+
+    // Migrates with the first `count` migrations, to `target` when it is given, and returns the exit code.
+    private async int migrate(ReferentialAction onDelete, int count, string? target = null)
+    {
+        const List<Migration> all =
+            [
+                new CreateLibrary(onDelete),
+                new Lengthen(),
+                new Link(),
+                new Unlink(),
+                new Strand(),
+            ];
+        const migrations = new Migrations(this.database, this.console, all.slice(0, count));
+
+        return (await migrations.migrate(new MigrateOptions(target))).code;
+    }
+
+    private async List<string> books() =>
+        (await this.database.query("SELECT author_id FROM books ORDER BY id")).map(
+            row => `${row.get("author_id") as int ?? 0}`,
+        );
+}

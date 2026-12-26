@@ -1,0 +1,28 @@
+namespace Sharp.Tests.Encoding;
+
+import Sharp.Encoding.Compression;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class CompressionTests
+{
+    [Test]
+    public void uncompressGivesBackWhatCompressWroteInZlibsFormat()
+    {
+        const compressed = Compression.compress("hello hello hello".toBytes());
+
+        Expect.that(compressed.slice(0, 2).toList() == [0x78, 0x9c]);
+        Expect.that(Compression.uncompress(compressed).toText() == "hello hello hello");
+    }
+
+    [Test]
+    public void uncompressRefusesDataThatIsNotZlibCompressed()
+    {
+        const refused =
+            Expect.throws<ArgumentException>(() => {
+                Compression.uncompress("nope".toBytes());
+            });
+
+        Expect.that(refused.getMessage() == "Compression.uncompress: the data is not zlib-compressed");
+    }
+}

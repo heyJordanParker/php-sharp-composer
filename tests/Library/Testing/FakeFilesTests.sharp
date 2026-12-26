@@ -1,0 +1,43 @@
+namespace Sharp.Tests.Testing;
+
+import Sharp.Testing.Expect;
+import Sharp.Testing.FakeFiles;
+import Sharp.Testing.Test;
+
+public final class FakeFilesTests
+{
+    [Test]
+    public async void fakeFilesCountAFolderByTheFilesItHolds()
+    {
+        const files = new FakeFiles(["/app/b": "2", "/app/a/z": "1"]);
+
+        Expect.that(await files.isDirectory("/app"));
+        Expect.that(await files.isDirectory("/app/a/"));
+    }
+
+    [Test]
+    public async void fakeFilesListAndWalkAFolderInNameOrder()
+    {
+        const files = new FakeFiles(["/app/b": "2", "/app/a/z": "1"]);
+
+        const listed = await files.list("/app");
+        List<string> walked = [];
+        if (await files.walk("/app") is Iterable<string> paths) {
+            for (const path of paths) {
+                walked.add(path);
+            }
+        }
+
+        Expect.that(listed == ["a", "b"]);
+        Expect.that(walked == ["/app/a", "/app/a/z", "/app/b"]);
+    }
+
+    [Test]
+    public async void everyEntryOfFakeFilesLastChangedAtTheUnixEpoch()
+    {
+        const files = new FakeFiles(["/app/b": "2", "/app/a/z": "1"]);
+
+        Expect.that((await files.lastModified("/app/b"))?.epochSeconds == 0);
+        Expect.that((await files.lastModified("/app/a"))?.epochSeconds == 0);
+    }
+}

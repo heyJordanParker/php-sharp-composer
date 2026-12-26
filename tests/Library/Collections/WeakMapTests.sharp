@@ -1,0 +1,35 @@
+namespace Sharp.Tests.Collections;
+
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+import Sharp.WeakMap;
+
+public final class WeakMapTests
+{
+    [Test]
+    public void aWeakMapKeysByTheObjectItself()
+    {
+        const map = new WeakMap<WeakKey, string>();
+        const kept = new WeakKey();
+
+        map.set(kept, "kept");
+
+        Expect.that(map.get(kept) == "kept");
+        Expect.that(map.get(new WeakKey()) == null);
+        Expect.that(map.remove(kept));
+        Expect.that(!map.remove(kept));
+        Expect.that(!map.containsKey(kept));
+    }
+
+    [Test]
+    public void aWeakMapDropsTheEntryOfAKeyNothingElseHolds()
+    {
+        const map = new WeakMap<WeakKey, string>();
+        const kept = new WeakKey();
+        map.set(kept, "kept");
+
+        map.set(new WeakKey(), "dropped");
+
+        Expect.that(map.count() == 1);
+    }
+}

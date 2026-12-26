@@ -1,0 +1,13 @@
+namespace Sharp.Tests.Jobs.Billing;
+
+public class Ledger
+{
+    public Ledger(
+        private Receipt receipt,
+    ) {}
+
+    public void record(Billed e) on Billed
+    {
+        Written.lines.add(`ledger ${e.orderId} receipt ${this.receipt.next()}`);
+    }
+}

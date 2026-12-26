@@ -1,0 +1,24 @@
+namespace Sharp.Tests.Data.Rebuild;
+
+import Sharp.Data.Migration;
+import Sharp.Data.MigrationBuilder;
+import Sharp.Data.ReferentialAction;
+
+public class LinkBooks : Migration
+{
+    public override string id => "M2_LinkBooks";
+
+    public override void up(MigrationBuilder schema)
+    {
+        schema.alterColumn<string?>("books", "title", maxLength: 200);
+        schema.addForeignKey(
+            "books",
+            ["author_id"],
+            principalTable: "authors",
+            principalColumns: ["id"],
+            onDelete: ReferentialAction.Cascade,
+        );
+    }
+
+    public override void down(MigrationBuilder schema) {}
+}

@@ -1,0 +1,28 @@
+namespace Sharp.Tests.Data.Rebuild;
+
+import Sharp.Data.Migration;
+import Sharp.Data.MigrationBuilder;
+import Sharp.Data.TableBuilder;
+
+public class CreateShelves : Migration
+{
+    public override string id => "M1_CreateShelves";
+
+    public override void up(MigrationBuilder schema)
+    {
+        schema.createTable("authors", (TableBuilder table) => {
+            table.column<int>("id", generated: true);
+            table.column<string>("name", maxLength: 100);
+            table.primaryKey(["id"]);
+        });
+        schema.createTable("books", (TableBuilder table) => {
+            table.column<int>("id", generated: true);
+            table.column<int>("author_id");
+            table.column<string>("title", maxLength: 100);
+            table.primaryKey(["id"]);
+        });
+        schema.createIndex(table: "books", columns: ["title"]);
+    }
+
+    public override void down(MigrationBuilder schema) {}
+}

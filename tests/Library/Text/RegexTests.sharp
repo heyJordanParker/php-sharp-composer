@@ -1,0 +1,75 @@
+namespace Sharp.Tests.Text;
+
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+import Sharp.Text.Regex;
+
+public final class RegexTests
+{
+    [Test]
+    public void parseGivesAnErrForAPatternThatDoesNotCompileAndRaisesNoWarning()
+    {
+        List<string> handled = [];
+        global.set_error_handler((int level, string message) => {
+            handled.add(message);
+
+            return true;
+        });
+
+        const parsed = Regex.parse("/(/").ok();
+        global.restore_error_handler();
+
+        Expect.that(parsed == null);
+        Expect.that(handled.isEmpty());
+    }
+
+    [Test]
+    public void matchGivesTheNumberedAndNamedGroups()
+    {
+        Map<int|string, string> numbered = [0: "ann@example.com", 1: "ann", 2: "example"];
+        Map<int|string, string> named = [0: "ann@example.com", "user": "ann", 1: "ann", 2: "example"];
+        Map<int|string, string> first = [0: "1a", "digit": "1", 1: "1", 2: "a"];
+        Map<int|string, string> second = [0: "2b", "digit": "2", 1: "2", 2: "b"];
+        const address = "mail ann@example.com now";
+
+        Expect.that(RegexTests.regex("/^\\d+$/").matches("123"));
+        Expect.that(!RegexTests.regex("/^\\d+$/").matches("12a"));
+        Expect.that(RegexTests.regex("/(\\w+)@(\\w+)\\.com/").match(address) == numbered);
+        Expect.that(RegexTests.regex("/(?<user>\\w+)@(\\w+)\\.com/").match(address) == named);
+        Expect.that(RegexTests.regex("/x/").match("abc") == null);
+        Expect.that(RegexTests.regex("/(?<digit>\\d)(\\w)/").matchAll("1a 2b") == [first, second]);
+    }
+
+    [Test]
+    public void replaceSplitFilterAndEscapeReadText()
+    {
+        Expect.that(RegexTests.regex("/\\s+/").replace(" ", "a  b\t c") == "a b c");
+        Expect.that(RegexTests.regex("/,\\s*/").split("a, b,c") == ["a", "b", "c"]);
+        Expect.that(RegexTests.regex("/^a/").filter(["apple", "banana", "avocado"]) == ["apple", "avocado"]);
+        Expect.that(Regex.escape("a.b/c*") == "a\\.b\\/c\\*");
+        Expect.that(Regex.parse("/[/").ok()?.matches("q") == null);
+        Expect.that(Regex.parse("/[a-z]/").ok()?.matches("q") == true);
+    }
+
+    [Test]
+    public void aPatternThatDoesNotCompileOrFailsIsRefusedWithPhpsReason()
+    {
+        const compile =
+            Expect.throws<InvalidOperationException>(() => {
+                RegexTests.regex("/[/");
+            });
+        const backtrack =
+            Expect.throws<ArgumentException>(() => {
+                RegexTests.regex("/(?:\\D+|<\\d+>)*[!?]/").matches("foobar foobar foobar");
+            });
+
+        Expect.that(
+            compile.getMessage()
+            == "Regex.parse: \"/[/\" does not compile: Compilation failed: missing terminating ] for character "
+                + "class at offset 1",
+        );
+        Expect.that(backtrack.getMessage() == "Regex.matches: the pattern failed: Backtrack limit exhausted");
+    }
+
+    private static Regex regex(string pattern) => Regex.parse(pattern).unwrap();
+}

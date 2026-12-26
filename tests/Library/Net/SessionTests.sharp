@@ -1,0 +1,64 @@
+namespace Sharp.Tests.Net;
+
+import Sharp.Data.Cache;
+import Sharp.Net.HttpContext;
+import Sharp.Net.HttpMethod;
+import Sharp.Net.HttpRequest;
+import Sharp.Net.HttpResponseWriter;
+import Sharp.Net.SessionOptions;
+import Sharp.Net.Sessions;
+import Sharp.Testing.Expect;
+import Sharp.Testing.FakeClock;
+import Sharp.Testing.FakeHttpResponseFeature;
+import Sharp.Testing.FakeRandom;
+import Sharp.Testing.Test;
+import Sharp.Time.Clock;
+import Sharp.Time.Duration;
+import Sharp.Time.Instant;
+
+module : Sharp.Tests.Net
+{
+    singleton FakeClock = new FakeClock(new Instant(1_800_000_000));
+    singleton Clock(FakeClock clock) = clock;
+    singleton Cache(Clock clock) = new ExpiringCache(clock);
+}
+
+public synchronized final class SessionTests
+{
+    public SessionTests(
+        private FakeClock clock,
+        private Cache cache,
+    ) {}
+
+    [Test]
+    public async void aSessionKeepsItsValuesForItsIdleTimeout()
+    {
+        global.putenv("SHARP_KEYS=k1:Hx4dHBsaGRgXFhUUExIREA8ODQwLCgkIBwYFBAMCAQA=");
+
+        Expect.that(await this.keptAfter(719) == "three");
+        Expect.that(await this.keptAfter(721) == null);
+    }
+
+    // What a session of an idle timeout of 720 minutes still holds after `minutes` with no request.
+    private async string? keptAfter(int minutes)
+    {
+        const sessions =
+            new Sessions(this.cache, new FakeRandom(1), new SessionOptions(idleTimeout: Duration.ofMinutes(720)));
+        const first = new FakeHttpResponseFeature();
+        await (await sessions.of(SessionTests.context(first, [:]))).set("cart", "three".toBytes());
+        string line = "";
+        for (const sent of first.headers.get("set-cookie") ?? []) {
+            line = sent;
+        }
+        const cookie = line.substring(0, line.indexOf(";") ?? line.length());
+
+        const clock = this.clock;
+        clock.advance(Duration.ofMinutes(minutes));
+        const later = await sessions.of(SessionTests.context(new FakeHttpResponseFeature(), ["cookie": cookie]));
+
+        return later.get("cart")?.toText();
+    }
+
+    private static HttpContext context(FakeHttpResponseFeature feature, Map<string, string> headers) =>
+        new HttpContext(new HttpRequest(HttpMethod.Get, "http://localhost/", headers), new HttpResponseWriter(feature));
+}

@@ -1,0 +1,47 @@
+namespace Sharp.Tests.Data;
+
+import Sharp.Testing.Expect;
+import Sharp.Testing.FakeClock;
+import Sharp.Testing.Test;
+import Sharp.Time.Clock;
+import Sharp.Time.Duration;
+import Sharp.Time.Instant;
+import Sharp.Time.TimedOut;
+
+module : Sharp.Tests.Data
+{
+    singleton Clock = new FakeClock(new Instant(0));
+    singleton Ledger(Clock clock) = new Ledger(clock);
+}
+
+public synchronized final class TransactionTimeoutTests
+{
+    public TransactionTimeoutTests(
+        private Clock clock,
+        private Ledger ledger,
+    ) {}
+
+    [Test]
+    public async void aTimeoutStopsACallInATransactionWhichRollsBackBeforeTheTimeoutReturns()
+    {
+        const result = await this.clock.timeout(Duration.ofSeconds(2), this.ledger.transaction(() => this.body()));
+        const ran = this.ledger.ran.join(", ");
+
+        const outcome = match (result) {
+                Result.Ok(int value) => "finished",
+                Result.Err(TimedOut failure) => "timed out",
+            };
+
+        Expect.that(outcome == "timed out");
+        Expect.that(ran == "begin, first, slow, rollback ended");
+    }
+
+    private async int body()
+    {
+        await this.ledger.execute("first");
+        await this.ledger.execute("slow");
+        await this.ledger.execute("last");
+
+        return 1;
+    }
+}

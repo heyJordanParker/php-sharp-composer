@@ -1,0 +1,25 @@
+namespace Sharp.Tests.Time;
+
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+import Sharp.Time.TimeZone;
+
+public final class TimeZoneTests
+{
+    [Test]
+    public void aTimeZoneTakesACurrentOrAnOlderNameWrittenExactly()
+    {
+        Expect.that(TimeZone.parse("Europe/Kyiv").ok() != null);
+        Expect.that(TimeZone.parse("Europe/Kiev").ok() != null);
+        Expect.that(TimeZone.parse("europe/kyiv").ok() == null);
+    }
+
+    [Test]
+    public void aTimeZoneTakesAnOffsetUpTo18HoursEitherWay()
+    {
+        Expect.that(TimeZone.parse("+18:00").ok() != null);
+        Expect.that(TimeZone.parse("-18:00").ok() != null);
+        Expect.that(TimeZone.parse("+18:01").ok() == null);
+        Expect.that(TimeZone.parse("+3:00").ok() == null);
+    }
+}

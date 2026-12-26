@@ -1,0 +1,144 @@
+namespace Sharp.Tests.Time;
+
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+import Sharp.Time.Duration;
+import Sharp.Time.Instant;
+import Sharp.Time.TimeZone;
+
+public final class InstantTests
+{
+    [Test]
+    public void anInstantIsWrittenWithTheFractionItNeeds()
+    {
+        Expect.that(new Instant(0, 0).toString() == "1970-01-01T00:00:00Z");
+        Expect.that(new Instant(1761157800, 500_000_000).toString() == "2025-10-22T18:30:00.500Z");
+        Expect.that(new Instant(-1, 1).toString() == "1969-12-31T23:59:59.000000001Z");
+        Expect.that(new Instant(-62135596800, 0).toString() == "0001-01-01T00:00:00Z");
+        Expect.that(Instant.ofEpochMilliseconds(-1).toString() == "1969-12-31T23:59:59.999Z");
+        Expect.that(InstantTests.instant("1969-12-31T23:59:59.999Z").epochMilliseconds == -1);
+        Expect.that(InstantTests.instant("2026-10-22T21:30:00.25+03:00").epochMilliseconds == 1792693800250);
+    }
+
+    [Test]
+    public void parseReadsIsoWithAnOffsetAndNothingElse()
+    {
+        Expect.that(Instant.parse("2026-10-22T21:30:00+03:00").ok()?.toString() == "2026-10-22T18:30:00Z");
+        Expect.that(
+            Instant.parse("2026-10-22T18:30:00.123456789Z").ok()?.toString() == "2026-10-22T18:30:00.123456789Z",
+        );
+        for (const text of [
+            "2026-10-22T24:00:00Z",
+            "2026-10-22T18:30:00",
+            "2026-10-22 18:30:00Z",
+            "2026-02-30T00:00:00Z",
+            "2026-10-22T18:30:00+19:00",
+        ]) {
+            Expect.that(Instant.parse(text).ok() == null);
+        }
+    }
+
+    [Test]
+    public void anInstantMovesByADurationAndGivesTheDurationToAnother()
+    {
+        const evening = InstantTests.instant("2026-10-22T18:30:00Z");
+
+        Expect.that(
+            InstantTests.instant("2026-10-22T23:59:59.9Z").plus(InstantTests.duration("PT0.2S")).toString()
+            == "2026-10-23T00:00:00.100Z",
+        );
+        Expect.that(
+            InstantTests.instant("1970-01-01T00:00:00Z").minus(InstantTests.duration("PT0.000000001S")).toString()
+            == "1969-12-31T23:59:59.999999999Z",
+        );
+        Expect.that(evening.plus(InstantTests.duration("P1D")).toString() == "2026-10-23T18:30:00Z");
+        Expect.that(evening.until(InstantTests.instant("2026-10-22T20:00:00.5Z")).toString() == "PT1H30M0.500S");
+        Expect.that(evening.until(InstantTests.instant("2026-10-22T18:29:55Z")).toString() == "-PT5S");
+    }
+
+    [Test]
+    public void instantsAreOrderedByTheMomentWhateverOffsetWroteIt()
+    {
+        const evening = InstantTests.instant("2026-10-22T18:30:00Z");
+        const later = InstantTests.instant("2026-10-22T18:30:00.000000001Z");
+        const offset = InstantTests.instant("2026-10-22T21:30:00+03:00");
+
+        Expect.that(later > evening);
+        Expect.that(!(evening > offset));
+        Expect.that((later <=> evening) == 1);
+        Expect.that(
+            (InstantTests.instant("1969-12-31T23:59:59.999Z") <=> InstantTests.instant("1970-01-01T00:00:00Z")) == -1,
+        );
+        Expect.that((evening <=> offset) == 0);
+    }
+
+    [Test]
+    public void anInstantInAZoneShowsTheDateTimeAndOffsetOfItsClock()
+    {
+        Expect.that(
+            InstantTests.instant("2026-10-22T18:30:00Z").inZone(new TimeZone("Europe/Sofia")).toString()
+            == "2026-10-22T21:30:00+03:00[Europe/Sofia]",
+        );
+        Expect.that(
+            InstantTests.instant("2026-10-25T01:30:00Z").inZone(new TimeZone("Europe/Sofia")).toString()
+            == "2026-10-25T03:30:00+02:00[Europe/Sofia]",
+        );
+        Expect.that(
+            InstantTests.instant("2026-01-01T00:00:00Z").inZone(new TimeZone("America/St_Johns")).toString()
+            == "2025-12-31T20:30:00-03:30[America/St_Johns]",
+        );
+        Expect.that(InstantTests.parts("2026-10-22T22:30:00Z", "Europe/Sofia") == [2026, 10, 23, 1, 30, 0, 180]);
+        Expect.that(InstantTests.parts("2026-01-01T02:00:00Z", "America/New_York") == [2025, 12, 31, 21, 0, 0, -300]);
+    }
+
+    [Test]
+    public void aTextThatIsNoInstantANanosecondOutOfRangeAndAnUnknownZoneAreRefused()
+    {
+        const text =
+            Expect.throws<InvalidOperationException>(() => {
+                InstantTests.instant("yesterday");
+            });
+        const nanosecond =
+            Expect.throws<ArgumentException>(() => {
+                new Instant(0, 1_000_000_000);
+            });
+        const zone =
+            Expect.throws<ArgumentException>(() => {
+                new TimeZone("Nowhere/City");
+            });
+
+        Expect.that(
+            text.getMessage()
+            == "`Instant.parse` reads ISO-8601 with an offset, such as \"2026-10-22T18:30:00Z\", and \"yesterday\" is not.",
+        );
+        Expect.that(
+            nanosecond.getMessage()
+            == "`Instant` takes a nanosecond from 0 to 999999999, and it is outside that range.",
+        );
+        Expect.that(
+            zone.getMessage()
+            == "`TimeZone` takes a name from the time zone database, such as \"Europe/Sofia\", or an offset from -18:00 "
+                + "to +18:00, such as \"+03:00\", and \"Nowhere/City\" is neither. `TimeZone.parse` gives an `Err` for "
+                + "it instead.",
+        );
+    }
+
+    private static Instant instant(string text) => Instant.parse(text).unwrap();
+
+    private static Duration duration(string text) => Duration.parse(text).unwrap();
+
+    private static List<int> parts(string text, string zone)
+    {
+        const shown = InstantTests.instant(text).inZone(new TimeZone(zone));
+
+        return [
+            shown.date.year,
+            shown.date.month,
+            shown.date.day,
+            shown.hour,
+            shown.minute,
+            shown.second,
+            shown.offset.minutes,
+        ];
+    }
+}

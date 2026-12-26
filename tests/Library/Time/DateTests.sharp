@@ -1,0 +1,55 @@
+namespace Sharp.Tests.Time;
+
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+import Sharp.Time.Date;
+import Sharp.Time.DateTime;
+import Sharp.Time.Instant;
+import Sharp.Time.TimeZone;
+
+public final class DateTests
+{
+    [Test]
+    public void aDateTakesAYearItsTextHolds()
+    {
+        Expect.that(Date.parse(new Date(0, 1, 1).toString()).ok()?.year == 0);
+        Expect.that(Date.parse(new Date(9999, 1, 1).toString()).ok()?.year == 9999);
+    }
+
+    [Test]
+    public void aDateRefusesAYearItsTextCannotHold()
+    {
+        const early =
+            Expect.throws<ArgumentException>(() => {
+                new Date(-1, 1, 1);
+            });
+        const late =
+            Expect.throws<ArgumentException>(() => {
+                new Date(10000, 1, 1);
+            });
+
+        Expect.that(
+            early.getMessage() == "`Date` takes a year from 0 to 9999, which its text holds, and -1 is not one.",
+        );
+        Expect.that(
+            late.getMessage() == "`Date` takes a year from 0 to 9999, which its text holds, and 10000 is not one.",
+        );
+    }
+
+    [Test]
+    public void parseReadsBackADateTimeOfAZoneWhoseOffsetHasSeconds()
+    {
+        const old = new DateTime(new Instant(-3029529600, 0), TimeZone.parse("Europe/Sofia").unwrap());
+
+        const read = DateTime.parse(old.toString()).ok();
+
+        Expect.that(old.toString() == "1873-12-31T01:33:16+01:33[Europe/Sofia]");
+        Expect.that(read?.instant.epochSeconds == -3029529600);
+    }
+
+    [Test]
+    public void parseRefusesAnOffsetTheZoneDidNotHaveThen()
+    {
+        Expect.that(DateTime.parse("1873-12-31T01:33:16+02:00[Europe/Sofia]").ok() == null);
+    }
+}

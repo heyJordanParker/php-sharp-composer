@@ -1,0 +1,44 @@
+namespace Sharp.Tests.Globalization;
+
+import Sharp.Globalization.Localizer;
+import Sharp.Net.HttpMethod;
+import Sharp.Net.HttpRequest;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class LocalizerTests
+{
+    [Test]
+    public void aLocalizerPicksTheCultureTheHeaderNamesFirstAmongEqualQualities()
+    {
+        Expect.that(LocalizerTests.culture("it, fr") == "it");
+        Expect.that(LocalizerTests.culture("fr;q=0.8, it;q=0.8") == "fr");
+    }
+
+    [Test]
+    public void aLocalizerNeverPicksACultureOfQualityZero()
+    {
+        Expect.that(LocalizerTests.culture("fr;q=0, it;q=0.1") == "it");
+        Expect.that(LocalizerTests.culture("fr;q=0") == "en");
+    }
+
+    [Test]
+    public void aLocalizerThrowsForAMessageIcuCannotFormatAndNamesItsKey()
+    {
+        const localizer = new Localizer(["en" : ["broken": "{count, plural,"]], ["en"], "en");
+
+        const refused =
+            Expect.throws<ArgumentException>(() => {
+                localizer.text("en", "broken", ["count": 1]);
+            });
+
+        Expect.that(refused.getMessage() == "Localizer.text: the message \"broken\" can't be formatted");
+    }
+
+    private static string culture(string header)
+    {
+        const localizer = new Localizer([:], ["en", "fr", "it"], "en");
+
+        return localizer.culture(new HttpRequest(HttpMethod.Get, "http://example.test/", ["Accept-Language": header]));
+    }
+}

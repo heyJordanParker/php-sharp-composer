@@ -1,0 +1,55 @@
+namespace Sharp.Tests.Net;
+
+import Sharp.System.Environment;
+import Sharp.System.SystemEnvironment;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+import Sharp.Testing.TestServer;
+
+module : Sharp.Tests.Net
+{
+    singleton Environment = SystemEnvironment;
+}
+
+// A TestServer's first request builds the library's Logger, which reads LOG_LEVEL.
+public final class TestServerLoggerTests
+{
+    public TestServerLoggerTests(
+        private Environment environment,
+    ) {}
+
+    [Test]
+    public void anUnknownLogLevelFailsTheFirstRequestAndNamesTheLogger()
+    {
+        this.environment.setVariable("LOG_LEVEL", "info");
+        string refused = "";
+        bool held = false;
+
+        try {
+            new TestServer<ServedWeb>().get("/");
+        } catch (ContainerError error) {
+            refused = error.getMessage();
+            held = error.getPrevious() is ArgumentException;
+        } finally {
+            this.environment.setVariable("LOG_LEVEL", "Information");
+        }
+
+        Expect.that(refused.contains("The singleton"));
+        Expect.that(refused.contains("Logger"));
+        Expect.that(held);
+    }
+
+    [Test]
+    public void aKnownLogLevelOrNoneAnswers()
+    {
+        this.environment.setVariable("LOG_LEVEL", "Information");
+
+        const answered = new TestServer<ServedWeb>().get("/").body.toText();
+
+        global.putenv("LOG_LEVEL");
+        const unset = new TestServer<ServedWeb>().get("/").body.toText();
+
+        Expect.that(answered == "served");
+        Expect.that(unset == "served");
+    }
+}

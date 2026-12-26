@@ -1,0 +1,75 @@
+namespace Sharp.Tests.Time;
+
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+import Sharp.Time.Instant;
+import Sharp.Time.TimeOfDay;
+import Sharp.Time.TimeZone;
+
+public final class TimeOfDayTests
+{
+    [Test]
+    public void aTimeOfDayIsWrittenWithTheFractionItNeeds()
+    {
+        Expect.that(new TimeOfDay(21, 30, 0, 0).toString() == "21:30:00");
+        Expect.that(new TimeOfDay(9, 5, 7, 250000000).toString() == "09:05:07.250");
+        Expect.that(new TimeOfDay(23, 59, 59, 1).toString() == "23:59:59.000000001");
+        Expect.that(new TimeOfDay(7, 0).toString() == "07:00:00");
+    }
+
+    [Test]
+    public void aTimeNoDayHasIsRefused()
+    {
+        const hour =
+            Expect.throws<ArgumentException>(() => {
+                new TimeOfDay(24, 0, 0, 0);
+            });
+        const nanosecond =
+            Expect.throws<ArgumentException>(() => {
+                new TimeOfDay(1, 0, 0, 1000000000);
+            });
+        const text =
+            Expect.throws<InvalidOperationException>(() => {
+                TimeOfDay.parse("x").unwrap();
+            });
+
+        Expect.that(hour.getMessage() == "`TimeOfDay` takes a time of day, and 24:0:0 and 0 nanoseconds is not one.");
+        Expect.that(
+            nanosecond.getMessage()
+            == "`TimeOfDay` takes a time of day, and 1:0:0 and 1000000000 nanoseconds is not one.",
+        );
+        Expect.that(
+            text.getMessage()
+            == "`TimeOfDay.parse` reads an ISO-8601 time of day, such as \"21:30:00\", and \"x\" is not.",
+        );
+    }
+
+    [Test]
+    public void timesOfDayAreOrderedAndEqualByTheTimeTheyName()
+    {
+        const early = TimeOfDay.parse("08:00").unwrap();
+        const late = TimeOfDay.parse("21:30:00.5").unwrap();
+
+        Expect.that([early <=> late, late <=> early, early <=> early] == [-1, 1, 0]);
+        Expect.that(TimeOfDay.parse("21:30").unwrap() == TimeOfDay.parse("21:30:00").unwrap());
+    }
+
+    [Test]
+    public void parseReadsAnIsoTimeOfDayAndNothingElse()
+    {
+        Expect.that(TimeOfDay.parse("21:30:00.250").ok()?.toString() == "21:30:00.250");
+        Expect.that(TimeOfDay.parse("24:00").ok() == null);
+        Expect.that(TimeOfDay.parse("9:30").ok() == null);
+        Expect.that(TimeOfDay.parse("21:30:60").ok() == null);
+    }
+
+    [Test]
+    public void anInstantShowsTheTimeOfDayOfAZonesClock()
+    {
+        const sofia = Instant.parse("2026-10-22T18:30:00Z").unwrap().inZone(new TimeZone("Europe/Sofia"));
+        const york = Instant.parse("2026-10-22T23:30:00.5Z").unwrap().inZone(new TimeZone("America/New_York"));
+
+        Expect.that(sofia.timeOfDay.toString() == "21:30:00");
+        Expect.that(york.timeOfDay.toString() == "19:30:00.500");
+    }
+}

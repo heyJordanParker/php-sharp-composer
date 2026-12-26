@@ -1,0 +1,8 @@
+namespace Sharp.Tests.Net.Routes;
+
+public struct TagRoute
+{
+    public TagRoute(
+        public string slug { get; },
+    ) {}
+}

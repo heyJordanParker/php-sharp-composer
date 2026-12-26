@@ -1,0 +1,17 @@
+namespace Sharp.Tests.Encoding;
+
+public struct JsonTag : string
+{
+    public JsonTag(
+        public string name { get; },
+    ) {}
+
+    public string value => `#${this.name}`;
+
+    internal static Result<JsonTag, ParseError> parse(Any? value) =>
+        value is string text
+            ? Result.Ok(new JsonTag(text.removePrefix("#")))
+            : Result.Err(new ParseError(["": "expected string"]));
+
+    public string toString() => this.value;
+}

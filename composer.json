@@ -27,7 +27,8 @@
     },
     "autoload-dev": {
         "psr-4": {
-            "Sharp\\Analysis\\Tests\\": "tests/"
+            "Sharp\\Analysis\\Tests\\": "tests/",
+            "Sharp\\Tests\\": "tests/Library/"
         }
     },
     "config": {

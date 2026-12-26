@@ -1,0 +1,17 @@
+namespace Sharp.Tests.Data.Orders;
+
+import Sharp.Data.Migration;
+import Sharp.Data.MigrationBuilder;
+
+public class Breaks : Migration
+{
+    public override string id => "2026_12_11_break";
+
+    public override void up(MigrationBuilder schema)
+    {
+        schema.sql("CREATE TABLE broken (id INTEGER)");
+        throw new IOException("no way");
+    }
+
+    public override void down(MigrationBuilder schema) {}
+}

@@ -1,0 +1,6 @@
+namespace Sharp.Tests.Jobs.Billing;
+
+module
+{
+    scoped Receipt = Receipt;
+}

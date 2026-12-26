@@ -1,0 +1,86 @@
+namespace Sharp.Tests.Data;
+
+import Sharp.Data.Database;
+import Sharp.Data.MigrateOptions;
+import Sharp.Data.Migration;
+import Sharp.Data.Migrations;
+import Sharp.Data.SystemSqliteDatabase;
+import Sharp.Testing.Expect;
+import Sharp.Testing.FakeConsole;
+import Sharp.Testing.Test;
+import Sharp.Tests.Data.Rebuild.CreateShelves;
+import Sharp.Tests.Data.Rebuild.LinkBooks;
+import Sharp.Tests.Data.Rebuild.UnlinkBooks;
+
+module : Sharp.Tests.Data
+{
+    singleton Database = new SystemSqliteDatabase(":memory:");
+}
+
+public final class TableRebuildTests
+{
+    public TableRebuildTests(
+        private Database database,
+    ) {}
+
+    [Test]
+    public async void sqliteRebuildsATableToAlterAColumnOrChangeAForeignKeyAndKeepsItsRows()
+    {
+        await this.migrate([new CreateShelves()]);
+        await this.database.execute("INSERT INTO authors (name) VALUES ('Ada'), ('Grace')");
+        await this.database.execute("INSERT INTO books (author_id, title) VALUES (1, 'Notes'), (2, 'Compilers')");
+        const created = await this.shape();
+
+        await this.migrate([new CreateShelves(), new LinkBooks()]);
+        await this.database.execute("INSERT INTO books (author_id, title) VALUES (2, NULL)");
+        const linked = await this.shape();
+
+        await this.migrate([new CreateShelves(), new LinkBooks(), new UnlinkBooks()]);
+        const unlinked = await this.shape();
+
+        Expect.that(created == ["notnull 1", "indexes ix_books_title", "books 1:1:Notes 2:2:Compilers"]);
+        Expect.that(
+            linked == [
+                "notnull 0",
+                "author_id->authors.id CASCADE",
+                "indexes ix_books_title",
+                "books 1:1:Notes 2:2:Compilers 3:2:null",
+            ],
+        );
+        Expect.that(unlinked == ["notnull 0", "indexes ix_books_title", "books 1:1:Notes 2:2:Compilers 3:2:null"]);
+    }
+
+    private async void migrate(List<Migration> migrations)
+    {
+        await new Migrations(this.database, new FakeConsole(), migrations).migrate(new MigrateOptions());
+    }
+
+    // Whether the title takes null, the foreign keys, the indexes and the rows of the books table.
+    private async List<string> shape()
+    {
+        List<string> lines = [];
+        for (const column of await this.database.query("PRAGMA table_info(books)")) {
+            if (column.get("name") == "title") {
+                lines.add(`notnull ${column.get("notnull") as int ?? -1}`);
+            }
+        }
+        for (const key of await this.database.query("PRAGMA foreign_key_list(books)")) {
+            lines.add(
+                `${key.get("from") as string ?? ""}->${key.get("table") as string ?? ""}.`
+                + `${key.get("to") as string ?? ""} ${key.get("on_delete") as string ?? ""}`,
+            );
+        }
+        const indexes =
+            await this.database.query(
+                "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'books' AND sql IS NOT NULL",
+            );
+        lines.add(`indexes ${indexes.map(index => index.get("name") as string ?? "").join(",")}`);
+        const rows =
+            await this.database.query(
+                "SELECT id || ':' || author_id || ':' || COALESCE(title, 'null') AS book FROM books ORDER BY id",
+            );
+        lines.add(`books ${rows.map(row => row.get("book") as string ?? "").join(" ")}`);
+
+        return lines;
+    }
+}

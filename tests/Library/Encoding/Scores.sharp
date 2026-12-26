@@ -1,0 +1,6 @@
+namespace Sharp.Tests.Encoding;
+
+public struct Scores
+{
+    public Map<string, float> scores { get; init; }
+}

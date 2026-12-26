@@ -1,0 +1,129 @@
+namespace Sharp.Tests.IO;
+
+import Sharp.IO.Files;
+import Sharp.IO.SystemFiles;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+module : Sharp.Tests.IO
+{
+    singleton Files = SystemFiles;
+}
+
+public final class SystemFilesTests
+{
+    public SystemFilesTests(
+        private Files files,
+    ) {}
+
+    [Test]
+    public async void aByteThatIsNotUtf8ReadsAsTheReplacementCharacter()
+    {
+        const folder = await this.folder("bytes");
+        await this.files.write(`${folder}/a`, global.chr(255));
+
+        const read = await this.files.read(`${folder}/a`);
+        global.unlink(`${folder}/a`);
+        await this.files.deleteDirectory(folder);
+
+        Expect.that(read == "\u{FFFD}");
+    }
+
+    [Test]
+    public async void aFolderListsInNameOrderAndAWalkListsALinkWithoutFollowingIt()
+    {
+        const folder = await this.folder("order");
+        await this.files.createDirectory(`${folder}/inside`);
+        for (const name of ["b", "c", "a", "inside/z"]) {
+            await this.files.write(`${folder}/${name}`, name);
+        }
+        global.symlink(`${folder}/inside`, `${folder}/link`);
+
+        const listed = await this.files.list(folder);
+        List<string> walked = [];
+        if (await this.files.walk(folder) is Iterable<string> paths) {
+            for (const path of paths) {
+                walked.add(path.substring(folder.length() + 1));
+            }
+        }
+        for (const name of ["link", "a", "b", "c", "inside/z"]) {
+            global.unlink(`${folder}/${name}`);
+        }
+        await this.files.deleteDirectory(`${folder}/inside`);
+        await this.files.deleteDirectory(folder);
+
+        Expect.that(listed == ["a", "b", "c", "inside", "link"]);
+        Expect.that(walked == ["a", "b", "c", "inside", "inside/z", "link"]);
+    }
+
+    [Test]
+    public async void deletingAMissingFileIsNoError()
+    {
+        const folder = await this.folder("missing");
+
+        await this.files.delete(`${folder}/missing`);
+        const missing = await this.files.exists(`${folder}/missing`);
+        await this.files.deleteDirectory(folder);
+
+        Expect.that(!missing);
+    }
+
+    [Test]
+    public async void readingLinesLazilyTakesNoMoreMemoryForALargeFile()
+    {
+        const folder = await this.folder("large");
+        const large = global.fopen(`${folder}/large`, "w");
+        const line = global.str_repeat("x", 99) + "\n";
+        for (int i = 0; i < 200000; i++) {
+            global.fwrite(large, line);
+        }
+        global.fclose(large);
+        global.memory_reset_peak_usage();
+        const before = global.memory_get_usage();
+
+        int read = 0;
+        if (await this.files.readLinesLazily(`${folder}/large`) is Iterable<string> lines) {
+            for (const text of lines) {
+                read += 1;
+            }
+        }
+        const grown = global.memory_get_peak_usage() - before;
+        await this.files.delete(`${folder}/large`);
+        await this.files.deleteDirectory(folder);
+
+        Expect.that(read == 200000);
+        Expect.that(grown < 1000000);
+    }
+
+    private async string folder(string name)
+    {
+        const folder = `${global.sys_get_temp_dir()}/sharp-files-${name}-${global.getmypid()}`;
+        await this.files.createDirectory(folder);
+
+        return folder;
+    }
+
+    [Test]
+    public async void walkGivesEveryPathUnderADirectoryAndDoesNotFollowALink()
+    {
+        const root = `${await this.files.temporaryDirectory()}/sharp-walk-${global.getmypid()}`;
+        await this.files.createDirectory(`${root}/a/y`);
+        await this.files.write(`${root}/a/z.txt`, "z");
+        await this.files.write(`${root}/b.txt`, "b");
+        global.symlink(`${root}/a`, `${root}/c`);
+
+        const walked = (await this.files.walk(`${root}/`))?.toList();
+        const missing = await this.files.walk(`${root}/missing`);
+
+        global.unlink(`${root}/c`);
+        await this.files.delete(`${root}/b.txt`);
+        await this.files.delete(`${root}/a/z.txt`);
+        await this.files.deleteDirectory(`${root}/a/y`);
+        await this.files.deleteDirectory(`${root}/a`);
+        await this.files.deleteDirectory(root);
+
+        Expect.that(await this.files.temporaryDirectory() == global.sys_get_temp_dir());
+        Expect.that(walked?.map(path => path.substring(root.length())) == ["/a", "/a/y", "/a/z.txt", "/b.txt", "/c"]);
+        Expect.that(missing == null);
+    }
+}

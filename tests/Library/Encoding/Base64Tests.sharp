@@ -1,0 +1,60 @@
+namespace Sharp.Tests.Encoding;
+
+import Sharp.Encoding.Base64;
+import Sharp.Encoding.Hex;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class Base64Tests
+{
+    [Test]
+    public void encodeAndDecodeReadEachOthersText()
+    {
+        Expect.that(Base64.encode("Hello".toBytes()) == "SGVsbG8=");
+        Expect.that(Base64.decode("SGVsbG8=").unwrap().toText() == "Hello");
+        Expect.that(Base64.encode("".toBytes()) == "");
+        Expect.that(Base64.decode("").unwrap().toText() == "");
+    }
+
+    [Test]
+    public void theUrlSafeAlphabetWritesNoPaddingAndReadsItOrNot()
+    {
+        const bytes = Hex.decode("fbffbf3f61").unwrap();
+
+        Expect.that(Base64.encode(bytes) == "+/+/P2E=");
+        Expect.that(Base64.encode(bytes, true) == "-_-_P2E");
+        Expect.that(Base64.encode("a".toBytes()) == "YQ==");
+        Expect.that(Base64.encode("a".toBytes(), true) == "YQ");
+        Expect.that(Base64.encode("".toBytes(), true) == "");
+        Expect.that(Hex.encode(Base64.decode("-_-_P2E", true).unwrap()) == "fbffbf3f61");
+        Expect.that(Hex.encode(Base64.decode("-_-_P2E=", true).unwrap()) == "fbffbf3f61");
+        Expect.that(Hex.encode(Base64.decode("+/+/P2E=").unwrap()) == "fbffbf3f61");
+        for (const text of ["YQ", "YQ=="]) {
+            Expect.that(Hex.encode(Base64.decode(text, true).unwrap()) == "61");
+        }
+    }
+
+    [Test]
+    public void textOfAnotherAlphabetIsRefused()
+    {
+        const standard =
+            Expect.throws<InvalidOperationException>(() => {
+                Base64.decode("@@").unwrap();
+            });
+
+        Expect.that(
+            standard.getMessage() == "`Base64.decode` reads base64 text, such as \"aGk=\", and the text is not.",
+        );
+        Expect.that(Base64.decode("-_-_P2E=").ok() == null);
+        for (const text of ["+/+/P2E=", "YQ=", "a b"]) {
+            const refused =
+                Expect.throws<InvalidOperationException>(() => {
+                    Base64.decode(text, true).unwrap();
+                });
+            Expect.that(
+                refused.getMessage()
+                == "`Base64.decode` reads URL-safe base64 text, such as \"aGk\", and the text is not.",
+            );
+        }
+    }
+}

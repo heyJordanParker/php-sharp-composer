@@ -1,0 +1,29 @@
+namespace Sharp.Tests.IO;
+
+import Sharp.IO.Path;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class PathTests
+{
+    [Test]
+    public void joinPutsOneSeparatorBetweenPartsAndAnAbsolutePartStartsAgain()
+    {
+        Expect.that(Path.join("a", "b", "c") == "a/b/c");
+        Expect.that(Path.join("a/", "b") == "a/b");
+        Expect.that(Path.join("a", "/b", "c") == "/b/c");
+        Expect.that(Path.join("", "b") == "b");
+        Expect.that(Path.join("a") == "a");
+    }
+
+    [Test]
+    public void absoluteResolvesDotsFromTheCurrentDirectory()
+    {
+        const current = global.getcwd() as string ?? "";
+
+        Expect.that(Path.absolute("/x/./y/../z") == "/x/z");
+        Expect.that(Path.absolute("/..") == "/");
+        Expect.that(Path.absolute("var/./log/..") == `${current}/var`);
+        Expect.that(Path.absolute("missing/file.txt") == `${current}/missing/file.txt`);
+    }
+}

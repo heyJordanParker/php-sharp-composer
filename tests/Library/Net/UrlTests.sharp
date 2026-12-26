@@ -1,0 +1,84 @@
+namespace Sharp.Tests.Net;
+
+import Sharp.Encoding.Query;
+import Sharp.Net.Url;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class UrlTests
+{
+    private const string FULL = "https://ada:secret@example.com:8443/a%20b/c?x=1&y=2#top";
+
+    [Test]
+    public void theEncodingStaticsWriteAndReadPercentAndFormEncoding()
+    {
+        Map<string, Any?> values = ["q": "php sharp", "page": 2, "tags": ["a", "b"]];
+
+        Expect.that(Url.encode("a b&c/é") == "a%20b%26c%2F%C3%A9");
+        Expect.that(Url.encodeForm("a b&c") == "a+b%26c");
+        Expect.that(Url.decode("a+b%26c") == "a b&c");
+        Expect.that(Url.buildQuery(values) == "q=php+sharp&page=2&tags%5B0%5D=a&tags%5B1%5D=b");
+        Expect.that(Url.isValid("https://example.com/a?b=1"));
+        Expect.that(!Url.isValid("example.com"));
+    }
+
+    [Test]
+    public void parseSplitsAnAbsoluteUrlAndKeepsItsPercentEncoding()
+    {
+        Expect.that(
+            UrlTests.parts(UrlTests.FULL) == "https | example.com | 8443 | /a%20b/c | x=1&y=2 | top | ada | secret",
+        );
+        Expect.that(UrlTests.parts("http://example.com") == "http | example.com | 0 |  | - | - | - | -");
+    }
+
+    [Test]
+    public void toStringWritesAUrlBackAndParseGivesAnErrForTextThatIsNone()
+    {
+        Expect.that(Url.parse(UrlTests.FULL).unwrap().toString() == UrlTests.FULL);
+        Expect.that(Url.parse("http://example.com").unwrap().toString() == "http://example.com");
+        for (const text of ["example.com/path", "/relative", ""]) {
+            Expect.that(Url.parse(text).ok() == null);
+        }
+        const refused =
+            Expect.throws<InvalidOperationException>(() => {
+                Url.parse("not a url").unwrap();
+            });
+        Expect.that(
+            refused.getMessage()
+            == "`Url.parse` reads an absolute URL, such as \"https://example.com/path\", and \"not a url\" is not one.",
+        );
+    }
+
+    [Test]
+    public void queryValuesAreReadAndAUrlIsBuiltFromItsParts()
+    {
+        Map<int|string, Any?> nested = ["a": "1", "b": ["2", "3"]];
+        Map<int|string, Any?> flat = ["a": "1", "b": "two"];
+        const built = new Url("https", "example.com", path: "/search", query: Url.buildQuery(["q": "a b"]));
+
+        Expect.that(global.serialize(Query.values("a=1&b[]=2&b[]=3")) == global.serialize(nested));
+        Expect.that(
+            global.serialize(Url.parse("https://example.com/?a=1&b=two").unwrap().queryValues()) == global.serialize(
+                flat,
+            ),
+        );
+        Expect.that(Url.parse("https://example.com/").unwrap().queryValues().isEmpty());
+        Expect.that(built.toString() == "https://example.com/search?q=a+b");
+    }
+
+    private static string parts(string text)
+    {
+        const url = Url.parse(text).unwrap();
+
+        return [
+            url.scheme,
+            url.host,
+            `${url.port ?? 0}`,
+            url.path,
+            url.query ?? "-",
+            url.fragment ?? "-",
+            url.user ?? "-",
+            url.password ?? "-",
+        ].join(" | ");
+    }
+}

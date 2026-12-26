@@ -1,0 +1,17 @@
+namespace Sharp.Tests.Data;
+
+import Sharp.Data.Migration;
+import Sharp.Data.MigrationBuilder;
+import Sharp.Data.SystemLocks;
+
+public class InstallLockTable : Migration
+{
+    public override string id => "M20261226000000_InstallLockTable";
+
+    public override void up(MigrationBuilder schema)
+    {
+        SystemLocks.install(schema);
+    }
+
+    public override void down(MigrationBuilder schema) {}
+}

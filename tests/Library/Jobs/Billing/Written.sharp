@@ -1,0 +1,11 @@
+namespace Sharp.Tests.Jobs.Billing;
+
+public class Written
+{
+    public static List<string> lines { get; set; } = [];
+
+    public static void clear()
+    {
+        Written.lines = [];
+    }
+}

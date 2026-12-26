@@ -1,0 +1,145 @@
+namespace Sharp.Tests.Jobs;
+
+import Sharp.Data.Database;
+import Sharp.Data.MigrateOptions;
+import Sharp.Data.Migrations;
+import Sharp.Jobs.Cron;
+import Sharp.Jobs.Jobs;
+import Sharp.Jobs.WorkOptions;
+import Sharp.Time.Clock;
+import Sharp.Time.Instant;
+import Sharp.Data.SystemSqliteDatabase;
+import Sharp.Testing.Expect;
+import Sharp.Testing.FakeClock;
+import Sharp.Testing.FakeConsole;
+import Sharp.Testing.FakeRandom;
+import Sharp.Testing.Test;
+import Sharp.Time.Duration;
+
+module : Sharp.Tests.Jobs
+{
+    singleton Database = new SystemSqliteDatabase(":memory:");
+    singleton FakeClock = new FakeClock(new Instant(1_000_000));
+    singleton Clock(FakeClock clock) = clock;
+}
+
+public synchronized final class ScheduleTests
+{
+    public ScheduleTests(
+        private Database database,
+        private FakeClock clock,
+    ) {}
+
+    [Test]
+    public async void aScheduledJobRunsOnceAtEachDueTimeHoweverManyWorkersShareTheDatabase()
+    {
+        const first = await this.installed();
+        const second = new Jobs(this.database, this.clock, new FakeConsole(), new FakeRandom(1));
+        first.schedule("every5", new Tick(), Cron.parse("*/5 * * * *").unwrap());
+        second.schedule("every5", new Tick(), Cron.parse("*/5 * * * *").unwrap());
+
+        this.moveTo(1_000_199);
+        await this.poll(first);
+        await this.poll(second);
+        const early = Courier.ticks;
+        this.moveTo(1_000_200);
+        await this.poll(first);
+        await this.poll(second);
+        await this.poll(first);
+        const due = Courier.ticks;
+        this.moveTo(1_001_760);
+        await this.poll(second);
+        await this.poll(first);
+
+        Expect.that(early == 0);
+        Expect.that(due == 1);
+        // The worker was away through several due times, and only the latest is run.
+        Expect.that(Courier.ticks == 2);
+        Expect.that(await this.database.scalar("SELECT MAX(due_at) FROM sharp_scheduled") == 1_001_700);
+    }
+
+    [Test]
+    public async void aSecondScheduleOfOneNameIsRefused()
+    {
+        const jobs = await this.installed();
+        jobs.schedule("every5", new Tick(), Cron.parse("*/5 * * * *").unwrap());
+
+        const refused =
+            Expect.throws<ArgumentException>(() => {
+                jobs.schedule("every5", new Tick(), Cron.parse("0 * * * *").unwrap());
+            });
+
+        Expect.that(refused.getMessage() == "Jobs.schedule: \"every5\" is scheduled already");
+    }
+
+    [Test]
+    public async void aScheduleKeepsOneRowForItsLastClaimedDueTime()
+    {
+        const jobs = await this.installed();
+        jobs.schedule("every-minute", new Tick(), Cron.parse("* * * * *").unwrap());
+        await this.poll(jobs);
+        for (int minute = 1; minute <= 5; minute++) {
+            this.moveTo(1_000_000 + minute * 60);
+            await this.poll(jobs);
+        }
+        const ran = Courier.ticks;
+        const kept = await this.rows("every-minute");
+
+        // Rows that piled up for a schedule before it is declared again, and one of another schedule.
+        for (int minute = 1; minute <= 100; minute++) {
+            await this.insert("piled-up", 1_000_300 - minute * 60);
+        }
+        await this.insert("other", 1_000_240);
+        jobs.schedule("piled-up", new Tick(), Cron.parse("* * * * *").unwrap());
+        this.moveTo(1_000_360);
+        await this.poll(jobs);
+
+        Expect.that(ran == 5);
+        Expect.that(kept == 1);
+        Expect.that(await this.rows("piled-up") == 1);
+        Expect.that(await this.rows("other") == 1);
+    }
+
+    [Test]
+    public async void aWorkerReadsNoScheduleBeforeItIsDue()
+    {
+        const jobs = await this.installed();
+        jobs.schedule("hourly", new Tick(), Cron.parse("0 * * * *").unwrap());
+        await this.poll(jobs);
+        await this.database.execute("DROP TABLE sharp_scheduled");
+
+        await this.poll(jobs);
+
+        Expect.that(Courier.ticks == 0);
+    }
+
+    private void moveTo(int epochSeconds)
+    {
+        const clock = this.clock;
+        clock.advance(Duration.ofSeconds(epochSeconds - clock.now().epochSeconds));
+    }
+
+    // One round of a worker: it ends at its first sleep past half a second.
+    private async void poll(Jobs jobs)
+    {
+        const clock = this.clock;
+        (await clock.timeout(Duration.ofMilliseconds(500), jobs.work(new WorkOptions()))).ok();
+    }
+
+    private async void insert(string name, int dueAt)
+    {
+        await this.database.execute("INSERT INTO sharp_scheduled (name, due_at) VALUES (?, ?)", [name, dueAt]);
+    }
+
+    private async Any? rows(string name) =>
+        await this.database.scalar("SELECT COUNT(*) FROM sharp_scheduled WHERE name = ?", [name]);
+
+    private async Jobs installed()
+    {
+        Courier.ticks = 0;
+        const migrations = new Migrations(this.database, new FakeConsole(), [new InstallJobTables()]);
+        await migrations.migrate(new MigrateOptions());
+
+        return new Jobs(this.database, this.clock, new FakeConsole(), new FakeRandom(1));
+    }
+}

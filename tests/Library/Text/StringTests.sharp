@@ -1,0 +1,28 @@
+namespace Sharp.Tests.Text;
+
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class StringTests
+{
+    [Test]
+    public void isWhitespaceTakesUnicodeSeparatorsTabsLineBreaksAndTheControlsFrom0x1CTo0x1F()
+    {
+        Expect.that("\t\n\x0B\f\r\x1C\x1D\x1E\x1F \u{A0}\u{2028}\u{2029}\u{3000}".isWhitespace());
+    }
+
+    [Test]
+    public void isWhitespaceTakesNoOtherControl()
+    {
+        for (const other of ["\x00", "\x08", "\x0E", "\x1B", "\u{85}", "\u{200B}"]) {
+            Expect.that(!other.isWhitespace());
+        }
+    }
+
+    [Test]
+    public void indexOfAndLastIndexOfIgnoringCaseGiveAnIndexIntoTheTextItself()
+    {
+        Expect.that("Straße ﬁx İX".indexOf("x", ignoreCase: true) == 8);
+        Expect.that("Straße ﬁx İX".lastIndexOf("x", ignoreCase: true) == 11);
+    }
+}

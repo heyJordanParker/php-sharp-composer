@@ -1,0 +1,43 @@
+namespace Sharp.Tests.Time;
+
+import Sharp.Testing.Expect;
+import Sharp.Testing.FakeClock;
+import Sharp.Testing.Test;
+import Sharp.Time.Clock;
+import Sharp.Time.Duration;
+import Sharp.Time.Instant;
+import Sharp.Time.TimedOut;
+
+module : Sharp.Tests.Time
+{
+    singleton Clock = new FakeClock(Instant.ofEpochMilliseconds(0));
+}
+
+public final class FakeClockTests
+{
+    public FakeClockTests(
+        private Clock clock,
+    ) {}
+
+    [Test]
+    public async void aTimeoutGivesOkToACallWhoseSleepsEndByTheLimitAndTimedOutToOnePastIt()
+    {
+        List<string> outcomes = [];
+        for (const seconds of [1, 2, 3, 3600]) {
+            const result = await this.clock.timeout(Duration.ofSeconds(2), this.nap(seconds));
+            outcomes.add(match (result) {
+                Result.Ok(string text) => text,
+                Result.Err(TimedOut failure) => `${seconds}: timed out`,
+            });
+        }
+
+        Expect.that(outcomes == ["slept 1", "slept 2", "3: timed out", "3600: timed out"]);
+    }
+
+    private async string nap(int seconds)
+    {
+        await this.clock.sleep(Duration.ofSeconds(seconds));
+
+        return `slept ${seconds}`;
+    }
+}

@@ -1,0 +1,50 @@
+namespace Sharp.Tests.System;
+
+import Sharp.System.Environment;
+import Sharp.System.Process;
+import Sharp.System.SystemEnvironment;
+import Sharp.System.SystemProcess;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+module : Sharp.Tests.System
+{
+    singleton Process = SystemProcess;
+    singleton Environment = SystemEnvironment;
+}
+
+public final class ChildProcessTests
+{
+    public ChildProcessTests(
+        private Process process,
+        private Environment environment,
+    ) {}
+
+    [Test]
+    public async void waitingEndsAProgramThatFillsBothItsPipesBeforeAnythingReadsThem()
+    {
+        const loud =
+            this.process.start("sh", ["-c", "echo first; head -c 1048576 /dev/zero >&2; head -c 1048576 /dev/zero"]);
+
+        const first = await loud.readOutputLine();
+        const exitCode = await loud.wait();
+        const output = await loud.readOutput();
+        const errors = await loud.readError();
+
+        Expect.that(first == "first");
+        Expect.that(exitCode == 0);
+        Expect.that(global.strlen(output) == 1048576);
+        Expect.that(global.strlen(errors) == 1048576);
+    }
+
+    [Test]
+    public async void aVariableTheEnvironmentSetsReachesAProgramStartedAfterIt()
+    {
+        this.environment.setVariable("SHARP_SET", "seen");
+
+        const result = await this.process.run("sh", ["-c", "echo \"$SHARP_SET\"; exit 3"]);
+
+        Expect.that(result.output == "seen\n");
+        Expect.that(result.exitCode == 3);
+    }
+}

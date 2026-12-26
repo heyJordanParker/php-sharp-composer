@@ -1,0 +1,144 @@
+namespace Sharp.Tests.Jobs;
+
+import Sharp.Data.Database;
+import Sharp.Data.MigrateOptions;
+import Sharp.Data.Migrations;
+import Sharp.Data.SystemMySqlDatabase;
+import Sharp.Data.SystemPostgresDatabase;
+import Sharp.Data.SystemSqliteDatabase;
+import Sharp.Jobs.Jobs;
+import Sharp.Jobs.WorkOptions;
+import Sharp.System.Environment;
+import Sharp.System.SystemEnvironment;
+import Sharp.Testing.Expect;
+import Sharp.Testing.FakeClock;
+import Sharp.Testing.FakeConsole;
+import Sharp.Testing.FakeRandom;
+import Sharp.Testing.Test;
+import Sharp.Tests.Data.Servers;
+import Sharp.Time.Duration;
+import Sharp.Time.Instant;
+
+module : Sharp.Tests.Jobs
+{
+    singleton Environment = SystemEnvironment;
+    singleton FakeClock = new FakeClock(new Instant(1_000_000));
+    singleton SystemSqliteDatabase = new SystemSqliteDatabase(":memory:");
+    singleton SystemPostgresDatabase(Environment environment) = new SystemPostgresDatabase(
+        Servers.part(environment.variable("SHARP_TEST_POSTGRES"), 0),
+        Servers.part(environment.variable("SHARP_TEST_POSTGRES"), 1),
+        Servers.part(environment.variable("SHARP_TEST_POSTGRES"), 2),
+    );
+    singleton SystemMySqlDatabase(Environment environment) = new SystemMySqlDatabase(
+        Servers.part(environment.variable("SHARP_TEST_MYSQL"), 0),
+        Servers.part(environment.variable("SHARP_TEST_MYSQL"), 1),
+        Servers.part(environment.variable("SHARP_TEST_MYSQL"), 2),
+    );
+}
+
+// Each runs on SQLite, and on PostgreSQL and MySQL where the environment names them.
+public synchronized final class ServerJobsTests
+{
+    public ServerJobsTests(
+        private Environment environment,
+        private FakeClock clock,
+        private SystemSqliteDatabase sqlite,
+        private SystemPostgresDatabase postgres,
+        private SystemMySqlDatabase mysql,
+    ) {}
+
+    [Test]
+    public async void aPayloadOver65535BytesIsStoredAndReadBackWhole()
+    {
+        const body = "0123456789".repeat(7000);
+
+        for (const database of await this.databases("payload")) {
+            const jobs = await this.installed(database);
+            await jobs.enqueue(new Report(1, body));
+            await this.work(jobs);
+
+            Expect.that(Courier.body == body);
+        }
+    }
+
+    [Test]
+    public async void aContinuedJobRunsOnlyAfterTheJobItFollowsSucceeds()
+    {
+        for (const database of await this.databases("chain")) {
+            const jobs = await this.installed(database);
+            await this.chain(jobs);
+            await this.work(jobs);
+            const ran = Courier.steps;
+
+            await database.execute("DELETE FROM sharp_jobs");
+            Courier.steps = [];
+            Courier.secondFails = true;
+            await this.chain(jobs);
+            await this.work(jobs);
+
+            Expect.that(ran == ["first", "second", "third"]);
+            Expect.that(Courier.steps == ["first"]);
+            Expect.that(await this.states(database) == ["failed", "awaiting"]);
+        }
+    }
+
+    [Test]
+    public async void aContinuationOfAJobThatSucceededAlreadyRuns()
+    {
+        for (const database of await this.databases("after")) {
+            const jobs = await this.installed(database);
+            const first = await jobs.enqueue(new First());
+            await this.work(jobs);
+
+            await jobs.continueWith(new Third(), first);
+            const queued = await this.states(database);
+            await this.work(jobs);
+
+            Expect.that(queued == ["queued"]);
+            Expect.that(Courier.steps == ["first", "third"]);
+        }
+    }
+
+    private async void chain(Jobs jobs)
+    {
+        const first = await jobs.enqueue(new First());
+        const second = await jobs.continueWith(new Second(), first);
+        await jobs.continueWith(new Third(), second);
+    }
+
+    private async List<Database> databases(string name)
+    {
+        List<Database> found = [this.sqlite];
+        if (this.environment.variable("SHARP_TEST_POSTGRES") != null) {
+            await Servers.isolate(this.postgres, name);
+            found.add(this.postgres);
+        }
+        if (this.environment.variable("SHARP_TEST_MYSQL") != null) {
+            await Servers.isolate(this.mysql, name);
+            found.add(this.mysql);
+        }
+
+        return found;
+    }
+
+    private async Jobs installed(Database database)
+    {
+        Courier.steps = [];
+        Courier.secondFails = false;
+        Courier.body = "";
+        const migrations = new Migrations(database, new FakeConsole(), [new InstallJobTables()]);
+        await migrations.migrate(new MigrateOptions());
+
+        return new Jobs(database, this.clock, new FakeConsole(), new FakeRandom(1));
+    }
+
+    // Runs the worker until it first sleeps past half a second of the fake clock.
+    private async void work(Jobs jobs)
+    {
+        const clock = this.clock;
+        (await clock.timeout(Duration.ofMilliseconds(500), jobs.work(new WorkOptions()))).ok();
+    }
+
+    private async List<Any?> states(Database database) =>
+        (await database.query("SELECT state FROM sharp_jobs ORDER BY id")).map(row => row.get("state"));
+}

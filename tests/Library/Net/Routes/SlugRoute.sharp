@@ -1,0 +1,9 @@
+namespace Sharp.Tests.Net.Routes;
+
+public struct SlugRoute
+{
+    public SlugRoute(
+        public string? slug { get; },
+        public int? page { get; },
+    ) {}
+}

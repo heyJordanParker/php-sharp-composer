@@ -1,0 +1,24 @@
+namespace Sharp.Tests.Collections;
+
+import Sharp.Collections.PriorityQueue;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class PriorityQueueTests
+{
+    [Test]
+    public void elementsOfOnePriorityAllLeaveBeforeAHigherPriority()
+    {
+        const queue = new PriorityQueue<string, int>();
+        queue.enqueue("later", 2);
+        for (const element of ["a", "b", "c"]) {
+            queue.enqueue(element, 1);
+        }
+
+        const first = [queue.dequeue(), queue.dequeue(), queue.dequeue()];
+
+        Expect.that(first.sortedBy(element => element) == ["a", "b", "c"]);
+        Expect.that(queue.peek() == "later");
+        Expect.that(queue.count() == 1);
+    }
+}

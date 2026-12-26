@@ -1,0 +1,60 @@
+namespace Sharp.Tests;
+
+import Sharp.Async;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+import Sharp.Time.Clock;
+import Sharp.Time.Duration;
+import Sharp.Time.SystemClock;
+
+module : Sharp.Tests
+{
+    singleton Clock = SystemClock;
+}
+
+public final class AsyncTests
+{
+    private List<string> log = [];
+
+    public AsyncTests(
+        private Clock clock,
+    ) {}
+
+    [Test]
+    public async void parallelAtMostRunsThatManyCallsTogetherAndGivesEachResultAtItsCallsPlace()
+    {
+        const results = await Async.parallelAtMost(2, this.one(1, ""), this.one(2, "end 3"), this.one(3, ""));
+
+        Expect.that(results == [1, 2, 3]);
+        Expect.that(this.log == ["start 1", "start 2", "end 1", "start 3", "end 3", "end 2"]);
+    }
+
+    [Test]
+    public async void parallelAtMostThrowsForAnAtOnceBelow1()
+    {
+        string refused = "";
+
+        try {
+            await Async.parallelAtMost(0, this.one(1, ""));
+        } catch (ValueError failure) {
+            refused = failure.getMessage();
+        }
+
+        Expect.that(refused == "Async.parallelAtMost: atOnce is 0, and it must be 1 or more");
+    }
+
+    // Waits at least once, and until the log holds `after`, so no clock orders the calls. The count ends the wait of a
+    // call whose `after` never runs beside it.
+    private async int one(int number, string after)
+    {
+        this.log.add(`start ${number}`);
+        let waits = 0;
+        do {
+            await this.clock.sleep(Duration.ofMilliseconds(1));
+            waits += 1;
+        } while (!after.isEmpty() && !this.log.contains(after) && waits < 5000);
+        this.log.add(`end ${number}`);
+
+        return number;
+    }
+}

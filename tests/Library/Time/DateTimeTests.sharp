@@ -1,0 +1,63 @@
+namespace Sharp.Tests.Time;
+
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+import Sharp.Time.DateTime;
+import Sharp.Time.Duration;
+import Sharp.Time.TimeZone;
+
+public final class DateTimeTests
+{
+    private const string SOFIA = "2026-10-22T21:30:00+03:00[Europe/Sofia]";
+
+    private const string UTC = "2026-10-22T18:30:00+00:00[UTC]";
+
+    [Test]
+    public void parseReadsIsoWithAnOffsetAndTheZoneThatHasIt()
+    {
+        Expect.that(DateTimeTests.zoned(DateTimeTests.SOFIA).instant.toString() == "2026-10-22T18:30:00Z");
+        for (const text of [
+            "2026-10-22T21:30:00+02:00[Europe/Sofia]",
+            "2026-10-22T21:30:00+03:00[Nowhere/City]",
+            "2026-10-22T21:30:00+03:00",
+        ]) {
+            Expect.that(DateTime.parse(text).ok() == null);
+        }
+        const refused =
+            Expect.throws<InvalidOperationException>(() => {
+                DateTimeTests.zoned("2026-10-22T21:30:00+02:00[Europe/Sofia]");
+            });
+        Expect.that(
+            refused.getMessage()
+            == "`DateTime.parse` reads ISO-8601 with an offset and a zone, such as "
+                + "\"2026-10-22T21:30:00+03:00[Europe/Sofia]\", and \"2026-10-22T21:30:00+02:00[Europe/Sofia]\" is not.",
+        );
+    }
+
+    [Test]
+    public void addingADurationAcrossAClockChangeKeepsTheMomentsOrder()
+    {
+        const later = DateTimeTests.zoned("2026-10-25T03:30:00+03:00[Europe/Sofia]").plus(Duration.ofHours(1));
+
+        Expect.that(later.toString() == "2026-10-25T03:30:00+02:00[Europe/Sofia]");
+    }
+
+    [Test]
+    public void dateTimesAreEqualByZoneAndOrderedByTheMomentThenTheZone()
+    {
+        const sofia = DateTimeTests.zoned(DateTimeTests.SOFIA);
+        const utc = DateTimeTests.zoned(DateTimeTests.UTC);
+
+        Expect.that(sofia != utc);
+        Expect.that((sofia <=> utc) == -1);
+        Expect.that((utc <=> sofia) == 1);
+        Expect.that(sofia == DateTimeTests.zoned(DateTimeTests.SOFIA));
+        Expect.that((sofia <=> DateTimeTests.zoned(DateTimeTests.SOFIA)) == 0);
+        Expect.that((DateTimeTests.zoned("2026-10-22T21:00:00+00:00[UTC]") <=> sofia) == 1);
+        Expect.that((DateTimeTests.zoned("2026-10-22T18:00:00+00:00[UTC]") <=> sofia) == -1);
+        Expect.that(new TimeZone("Europe/Sofia") == new TimeZone("Europe/Sofia"));
+        Expect.that(new TimeZone("Europe/Sofia") != new TimeZone("UTC"));
+    }
+
+    private static DateTime zoned(string text) => DateTime.parse(text).unwrap();
+}

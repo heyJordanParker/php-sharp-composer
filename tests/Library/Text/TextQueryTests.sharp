@@ -1,0 +1,125 @@
+namespace Sharp.Tests.Text;
+
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+import Sharp.Text.NormalizationForm;
+
+public final class TextQueryTests
+{
+    [Test]
+    public void compareToAndEqualsTakeOrIgnoreCase()
+    {
+        Expect.that(["apple".compareTo("Apple"), "apple".compareTo("Apple", ignoreCase: true)] == [1, 0]);
+        Expect.that(["Zebra".compareTo("apple"), "Zebra".compareTo("apple", ignoreCase: true)] == [-1, 1]);
+        Expect.that(!"ÉCOLE".equals("école"));
+        Expect.that("ÉCOLE".equals("école", true));
+        Expect.that(!"Straße".equals("STRASSE"));
+        Expect.that(!"Straße".equals("STRASSE", true));
+    }
+
+    [Test]
+    public void indexOfAndContainsTakeOrIgnoreCase()
+    {
+        Expect.that(TextQueryTests.found("Hello hello", "HELLO") == [null, 0, null, 6]);
+        Expect.that(TextQueryTests.found("ÉtÉ été", "été") == [4, 0, 4, 4]);
+        Expect.that(TextQueryTests.held("Hello World", "hello") == [false, true, false, true, false, false]);
+        Expect.that(TextQueryTests.held("Hello World", "WORLD") == [false, true, false, false, false, true]);
+    }
+
+    [Test]
+    public void isEmptyAndTitlecaseReadEveryCharacter()
+    {
+        Expect.that("".isEmpty() && !"".isNotEmpty());
+        Expect.that(!"0".isEmpty() && "0".isNotEmpty());
+        Expect.that(!" ".isEmpty() && " ".isNotEmpty());
+        Expect.that("hello wORLD o'neil".titlecase() == "Hello World O'neil");
+    }
+
+    [Test]
+    public void replaceTakesALimitOfTheReplacements()
+    {
+        Expect.that("banana".replace("a", "o", 1) == "bonana");
+        Expect.that("banana".replace("a", "o", 0) == "banana");
+        Expect.that("banana".replace("a", "o", 5) == "bonono");
+        Expect.that("banana".replace("a", "o", null) == "bonono");
+        Expect.that("banana".replace("an", "_") == "b__a");
+        Expect.that("ab".replace("", "-", 1) == "-ab");
+        Expect.that("ab".replace("", "-", 2) == "-a-b");
+        Expect.that("ab".replace("", "-", 9) == "-a-b-");
+        const refused =
+            Expect.throws<ArgumentException>(() => {
+                "banana".replace("a", "o", -1);
+            });
+        Expect.that(refused.getMessage() == "`replace` takes a limit of 0 or more, and it is negative.");
+    }
+
+    [Test]
+    public void codePointsAndBytesAreWrittenAsTextOrRefused()
+    {
+        Expect.that(65.toCharacter() == "A");
+        Expect.that(0x1F600.toCharacter() == "😀");
+        for (const codePoint of [0xD800, -1, 0x110000]) {
+            const refused =
+                Expect.throws<ArgumentException>(() => {
+                    codePoint.toCharacter();
+                });
+            Expect.that(
+                refused.getMessage()
+                == "`toCharacter` needs a Unicode scalar value, from 0 to 0x10FFFF and no surrogate, and the value "
+                    + "is not one.",
+            );
+        }
+        List<int> none = [];
+        Expect.that([104, 105].toBytes().toText() == "hi");
+        Expect.that(none.toBytes().toText() == "");
+        const refused =
+            Expect.throws<ArgumentException>(() => {
+                [104, 256].toBytes();
+            });
+        Expect.that(refused.getMessage() == "`toBytes` needs bytes from 0 to 255, and a value is outside them.");
+    }
+
+    [Test]
+    public void theCharacterClassesHoldForEveryCharacterOfAText()
+    {
+        Expect.that(TextQueryTests.classes("abc") == [true, false, true, false, false, true]);
+        Expect.that(TextQueryTests.classes("ABC") == [true, false, true, false, true, false]);
+        Expect.that(TextQueryTests.classes("123") == [false, true, true, false, false, false]);
+        Expect.that(TextQueryTests.classes(" \t\n") == [false, false, false, true, false, false]);
+        Expect.that(TextQueryTests.classes("") == [false, false, false, false, false, false]);
+        Expect.that(TextQueryTests.classes("é1") == [false, false, true, false, false, false]);
+        Expect.that(TextQueryTests.classes("Ωmega") == [true, false, true, false, false, false]);
+    }
+
+    [Test]
+    public void normalizedWritesAUnicodeNormalizationForm()
+    {
+        Expect.that("e\u{301}".normalized() == "é");
+        Expect.that("é".normalized(NormalizationForm.D) == "e\u{301}");
+        Expect.that("ﬁ".normalized(NormalizationForm.KC) == "fi");
+        Expect.that("ﬁé".normalized(NormalizationForm.KD) == "fie\u{301}");
+    }
+
+    private static List<int?> found(string text, string other) =>
+        [text.indexOf(other), text.indexOf(other, 0, true), text.lastIndexOf(other), text.lastIndexOf(other, true)];
+
+    private static List<bool> held(string text, string other) =>
+        [
+            text.contains(other),
+            text.contains(other, true),
+            text.startsWith(other),
+            text.startsWith(other, true),
+            text.endsWith(other),
+            text.endsWith(other, true),
+        ];
+
+    private static List<bool> classes(string text) =>
+        [
+            text.isLetter(),
+            text.isDigit(),
+            text.isLetterOrDigit(),
+            text.isWhitespace(),
+            text.isUppercase(),
+            text.isLowercase(),
+        ];
+}

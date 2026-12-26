@@ -1,0 +1,119 @@
+namespace Sharp.Tests;
+
+import Sharp.Encoding.Base64;
+import Sharp.Encoding.Hex;
+import Sharp.Encoding.Json;
+import Sharp.Encoding.JsonValue;
+import Sharp.Encoding.Serialized;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+import Sharp.Time.TimeZone;
+import stdClass;
+
+extern stdClass uses none;
+
+public final class ParseResultTests
+{
+    [Test]
+    public void aJsonValueSaysWhereItHoldsWhatJsonCannot()
+    {
+        Map<string, Any?> held = ["items": [1, "two", null], "total": 2.5];
+        const holds =
+            "`JsonValue.parse` reads a value JSON can hold: null, a bool, an int, a finite float, a string, "
+                + "or a List or Map of them, and this one holds ";
+
+        Expect.that(ParseResultTests.jsonValue(held) == "Ok: {\"items\":[1,\"two\",null],\"total\":2.5}");
+        Expect.that(ParseResultTests.jsonValue(["items" : [1, global.acos(2.0)]]) == `Err: ["items"][1]: ${holds}NAN.`);
+        Expect.that(ParseResultTests.jsonValue(new stdClass()) == `Err: ${holds}stdClass.`);
+    }
+
+    [Test]
+    public void parseCsvReadsOneRecordOrSaysItIsNone()
+    {
+        const reads = "Err: `string.parseCsv` reads one CSV record, such as \"a,\\\"b, c\\\"\", and \"";
+
+        Expect.that(ParseResultTests.csv("A-1,\"Mug, large\",12.50") == "Ok: [\"A-1\",\"Mug, large\",\"12.50\"]");
+        for (const text of ["a,\"b", "a,b\"c", "\"a\"b,c"]) {
+            Expect.that(ParseResultTests.csv(text) == `${reads}${text}" is not one.`);
+        }
+    }
+
+    [Test]
+    public void aTimeZoneNameIsReadOrRefusedWithTheReason()
+    {
+        Expect.that(ParseResultTests.timeZone("Europe/Sofia") == "Ok: Europe/Sofia");
+        Expect.that(
+            ParseResultTests.timeZone("Nowhere/City")
+            == "Err: `TimeZone.parse` takes a name from the time zone database, such as \"Europe/Sofia\", or an "
+                + "offset from -18:00 to +18:00, such as \"+03:00\", and \"Nowhere/City\" is neither.",
+        );
+        Expect.that(
+            ParseResultTests.timeZone("CET")
+            == "Err: `TimeZone.parse` takes a zone with the time zone database's rules, and PHP reads \"CET\" as a "
+                + "fixed abbreviation without them. Name the region instead, such as \"Europe/Brussels\".",
+        );
+    }
+
+    [Test]
+    public void base64AndHexTextIsReadOrRefused()
+    {
+        Expect.that(ParseResultTests.base64("aGk=", false) == "Ok: 6869");
+        Expect.that(
+            ParseResultTests.base64("a*k=", false)
+            == "Err: `Base64.decode` reads base64 text, such as \"aGk=\", and the text is not.",
+        );
+        Expect.that(ParseResultTests.base64("-_8", true) == "Ok: fbff");
+        Expect.that(
+            ParseResultTests.base64("+/8", true)
+            == "Err: `Base64.decode` reads URL-safe base64 text, such as \"aGk\", and the text is not.",
+        );
+        Expect.that(ParseResultTests.hex("0aff") == "Ok: Cv8=");
+        Expect.that(
+            ParseResultTests.hex("zz")
+            == "Err: `Hex.decode` reads hexadecimal text of even length, such as \"0aff\", and the text is not.",
+        );
+    }
+
+    [Test]
+    public void serializedTextIsReadAsOneValueOrRefused()
+    {
+        const refused =
+            "Err: `Serialized.decode` reads one value of PHP's serialized text, such as \"i:5;\", "
+                + "and the text is not one.";
+
+        Expect.that(ParseResultTests.serialized("a:1:{s:3:\"tea\";i:2;}") == "Ok: {\"tea\":2}");
+        Expect.that(ParseResultTests.serialized("N;") == "Ok: null");
+        Expect.that(ParseResultTests.serialized("not serialized") == refused);
+        Expect.that(ParseResultTests.serialized("i:5;i:6;") == refused);
+    }
+
+    private static string jsonValue(Any? value) => match (JsonValue.parse(value)) {
+            Result.Ok(JsonValue read) => `Ok: ${Json.encode(read)}`,
+            Result.Err(ParseError error) => `Err: ${error.message}`,
+        };
+
+    private static string csv(string text) => match (text.parseCsv()) {
+            Result.Ok(List<string> fields) => `Ok: ${Json.encode(fields)}`,
+            Result.Err(ParseError error) => `Err: ${error.message}`,
+        };
+
+    private static string timeZone(string name) => match (TimeZone.parse(name)) {
+            Result.Ok(TimeZone zone) => `Ok: ${zone.name}`,
+            Result.Err(ParseError error) => `Err: ${error.message}`,
+        };
+
+    private static string base64(string text, bool urlSafe) => match (Base64.decode(text, urlSafe)) {
+            Result.Ok(Bytes data) => `Ok: ${Hex.encode(data)}`,
+            Result.Err(ParseError error) => `Err: ${error.message}`,
+        };
+
+    private static string hex(string text) => match (Hex.decode(text)) {
+            Result.Ok(Bytes data) => `Ok: ${Base64.encode(data)}`,
+            Result.Err(ParseError error) => `Err: ${error.message}`,
+        };
+
+    private static string serialized(string text) => match (Serialized.decode(text)) {
+            Result.Ok(Any? value) => `Ok: ${Json.encode(value)}`,
+            Result.Err(ParseError error) => `Err: ${error.message}`,
+        };
+}

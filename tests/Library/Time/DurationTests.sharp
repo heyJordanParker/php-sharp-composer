@@ -1,0 +1,25 @@
+namespace Sharp.Tests.Time;
+
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+import Sharp.Time.Duration;
+
+public final class DurationTests
+{
+    [Test]
+    public void aDurationGivesEachWholeUnitTowardZero()
+    {
+        const negative = Duration.parse("-PT1H30M0.9999S").unwrap();
+
+        Expect.that(negative.hours == -1);
+        Expect.that(negative.minutes == -90);
+        Expect.that(negative.seconds == -5400);
+        Expect.that(negative.milliseconds == -5400999);
+    }
+
+    [Test]
+    public void theTextOfADurationReadsADayAs24Hours()
+    {
+        Expect.that(Duration.parse("P1DT1H").unwrap().toString() == "PT25H");
+    }
+}

@@ -1,0 +1,25 @@
+namespace Sharp.Tests.Data;
+
+import Sharp.Data.Database;
+import Sharp.Data.SystemMySqlDatabase;
+
+// The database servers the environment names as `connection|user|password`, which tests run on beside SQLite.
+public class Servers
+{
+    public static string part(string? named, int index) => (named ?? "||").split("|")[index];
+
+    // Gives this connection an empty schema of its own, since tests and modes run at the same time on one server.
+    public static async void isolate(Database database, string name)
+    {
+        const schema = `sharp_library_${global.getmypid()}_${name}`;
+        if (database is SystemMySqlDatabase) {
+            await database.execute(`DROP DATABASE IF EXISTS ${schema}`);
+            await database.execute(`CREATE DATABASE ${schema}`);
+            await database.execute(`USE ${schema}`);
+        } else {
+            await database.execute(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+            await database.execute(`CREATE SCHEMA ${schema}`);
+            await database.execute(`SET search_path TO ${schema}`);
+        }
+    }
+}

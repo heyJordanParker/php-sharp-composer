@@ -1,0 +1,6 @@
+namespace Sharp.Tests.Jobs;
+
+import Sharp.Jobs.AutomaticRetry;
+
+[AutomaticRetry(attempts: 3, delays: [5])]
+public event InvoiceDue(int orderId);

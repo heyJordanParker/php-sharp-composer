@@ -1,0 +1,55 @@
+namespace Sharp.Tests.Net;
+
+import Sharp.Data.Cache;
+import Sharp.Time.Clock;
+import Sharp.Time.Duration;
+import Sharp.Time.Instant;
+
+// A cache whose entries leave when their time on its clock has passed.
+public effect class ExpiringCache : Cache
+{
+    private Map<string, Bytes> values = [:];
+
+    private Map<string, Instant> ends = [:];
+
+    public ExpiringCache(
+        private Clock clock,
+    ) {}
+
+    public override async Bytes? get(string key)
+    {
+        const end = this.ends.get(key);
+        if (end != null && end <= this.clock.now()) {
+            return null;
+        }
+
+        return this.values.get(key);
+    }
+
+    public override async void set(string key, Bytes value, Duration? expiresAfter = null, List<string> tags = [])
+    {
+        this.values[key] = value;
+        if (expiresAfter is Duration after) {
+            this.ends[key] = this.clock.now().plus(after);
+        } else {
+            this.ends.remove(key);
+        }
+    }
+
+    public override async void remove(string key)
+    {
+        this.values.remove(key);
+        this.ends.remove(key);
+    }
+
+    public override async int increment(string key, int by = 1, Duration? expiresAfter = null) => 0;
+
+    public override async void removeByTag(string tag) {}
+
+    public override async Bytes getOrCreate(
+        string key,
+        Function<Async<Bytes>()> create,
+        Duration? expiresAfter = null,
+        List<string> tags = [],
+    ) => await this.get(key) ?? await create();
+}

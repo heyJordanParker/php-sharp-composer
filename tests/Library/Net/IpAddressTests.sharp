@@ -1,0 +1,68 @@
+namespace Sharp.Tests.Net;
+
+import Sharp.Net.IpAddress;
+import Sharp.Net.IpFamily;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class IpAddressTests
+{
+    [Test]
+    public void parseReadsEitherFamilyAndToStringWritesItsShortForm()
+    {
+        List<string> read = [];
+        for (const text of [
+            "192.168.0.1",
+            "0:0:0:0:0:0:0:1",
+            "2001:DB8:0:0:0:0:0:1",
+            "::ffff:10.0.0.1",
+            "256.1.1.1",
+            "1.2.3",
+            "example.com",
+            "",
+            " 10.0.0.1",
+        ]) {
+            read.add(IpAddress.parse(text).ok()?.toString() ?? "-");
+        }
+
+        Expect.that(read == ["192.168.0.1", "::1", "2001:db8::1", "::ffff:10.0.0.1", "-", "-", "-", "-", "-"]);
+        Expect.that(IpAddressTests.address("10.0.0.1").family == IpFamily.V4);
+        Expect.that(IpAddressTests.address("fe80::1").family == IpFamily.V6);
+    }
+
+    [Test]
+    public void loopbackAndPrivateRangesAreTold()
+    {
+        for (const text of ["127.0.0.1", "127.255.0.9", "::1"]) {
+            Expect.that(IpAddressTests.facts(text) == [true, false]);
+        }
+        for (const text of ["10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.10.10", "fc00::1", "fd12:3456::1"]) {
+            Expect.that(IpAddressTests.facts(text) == [false, true]);
+        }
+        for (const text of ["172.32.0.1", "192.169.0.1", "8.8.8.8", "fe80::1", "2001:db8::1"]) {
+            Expect.that(IpAddressTests.facts(text) == [false, false]);
+        }
+    }
+
+    [Test]
+    public void addressesAreEqualByTheAddressWhateverTextWroteIt()
+    {
+        Expect.that(IpAddressTests.address("::1") == IpAddressTests.address("0:0:0:0:0:0:0:1"));
+        Expect.that(IpAddressTests.address("10.0.0.1") != IpAddressTests.address("10.0.0.2"));
+        Expect.that(IpAddressTests.address("::ffff:10.0.0.1") != IpAddressTests.address("10.0.0.1"));
+        const refused =
+            Expect.throws<InvalidOperationException>(() => {
+                IpAddressTests.address("localhost");
+            });
+        Expect.that(refused.getMessage() == "IpAddress.parse: \"localhost\" is not an IPv4 or IPv6 address");
+    }
+
+    private static IpAddress address(string text) => IpAddress.parse(text).unwrap();
+
+    private static List<bool> facts(string text)
+    {
+        const address = IpAddressTests.address(text);
+
+        return [address.isLoopback(), address.isPrivate()];
+    }
+}

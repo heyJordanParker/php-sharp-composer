@@ -1,0 +1,101 @@
+namespace Sharp.Tests.Net;
+
+import Sharp.Net.HttpMethod;
+import Sharp.Net.HttpRequest;
+import Sharp.Net.RoutePath;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+import Sharp.Testing.TestServer;
+import Sharp.Tests.Net.Routes.DocsRoute;
+import Sharp.Tests.Net.Routes.FileRoute;
+import Sharp.Tests.Net.Routes.PageRoute;
+import Sharp.Tests.Net.Routes.SlugRoute;
+import Sharp.Tests.Net.Routes.TwoRoute;
+
+public final class RoutesTests
+{
+    [Test]
+    public void aTemplateTakesOptionalRestRegexAndTypedCapturesAndAFallback()
+    {
+        const server = new TestServer<Web>();
+        List<string> answered = [];
+        for (const url of [
+            "/orders/7",
+            "/orders/abc",
+            "/docs/a/b/c",
+            "/docs",
+            "/posts",
+            "/posts/2",
+            "/tags/ab",
+            "/tags/Ab1",
+            "/nothing",
+        ]) {
+            const response = server.get(url);
+            answered.add(`${url} ${response.status} ${response.body.toText()}`);
+        }
+
+        Expect.that(
+            answered == [
+                "/orders/7 200 order 7",
+                "/orders/abc 404 fallback",
+                "/docs/a/b/c 200 docs [a/b/c]",
+                "/docs 200 docs []",
+                "/posts 200 posts 0",
+                "/posts/2 200 posts 2",
+                "/tags/ab 200 tag ab",
+                "/tags/Ab1 404 fallback",
+                "/nothing 404 fallback",
+            ],
+        );
+    }
+
+    [Test]
+    public void mapAnswersEachOfItsMethodsAndNoOther()
+    {
+        const server = new TestServer<Web>();
+
+        const head = server.send(new HttpRequest(HttpMethod.Head, "http://localhost/ping"));
+        const post = server.send(new HttpRequest(HttpMethod.Post, "http://localhost/ping"));
+
+        Expect.that(head.status == 200);
+        Expect.that(post.status == 404);
+        Expect.that(post.body.toText() == "fallback");
+    }
+
+    [Test]
+    public void aTemplateThatCannotWorkThrowsAValueErrorThatSaysWhatToWrite()
+    {
+        const optional =
+            Expect.throws<ValueError>(() => {
+                new RoutePath<PageRoute>("/orders/{page?}");
+            });
+        const rest =
+            Expect.throws<ValueError>(() => {
+                new RoutePath<TwoRoute>("/docs/{**path}/{name}");
+            });
+        const typed =
+            Expect.throws<ValueError>(() => {
+                new RoutePath<FileRoute>("/files/{**path}");
+            });
+
+        Expect.that(
+            optional.getMessage()
+            == "`{page?}` is optional, so `Sharp.Tests.Net.Routes.PageRoute.page` must be nullable: write `int? page`.",
+        );
+        Expect.that(rest.getMessage() == "`{**path}` takes the rest of the path, so it is the last segment.");
+        Expect.that(
+            typed.getMessage() == "`{**path}` is text: `Sharp.Tests.Net.Routes.FileRoute.path` must be a `string`.",
+        );
+    }
+
+    [Test]
+    public void aRoutePathWritesThePathOfARouteItTakes()
+    {
+        const posts = new RoutePath<SlugRoute>("/posts/{slug?}/{page?}");
+        const docs = new RoutePath<DocsRoute>("/docs/{**path}");
+
+        Expect.that(posts.path(new SlugRoute(null, null)) == "/posts");
+        Expect.that(posts.path(new SlugRoute("a", 2)) == "/posts/a/2");
+        Expect.that(docs.path(new DocsRoute("a/b/c")) == "/docs/a/b/c");
+    }
+}

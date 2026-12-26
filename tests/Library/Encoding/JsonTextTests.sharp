@@ -1,0 +1,175 @@
+namespace Sharp.Tests.Encoding;
+
+import Sharp.Encoding.Json;
+import Sharp.Encoding.JsonValue;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class JsonTextTests
+{
+    [Test]
+    public void parseReadsAnyJsonAsAJsonValueThatWritesItBack()
+    {
+        const nested = "{\"a\":{\"b\":[1,{\"c\":null,\"d\":[true,\"x\"]}]},\"e\":-2.5,\"f\":[]}";
+
+        Expect.that(JsonTextTests.parsed("null") == null);
+        Expect.that(JsonTextTests.parsed("2.5") == 2.5);
+        Expect.that(Json.encode(JsonTextTests.parsed(nested)) == nested);
+        Expect.that(JsonTextTests.refusal("{") == "Syntax error");
+    }
+
+    [Test]
+    public void parseBuildsAStructAndItsNestedOnes()
+    {
+        const order = Json.parse<JsonOrder>("{\"id\":7,\"tags\":[\"new\",\"vip\"],\"at\":{\"x\":2}}").unwrap();
+
+        Expect.that(order.id == 7);
+        Expect.that(order.tags == ["new", "vip"]);
+        Expect.that(order.at.x == 2);
+        Expect.that(Json.parse<JsonPoint>("{\"x\":3}").unwrap().x == 3);
+    }
+
+    [Test]
+    public void parseSaysWhichFieldDoesNotFitAStruct()
+    {
+        Expect.that(JsonTextTests.pointRefusal("{\"x\":\"four\"}") == "x: expected int, got string 'four'");
+        Expect.that(JsonTextTests.pointRefusal("{\"other\":1}") == "x: missing");
+        Expect.that(JsonTextTests.pointRefusal("3") == "expected Sharp.Tests.Encoding.JsonPoint, got int 3");
+        Expect.that(JsonTextTests.pointRefusal("{") == "Syntax error");
+    }
+
+    [Test]
+    public void encodeKeepsAMapAnObjectAndAListAList()
+    {
+        Map<string, int> none = [:];
+        List<int> empty = [];
+        Map<string, Any> loose = ["counts": none, "lines": empty];
+        Map<int, string> numbered = [0: "a", 1: "b"];
+        Map<JsonTag, int> tagged = [new JsonTag("red"): 1];
+        Map<string, List<int>> plain = ["plain" : [1, 2]];
+
+        Expect.that(Json.encode(none) == "{}");
+        Expect.that(Json.encode(empty) == "[]");
+        Expect.that(Json.encode(loose) == "{\"counts\":{},\"lines\":[]}");
+        Expect.that(Json.encode(numbered) == "{\"0\":\"a\",\"1\":\"b\"}");
+        Expect.that(Json.encode(tagged) == "{\"#red\":1}");
+        Expect.that(Json.encode(plain) == "{\"plain\":[1,2]}");
+        Expect.that(Json.encode(1.0) == "1.0");
+        Expect.that(Json.encode("a/é") == "\"a/é\"");
+    }
+
+    [Test]
+    public void encodeWritesAFloatThatIsNoNumberAsNull()
+    {
+        const nan = global.acos(2.0);
+        const infinite = -global.log(0.0);
+        Map<string, float> named = ["nan": nan, "up": infinite, "down": -infinite];
+
+        Expect.that(Json.encode(nan) == "null");
+        Expect.that(Json.encode(infinite) == "null");
+        Expect.that(Json.encode([1.5, nan, infinite, -infinite]) == "[1.5,null,null,null]");
+        Expect.that(Json.encode(named) == "{\"nan\":null,\"up\":null,\"down\":null}");
+    }
+
+    [Test]
+    public void aKeyThatIsNoTextAndAValueJsonCannotHoldAreRefused()
+    {
+        Map<string, Any> points = ["at" : [new JsonPoint(1): 1]];
+        const key =
+            Expect.throws<FormatException>(() => {
+                Json.encode(points);
+            });
+        const infinite =
+            Expect.throws<InvalidOperationException>(() => {
+                JsonValue.parse(global.json_decode("[1e999]", true)).unwrap();
+            });
+        const nested =
+            Expect.throws<InvalidOperationException>(() => {
+                JsonValue.parse(["items" : [1, new JsonPoint(3)]]).unwrap();
+            });
+
+        Expect.that(key.getMessage() == "A JSON object key is text, and Sharp\\Tests\\Encoding\\JsonPoint is not");
+        Expect.that(
+            infinite.getMessage().startsWith("[0]: `JsonValue.parse` reads a value JSON can hold")
+            && infinite.getMessage().endsWith("and this one holds INF."),
+        );
+        Expect.that(nested.getMessage().startsWith("[\"items\"][1]: `JsonValue.parse`"));
+        Expect.that(nested.getMessage().endsWith("and this one holds Sharp.Tests.Encoding.JsonPoint."));
+    }
+
+    [Test]
+    public void anIndentWritesEachNestedValueOnALineOfItsOwn()
+    {
+        Map<string, int> none = [:];
+        List<int> empty = [];
+        Map<string, Any> nested =
+            [
+                "name": "two words",
+                "note": "line one\nline two",
+                "path": "a/é",
+                "total": 1.0,
+                "lists": [[1, 2], empty],
+                "maps": ["inner" : ["deep": none]],
+                "none": none,
+            ];
+        const lines =
+            [
+                "{",
+                "  \"name\": \"two words\",",
+                "  \"note\": \"line one\\nline two\",",
+                "  \"path\": \"a/é\",",
+                "  \"total\": 1.0,",
+                "  \"lists\": [",
+                "    [",
+                "      1,",
+                "      2",
+                "    ],",
+                "    []",
+                "  ],",
+                "  \"maps\": {",
+                "    \"inner\": {",
+                "      \"deep\": {}",
+                "    }",
+                "  },",
+                "  \"none\": {}",
+                "}",
+            ];
+
+        Expect.that(
+            Json.encode(nested, indent: 0)
+            == "{\"name\":\"two words\",\"note\":\"line one\\nline two\",\"path\":\"a/é\",\"total\":1.0,"
+                + "\"lists\":[[1,2],[]],\"maps\":{\"inner\":{\"deep\":{}}},\"none\":{}}",
+        );
+        Expect.that(Json.encode(nested, indent: 2) == lines.join("\n"));
+        Expect.that(Json.encode(nested, indent: 4) == global.str_replace("  ", "    ", lines.join("\n")));
+        const negative =
+            Expect.throws<ArgumentException>(() => {
+                Json.encode(nested, indent: -1);
+            });
+        Expect.that(negative.getMessage() == "Json.encode: indent is -1, and it must be 0 or more");
+    }
+
+    private static Any? parsed(string json) => Json.parse<JsonValue>(json).unwrap().value;
+
+    private static string refusal(string json)
+    {
+        try {
+            Json.parse<JsonValue>(json).unwrap();
+        } catch (InvalidOperationException refused) {
+            return refused.getMessage();
+        }
+
+        return "";
+    }
+
+    private static string pointRefusal(string json)
+    {
+        try {
+            Json.parse<JsonPoint>(json).unwrap();
+        } catch (InvalidOperationException refused) {
+            return refused.getMessage();
+        }
+
+        return "";
+    }
+}

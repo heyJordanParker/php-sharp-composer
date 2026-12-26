@@ -1,0 +1,17 @@
+namespace Sharp.Tests.Jobs;
+
+import Sharp.Data.Migration;
+import Sharp.Data.MigrationBuilder;
+import Sharp.Jobs.Jobs;
+
+public class InstallJobTables : Migration
+{
+    public override string id => "M20261226000000_InstallJobTables";
+
+    public override void up(MigrationBuilder schema)
+    {
+        Jobs.install(schema);
+    }
+
+    public override void down(MigrationBuilder schema) {}
+}

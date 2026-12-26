@@ -1,0 +1,19 @@
+namespace Sharp.Tests.Data.References;
+
+import Sharp.Data.Migration;
+import Sharp.Data.MigrationBuilder;
+
+public class Lengthen : Migration
+{
+    public override string id => "M2_Lengthen";
+
+    public override void up(MigrationBuilder schema)
+    {
+        schema.alterColumn<string>("authors", "name", maxLength: 200);
+    }
+
+    public override void down(MigrationBuilder schema)
+    {
+        schema.alterColumn<string>("authors", "name", maxLength: 100);
+    }
+}

@@ -1,0 +1,90 @@
+namespace Sharp.Tests;
+
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class NumberTests
+{
+    [Test]
+    public void absAndClampKeepAnIntInRange()
+    {
+        Expect.that((-7).abs() == 7);
+        Expect.that(7.abs() == 7);
+        Expect.that(12.clamp(0, 10) == 10);
+        Expect.that((-3).clamp(0, 10) == 0);
+        Expect.that(4.clamp(0, 10) == 4);
+        const overflow =
+            Expect.throws<OverflowException>(() => {
+                Int.MIN.abs();
+            });
+        Expect.that(overflow.getMessage() == "`abs` of the smallest int is larger than the largest int.");
+    }
+
+    [Test]
+    public void clampRefusesAMinimumLargerThanItsMaximum()
+    {
+        const ints =
+            Expect.throws<ArgumentException>(() => {
+                1.clamp(10, 0);
+            });
+        const floats =
+            Expect.throws<ArgumentException>(() => {
+                1.0.clamp(1.5, 0.5);
+            });
+        const message = "`clamp` needs a minimum no larger than its maximum, and the minimum is larger.";
+
+        Expect.that(ints.getMessage() == message);
+        Expect.that(floats.getMessage() == message);
+    }
+
+    [Test]
+    public void anIntIsWrittenWithASeparatorAndInHex()
+    {
+        Expect.that(1234567.format(",") == "1,234,567");
+        Expect.that((-1234567).format(" ") == "-1 234 567");
+        Expect.that(Int.MAX.format(",") == "9,223,372,036,854,775,807");
+        Expect.that(999.format(",") == "999");
+        Expect.that(255.toHex() == "ff");
+        Expect.that(0.toHex() == "0");
+        Expect.that((-255).toHex() == "-ff");
+        Expect.that(Int.MIN.toHex() == "-8000000000000000");
+    }
+
+    [Test]
+    public void floorDivAndModRoundTowardTheSmallerQuotient()
+    {
+        Expect.that(NumberTests.divided(7, 2) == [3, 1]);
+        Expect.that(NumberTests.divided(-7, 2) == [-4, 1]);
+        Expect.that(NumberTests.divided(7, -2) == [-4, -1]);
+        Expect.that(NumberTests.divided(-7, -2) == [3, -1]);
+        Expect.that(NumberTests.divided(-8, 2) == [-4, 0]);
+        Expect.throws<ArithmeticError>(() => {
+            NumberTests.divided(Int.MIN, -1);
+        });
+    }
+
+    [Test]
+    public void aFloatIsRoundedClampedAndToldFinite()
+    {
+        Expect.that((-1.5).abs() == 1.5);
+        Expect.that(2.5.clamp(0.0, 1.0) == 1.0);
+        Expect.that(2.5.round(0) == 3.0);
+        Expect.that((-2.5).round(0) == -3.0);
+        Expect.that(2.567.round(2) == 2.57);
+        Expect.that(1234.0.round(-2) == 1200.0);
+        Expect.that((-1.5).floor() == -2.0);
+        Expect.that(1.2.ceil() == 2.0);
+        Expect.that(1.5.isFinite());
+        Expect.that(!global.log(0.0).isFinite());
+        Expect.that(!global.acos(2.0).isFinite());
+    }
+
+    [Test]
+    public void aFloatIsWrittenWithItsDecimalsPointAndSeparator()
+    {
+        Expect.that(1234.5678.format(2) == "1,234.57");
+        Expect.that(1234.5678.format(1, ",", ".") == "1.234,6");
+    }
+
+    private static List<int> divided(int value, int divisor) => [value.floorDiv(divisor), value.mod(divisor)];
+}

@@ -1,0 +1,8 @@
+namespace Sharp.Tests.Net.Routes;
+
+public struct FileRoute
+{
+    public FileRoute(
+        public int path { get; },
+    ) {}
+}

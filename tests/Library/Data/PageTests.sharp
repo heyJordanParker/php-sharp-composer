@@ -1,0 +1,78 @@
+namespace Sharp.Tests.Data;
+
+import Sharp.Data.Database;
+import Sharp.Data.Page;
+import Sharp.Data.SystemSqliteDatabase;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+module : Sharp.Tests.Data
+{
+    singleton Database = new SystemSqliteDatabase(":memory:");
+}
+
+public final class PageTests
+{
+    private const string ALL = "SELECT id, sku FROM orders ORDER BY id";
+
+    public PageTests(
+        private Database database,
+    ) {}
+
+    [Test]
+    public async void aPageHoldsItsRowsItsIndexAndTheTotalAndPageCountOfTheQuery()
+    {
+        await this.fill();
+
+        const first = await this.database.page(PageTests.ALL, [], 1, 2);
+        const second = await this.database.page(PageTests.ALL, [], 2, 2);
+
+        Expect.that(PageTests.skus(first) == ["a", "b"]);
+        Expect.that(PageTests.skus(second) == ["c", "d"]);
+        Expect.that([second.index, second.size, second.total, second.totalPages()] == [2, 2, 4, 2]);
+        Expect.that([first.hasPreviousPage(), first.hasNextPage()] == [false, true]);
+        Expect.that([second.hasPreviousPage(), second.hasNextPage()] == [true, false]);
+    }
+
+    [Test]
+    public async void aPagesQueryParametersBindForTheRowsAndTheCount()
+    {
+        await this.fill();
+
+        const page = await this.database.page("SELECT id, sku FROM orders WHERE total > ? ORDER BY id", [10], 1, 2);
+
+        Expect.that(PageTests.skus(page) == ["b", "c"]);
+        Expect.that(page.total == 3);
+    }
+
+    [Test]
+    public async void aPageRefusesAnIndexOrASizeBelowOne()
+    {
+        const index = await this.refusal(0, 2);
+        const size = await this.refusal(1, 0);
+
+        Expect.that(index == "Database.page: the index is 0, and it counts from 1");
+        Expect.that(size == "Database.page: the size is 0, and it must be 1 or more");
+    }
+
+    private async string refusal(int index, int size)
+    {
+        try {
+            await this.database.page(PageTests.ALL, [], index, size);
+        } catch (ArgumentException refused) {
+            return refused.getMessage();
+        }
+
+        return "";
+    }
+
+    private async void fill()
+    {
+        await this.database.execute("CREATE TABLE orders (id INTEGER PRIMARY KEY, sku TEXT, total INTEGER)");
+        await this.database.execute(
+            "INSERT INTO orders (id, sku, total) VALUES (1, 'a', 5), (2, 'b', 20), (3, 'c', 30), (4, 'd', 40)",
+        );
+    }
+
+    private static List<Any?> skus(Page<Map<string, Any?>> page) => page.items.map(row => row.get("sku"));
+}

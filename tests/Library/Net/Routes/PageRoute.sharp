@@ -1,0 +1,8 @@
+namespace Sharp.Tests.Net.Routes;
+
+public struct PageRoute
+{
+    public PageRoute(
+        public int page { get; },
+    ) {}
+}

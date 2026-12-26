@@ -1,0 +1,16 @@
+namespace Sharp.Tests.Data.References;
+
+import Sharp.Data.Migration;
+import Sharp.Data.MigrationBuilder;
+
+public class Unlink : Migration
+{
+    public override string id => "M4_Unlink";
+
+    public override void up(MigrationBuilder schema)
+    {
+        schema.dropForeignKey("authors", "fk_authors_countries_country_id");
+    }
+
+    public override void down(MigrationBuilder schema) {}
+}

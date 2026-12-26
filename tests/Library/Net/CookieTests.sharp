@@ -1,0 +1,102 @@
+namespace Sharp.Tests.Net;
+
+import Sharp.Net.CookieOptions;
+import Sharp.Net.HttpMethod;
+import Sharp.Net.HttpRequest;
+import Sharp.Net.HttpResponseWriter;
+import Sharp.Net.SameSite;
+import Sharp.Testing.Expect;
+import Sharp.Testing.FakeHttpResponseFeature;
+import Sharp.Testing.Test;
+import Sharp.Time.Duration;
+
+public final class CookieTests
+{
+    [Test]
+    public void aResponseWriterRefusesALineBreakInAHeaderOrACookie()
+    {
+        const response = new HttpResponseWriter(new FakeHttpResponseFeature());
+
+        const header =
+            Expect.throws<ValueError>(() => {
+                response.header("x-a", "1\r\nset-cookie: a=1");
+            });
+        const cookie =
+            Expect.throws<ValueError>(() => {
+                response.cookie("a", "1\nb");
+            });
+
+        Expect.that(header.getMessage() == "HttpResponseWriter: the value of the header \"x-a\" holds a line break");
+        Expect.that(cookie.getMessage() == "HttpResponseWriter: the value of the cookie \"a\" holds a line break");
+    }
+
+    [Test]
+    public void aResponseWriterRefusesASameSiteNoneCookieThatIsNotSecure()
+    {
+        const response = new HttpResponseWriter(new FakeHttpResponseFeature());
+
+        const refused =
+            Expect.throws<ValueError>(() => {
+                response.cookie("a", "1", new CookieOptions(secure: false, sameSite: SameSite.None));
+            });
+
+        Expect.that(refused.getMessage() == "HttpResponseWriter: a SameSite=None cookie must be Secure");
+    }
+
+    [Test]
+    public void aResponseWriterRefusesACharacterCookieAttributesSplitOn()
+    {
+        const response = new HttpResponseWriter(new FakeHttpResponseFeature());
+
+        const name =
+            Expect.throws<ValueError>(() => {
+                response.cookie("a b", "1");
+            });
+        const path =
+            Expect.throws<ValueError>(() => {
+                response.cookie("a", "1", new CookieOptions(path: "/;x"));
+            });
+        const domain =
+            Expect.throws<ValueError>(() => {
+                response.deleteCookie("a", new CookieOptions(domain: "a.test;x"));
+            });
+
+        Expect.that(
+            name.getMessage() == "HttpResponseWriter: the cookie name \"a b\" holds a character a cookie name can't",
+        );
+        Expect.that(
+            path.getMessage() == "HttpResponseWriter: the cookie path \"/;x\" holds a character a cookie path can't",
+        );
+        Expect.that(
+            domain.getMessage() == "HttpResponseWriter: the cookie domain holds a character a cookie domain can't",
+        );
+    }
+
+    [Test]
+    public void aResponseWriterExpiresAPassedOrDeletedCookieAt1970()
+    {
+        const feature = new FakeHttpResponseFeature();
+        const response = new HttpResponseWriter(feature);
+
+        response.cookie("past", "x y", new CookieOptions(maxAge: new Duration(0)));
+        response.deleteCookie("gone");
+
+        const expired = "expires=Thu, 01 Jan 1970 00:00:01 GMT; Max-Age=0; path=/; secure; HttpOnly; SameSite=Lax";
+        Expect.that(feature.headers.get("set-cookie") == [`past=x%20y; ${expired}`, `gone=deleted; ${expired}`]);
+    }
+
+    [Test]
+    public void aRequestKeepsTheFirstCookieOfANamePercentDecodedAndSkipsAPairWithNoEquals()
+    {
+        const request = new HttpRequest(HttpMethod.Get, "https://a.test/", headers: [
+                "cookie": " a=one%20two ; bare; a=second; A=upper",
+            ]);
+
+        List<string> read = [];
+        for (const [name, value] of request.cookies.elements()) {
+            read.add(`${name}=${value}`);
+        }
+
+        Expect.that(read == ["a=one two", "A=upper"]);
+    }
+}

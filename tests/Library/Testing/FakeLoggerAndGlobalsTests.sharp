@@ -1,0 +1,52 @@
+namespace Sharp.Tests.Testing;
+
+import Sharp.Interop.PhpGlobals;
+import Sharp.Interop.Superglobal;
+import Sharp.Interop.SystemPhpGlobals;
+import Sharp.Logging.LogLevel;
+import Sharp.Testing.Expect;
+import Sharp.Testing.FakeLogger;
+import Sharp.Testing.FakePhpGlobals;
+import Sharp.Testing.Test;
+
+module : Sharp.Tests.Testing
+{
+    singleton PhpGlobals = SystemPhpGlobals;
+}
+
+public final class FakeLoggerAndGlobalsTests
+{
+    public FakeLoggerAndGlobalsTests(
+        private PhpGlobals system,
+    ) {}
+
+    [Test]
+    public void aFakeLoggerKeepsEachRecordAsTheLoggerBuildsIt()
+    {
+        const logger = new FakeLogger();
+
+        logger.warning("kept", ["order": 7]);
+
+        Expect.that(logger.records.count() == 1);
+        Expect.that(logger.records[0].get("level") == "Warning");
+        Expect.that(logger.records[0].get("message") == "kept");
+        Expect.that(logger.records[0].get("fields") == ["order": 7]);
+        Expect.that(logger.records[0].get("exception") == null);
+    }
+
+    [Test]
+    public void fakePhpGlobalsKeepTheirOwnValuesAndRunNoIncludedFile()
+    {
+        const globals = new FakePhpGlobals();
+
+        globals.set("page", "home");
+        globals.write(Superglobal.Server, "SHARP_FAKE_HOST", "a.test");
+        globals.include("/nonexistent.php");
+
+        Expect.that(this.system.get("page") == null);
+        Expect.that(this.system.read(Superglobal.Server, "SHARP_FAKE_HOST") == null);
+        Expect.that(globals.get("page") == "home");
+        Expect.that(globals.read(Superglobal.Server, "SHARP_FAKE_HOST") == "a.test");
+        Expect.that(globals.included == ["/nonexistent.php"]);
+    }
+}

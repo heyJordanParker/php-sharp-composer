@@ -1,0 +1,123 @@
+namespace Sharp.Tests;
+
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class DecimalTests
+{
+    [Test]
+    public void plusMinusAndTimesKeepEveryDigit()
+    {
+        Expect.that(DecimalTests.number("0.1") + DecimalTests.number("0.2") == DecimalTests.number("0.3"));
+        Expect.that(DecimalTests.arithmetic("1.50", "0.25") == ["1.75", "1.25", "0.3750"]);
+        Expect.that(DecimalTests.arithmetic("-2", "0.5") == ["-1.5", "-2.5", "-1.0"]);
+        Expect.that(DecimalTests.number("10").divide(DecimalTests.number("3"), 2).toString() == "3.33");
+        Expect.that(Decimal.of(-42).toString() == "-42");
+    }
+
+    [Test]
+    public void decimalsAreComparedByTheNumberWhateverTheirScale()
+    {
+        const short = DecimalTests.number("1.5");
+        const long = DecimalTests.number("1.50");
+        const below = DecimalTests.number("-0.1");
+        const above = DecimalTests.number("0.01");
+
+        Expect.that((short <=> long) == 0);
+        Expect.that(short == long);
+        Expect.that(short.hash() == long.hash());
+        Expect.that((below <=> above) == -1);
+        Expect.that(below < above);
+        Expect.that(below != above);
+        Expect.that(below.hash() != above.hash());
+        Expect.that(long.scale == 2);
+        Expect.that(DecimalTests.number("7").scale == 0);
+    }
+
+    [Test]
+    public void parseKeepsTheScaleItReadsAndRefusesOtherNotations()
+    {
+        List<string> read = [];
+        for (const text of ["007.50", "-0.00", "+3", "1e3", " 1", "1.", ".5", ""]) {
+            read.add(Decimal.parse(text).ok()?.toString() ?? "-");
+        }
+        const refused =
+            Expect.throws<InvalidOperationException>(() => {
+                DecimalTests.number("abc");
+            });
+
+        Expect.that(read == ["7.50", "0.00", "3", "-", "-", "-", "-", "-"]);
+        Expect.that(refused.getMessage() == "Decimal.parse: \"abc\" is not a decimal number, such as \"-12.50\"");
+    }
+
+    [Test]
+    public void divideRoundsByEachRoundingModeFromTheExactRemainder()
+    {
+        Expect.that(DecimalTests.quotients("1", "8", 2) == "0.12 0.13 0.12 0.13 0.12 0.13 0.12");
+        Expect.that(DecimalTests.quotients("-1", "8", 2) == "-0.12 -0.13 -0.12 -0.13 -0.12 -0.12 -0.13");
+        Expect.that(DecimalTests.quotients("1", "3", 0) == "0 0 0 1 0 1 0");
+        Expect.that(DecimalTests.quotients("1.0001", "8", 2) == "0.13 0.13 0.13 0.13 0.12 0.13 0.12");
+        Expect.that(DecimalTests.quotients("-1", "300", 2) == "0.00 0.00 0.00 -0.01 0.00 0.00 -0.01");
+    }
+
+    [Test]
+    public void roundTakesAScaleAndARoundingMode()
+    {
+        Expect.that(DecimalTests.number("2.5").round(0, RoundingMode.HalfEven).toString() == "2");
+        Expect.that(DecimalTests.number("3.5").round(0, RoundingMode.HalfEven).toString() == "4");
+        Expect.that(DecimalTests.number("-2.5").round(0, RoundingMode.HalfUp).toString() == "-3");
+        Expect.that(DecimalTests.number("1.5").round(3).toString() == "1.500");
+        Expect.that(DecimalTests.number("2.345").round(2, RoundingMode.HalfDown).toString() == "2.34");
+        Expect.that(DecimalTests.number("2.3451").round(2, RoundingMode.HalfDown).toString() == "2.35");
+    }
+
+    [Test]
+    public void aZeroDivisorAndANegativeScaleAreRefused()
+    {
+        const zero =
+            Expect.throws<DivideByZeroException>(() => {
+                DecimalTests.number("1").divide(DecimalTests.number("0.00"), 2);
+            });
+        const divide =
+            Expect.throws<ArgumentException>(() => {
+                DecimalTests.number("1").divide(DecimalTests.number("3"), -1);
+            });
+        const round =
+            Expect.throws<ArgumentException>(() => {
+                DecimalTests.number("1").round(-1);
+            });
+
+        Expect.that(zero.getMessage() == "Decimal.divide: the divisor is 0");
+        Expect.that(divide.getMessage() == "Decimal.divide takes a scale of 0 or more, and -1 is not one.");
+        Expect.that(round.getMessage() == "Decimal.round takes a scale of 0 or more, and -1 is not one.");
+    }
+
+    private static Decimal number(string text) => Decimal.parse(text).unwrap();
+
+    private static List<string> arithmetic(string a, string b)
+    {
+        const x = DecimalTests.number(a);
+        const y = DecimalTests.number(b);
+
+        return [(x + y).toString(), (x - y).toString(), (x * y).toString()];
+    }
+
+    // The quotient by HalfEven, HalfUp, HalfDown, Up, Down, Ceiling and Floor.
+    private static string quotients(string a, string b, int scale)
+    {
+        List<string> quotients = [];
+        for (const mode of [
+            RoundingMode.HalfEven,
+            RoundingMode.HalfUp,
+            RoundingMode.HalfDown,
+            RoundingMode.Up,
+            RoundingMode.Down,
+            RoundingMode.Ceiling,
+            RoundingMode.Floor,
+        ]) {
+            quotients.add(DecimalTests.number(a).divide(DecimalTests.number(b), scale, mode).toString());
+        }
+
+        return quotients.join(" ");
+    }
+}

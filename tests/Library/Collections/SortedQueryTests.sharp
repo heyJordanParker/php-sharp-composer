@@ -1,0 +1,243 @@
+namespace Sharp.Tests.Collections;
+
+import Sharp.Collections.PriorityQueue;
+import Sharp.Collections.SortedMap;
+import Sharp.Collections.SortedSet;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class SortedQueryTests
+{
+    [Test]
+    public void aSortedMapReadsItsEntriesInKeyOrder()
+    {
+        const stock = SortedQueryTests.stock();
+
+        Expect.that(stock.count() == 4);
+        Expect.that(!stock.isEmpty() && stock.isNotEmpty());
+        Expect.that(stock.get("fig") == 0);
+        Expect.that(stock.get("kiwi") == null);
+        Expect.that(stock["apple"] == 5);
+        Expect.that(stock.has("banana") && !stock.has("kiwi"));
+        Expect.that(stock.keys() == ["apple", "banana", "fig", "pear"]);
+        Expect.that(stock.values() == [5, 2, 0, 4]);
+        Expect.that(stock.first() == 5);
+        Expect.that(stock.first((int n) => n > 4) == 5);
+        Expect.that(stock.firstOrNull((int n) => n > 9) == null);
+        Expect.that(stock.last() == 4);
+        Expect.that(stock.any((int n) => n == 0));
+        Expect.that(stock.floor("cherry") == "banana");
+        Expect.that(stock.ceiling("cherry") == "fig");
+        Expect.that(stock.floor("apple") == "apple");
+        Expect.that(stock.floor("a") == null);
+        Expect.that(stock.ceiling("zebra") == null);
+    }
+
+    [Test]
+    public void aSortedMapsCollectionMembersKeepKeyOrder()
+    {
+        const stock = SortedQueryTests.stock();
+
+        Expect.that(SortedQueryTests.entries(stock.range("b", "p")) == "banana=2,fig=0");
+        Expect.that(SortedQueryTests.entries(stock.filter((int n) => n > 2)) == "apple=5,pear=4");
+        Expect.that(stock.sumOf((int n) => n) == 11);
+        Expect.that(stock.map((int n) => n * 10) == [50, 20, 0, 40]);
+        Expect.that(stock.sortedBy((int n) => -n) == [5, 4, 2, 0]);
+        Expect.that(
+            stock.toList().map(([string key, int count] entry) => `${entry.key}:${entry.count}`) == [
+                "apple:5",
+                "banana:2",
+                "fig:0",
+                "pear:4",
+            ],
+        );
+        Expect.that(stock.groupBy((int n) => n > 2).count() == 2);
+        Expect.that(stock.associateBy((int n) => n).count() == 4);
+    }
+
+    [Test]
+    public void removeAndGetOrPutChangeASortedMap()
+    {
+        const stock = SortedQueryTests.stock();
+        const removed = stock.remove("fig");
+        const missing = stock.remove("kiwi");
+        const put = stock.getOrPut("cherry", () => 7);
+        const kept = stock.getOrPut("apple", () => 99);
+
+        Expect.that(removed && !missing);
+        Expect.that(put == 7);
+        Expect.that(kept == 5);
+        Expect.that(SortedQueryTests.entries(stock) == "apple=5,banana=2,cherry=7,pear=4");
+    }
+
+    [Test]
+    public void aSortedMapOfVersionsIsInVersionOrder()
+    {
+        const releases = new SortedMap<Version, string>();
+        releases.set(new Version(1, 10), "ten");
+        releases.set(new Version(1, 2), "two");
+        releases.set(new Version(0, 9), "beta");
+        releases.set(new Version(1, 2), "two again");
+
+        Expect.that(releases.keys().map((Version v) => v.toString()) == ["0.9", "1.2", "1.10"]);
+        Expect.that(releases.values() == ["beta", "two again", "ten"]);
+        Expect.that(releases.floor(new Version(1, 5))?.toString() == "1.2");
+    }
+
+    [Test]
+    public void aSortedSetTakesAComparisonOfItsOwn()
+    {
+        const names = new SortedSet<string>((string a, string b) => b.compareTo(a));
+        names.add("ann");
+        names.add("cy");
+        names.add("bo");
+
+        Expect.that(names.toList() == ["cy", "bo", "ann"]);
+    }
+
+    [Test]
+    public void aSortedSetReadsItsElementsInOrder()
+    {
+        const numbers = new SortedSet<int>();
+        const added = [numbers.add(5), numbers.add(1), numbers.add(9), numbers.add(5), numbers.add(3)];
+        List<int> walked = [];
+        for (const number of numbers) {
+            walked.add(number);
+        }
+
+        Expect.that(added == [true, true, true, false, true]);
+        Expect.that(walked == [1, 3, 5, 9]);
+        Expect.that(numbers.count() == 4);
+        Expect.that(numbers.contains(9) && !numbers.contains(2));
+        Expect.that(numbers.first() == 1);
+        Expect.that(numbers.first((int n) => n > 3) == 5);
+        Expect.that(numbers.last() == 9);
+        Expect.that(numbers.floor(4) == 3);
+        Expect.that(numbers.ceiling(4) == 5);
+        Expect.that(numbers.floor(0) == null);
+        Expect.that(numbers.ceiling(10) == null);
+        Expect.that(numbers.range(3, 9).toList() == [3, 5]);
+        Expect.that(numbers.range(9, 3).count() == 0);
+        Expect.that(numbers.filter((int n) => n > 1).toList() == [3, 5, 9]);
+    }
+
+    [Test]
+    public void sortedSetsUniteAndRemove()
+    {
+        const numbers = SortedQueryTests.numbers([5, 1, 9, 3]);
+        const others = SortedQueryTests.numbers([3, 4, 5]);
+
+        Expect.that(numbers.union(others).toList() == [1, 3, 4, 5, 9]);
+        Expect.that(numbers.intersect(others).toList() == [3, 5]);
+        Expect.that(numbers.subtract(others).toList() == [1, 9]);
+        Expect.that(numbers.intersect(others).isSubsetOf(others));
+        Expect.that(!numbers.isSubsetOf(others));
+        Expect.that(numbers.remove(9));
+        Expect.that(!numbers.remove(9));
+        Expect.that(numbers.sumOf((int n) => n) == 9);
+        Expect.that(!numbers.any((int n) => n > 5));
+        Expect.that(numbers.any((int n) => n > 4));
+        Expect.that(numbers.firstOrNull((int n) => n > 7) == null);
+        Expect.that(numbers.map((int n) => n * 2) == [2, 6, 10]);
+        Expect.that(numbers.sortedBy((int n) => -n) == [5, 3, 1]);
+        Expect.that(numbers.isNotEmpty());
+        numbers.clear();
+        Expect.that(numbers.isEmpty() && numbers.count() == 0);
+    }
+
+    [Test]
+    public void aPriorityQueueGivesTheLowestPriorityFirst()
+    {
+        const tasks = new PriorityQueue<string, int>();
+        tasks.enqueue("write", 3);
+        tasks.enqueue("ship", 9);
+        tasks.enqueue("plan", 1);
+        tasks.enqueue("test", 5);
+        tasks.enqueue("review", 4);
+        const count = tasks.count();
+        const peeked = tasks.peek();
+        List<string> order = [];
+        while (!tasks.isEmpty()) {
+            order.add(tasks.dequeue());
+        }
+
+        Expect.that(count == 5);
+        Expect.that(peeked == "plan");
+        Expect.that(tasks.count() == 0);
+        Expect.that(order == ["plan", "write", "review", "test", "ship"]);
+    }
+
+    [Test]
+    public void aPriorityQueueTakesAComparisonOfItsOwn()
+    {
+        const releases = new PriorityQueue<string, Version>((Version a, Version b) => b <=> a);
+        releases.enqueue("old", new Version(1, 2));
+        releases.enqueue("new", new Version(2, 0));
+        releases.enqueue("mid", new Version(1, 10));
+        List<string> order = [];
+        while (!releases.isEmpty()) {
+            order.add(releases.dequeue());
+        }
+
+        Expect.that(order == ["new", "mid", "old"]);
+    }
+
+    [Test]
+    public void anEmptyQueueAndAKeyWithNoOrderAreRefused()
+    {
+        const dequeue =
+            Expect.throws<InvalidOperationException>(() => {
+                new PriorityQueue<string, int>().dequeue();
+            });
+        const peek =
+            Expect.throws<InvalidOperationException>(() => {
+                new PriorityQueue<string, int>().peek();
+            });
+        const unordered =
+            Expect.throws<ArgumentException>(() => {
+                const set = new SortedSet<Unordered>();
+                set.add(new Unordered());
+                set.add(new Unordered());
+            });
+
+        Expect.that(dequeue.getMessage() == "PriorityQueue.dequeue: the queue is empty");
+        Expect.that(peek.getMessage() == "PriorityQueue.peek: the queue is empty");
+        Expect.that(
+            unordered.getMessage()
+            == "Sharp\\Tests\\Collections\\Unordered declares no operator <=>, so it has no order: give the "
+                + "collection a comparison",
+        );
+    }
+
+    private static SortedMap<string, int> stock()
+    {
+        const stock = new SortedMap<string, int>();
+        stock.set("pear", 3);
+        stock["apple"] = 5;
+        stock.set("fig", 0);
+        stock.set("banana", 2);
+        stock["pear"] = 4;
+
+        return stock;
+    }
+
+    private static string entries(SortedMap<string, int> map)
+    {
+        List<string> written = [];
+        for (const [key, value] of map) {
+            written.add(`${key}=${value}`);
+        }
+
+        return written.join(",");
+    }
+
+    private static SortedSet<int> numbers(List<int> values)
+    {
+        const set = new SortedSet<int>();
+        for (const value of values) {
+            set.add(value);
+        }
+
+        return set;
+    }
+}

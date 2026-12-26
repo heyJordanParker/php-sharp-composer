@@ -1,0 +1,84 @@
+namespace Sharp.Tests.Logging;
+
+import Sharp.Logging.OtlpExport;
+import Sharp.Testing.Expect;
+import Sharp.Testing.FakeEnvironment;
+import Sharp.Testing.Test;
+
+public final class OtlpExportTests
+{
+    [Test]
+    public void logExportStaysOffUntilTheExporterVariableAsksForOtlp()
+    {
+        Expect.that(OtlpExportTests.from([:]) == null);
+        Expect.that(OtlpExportTests.from(["OTEL_LOGS_EXPORTER": "none"]) == null);
+        Expect.that(OtlpExportTests.from(["OTEL_LOGS_EXPORTER": "console"]) == null);
+    }
+
+    [Test]
+    public void otlpWithNoOtherVariableExportsToTheLocalCollector()
+    {
+        const export = Expect.require(OtlpExportTests.from(["OTEL_LOGS_EXPORTER": "otlp"]));
+
+        Expect.that(export.endpoint == "http://localhost:4318/v1/logs");
+        Expect.that(export.headers == [:]);
+        Expect.that(export.serviceName == "unknown_service");
+    }
+
+    [Test]
+    public void theBaseEndpointGetsTheLogsPathAndTheHeadersArePercentDecoded()
+    {
+        const export =
+            Expect.require(OtlpExportTests.from([
+                "OTEL_LOGS_EXPORTER": "otlp",
+                "OTEL_EXPORTER_OTLP_ENDPOINT": "https://a.test/",
+                "OTEL_EXPORTER_OTLP_HEADERS": "k=a%20b, x=y",
+                "OTEL_SERVICE_NAME": "shop",
+            ]));
+
+        Expect.that(export.endpoint == "https://a.test/v1/logs");
+        Expect.that(export.headers == ["k": "a b", "x": "y"]);
+        Expect.that(export.serviceName == "shop");
+    }
+
+    [Test]
+    public void theLogsVariablesComeBeforeTheGeneralOnes()
+    {
+        const export =
+            Expect.require(OtlpExportTests.from([
+                "OTEL_LOGS_EXPORTER": "otlp",
+                "OTEL_EXPORTER_OTLP_ENDPOINT": "https://a.test",
+                "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT": "https://b.test/in",
+                "OTEL_EXPORTER_OTLP_HEADERS": "k=1",
+                "OTEL_EXPORTER_OTLP_LOGS_HEADERS": "k=2",
+            ]));
+
+        Expect.that(export.endpoint == "https://b.test/in");
+        Expect.that(export.headers == ["k": "2"]);
+    }
+
+    [Test]
+    public void aSettingThatWouldSendNothingIsRefused()
+    {
+        Expect.that(OtlpExportTests.refusal(["OTEL_LOGS_EXPORTER": "zipkin"])
+        == "OTEL_LOGS_EXPORTER is \"zipkin\", which is not one of otlp, console and none");
+        Expect.that(
+            OtlpExportTests.refusal(["OTEL_LOGS_EXPORTER": "otlp", "OTEL_EXPORTER_OTLP_ENDPOINT": "a.test"])
+            == "OTEL_EXPORTER_OTLP_ENDPOINT is \"a.test/v1/logs\", which is no absolute http or https URL: write one "
+                + "such as https://otlp.example.com/v1/logs",
+        );
+        Expect.that(
+            OtlpExportTests.refusal(["OTEL_EXPORTER_OTLP_ENDPOINT": "https://a.test"])
+            == "OTEL_EXPORTER_OTLP_ENDPOINT is set but log export is off: add OTEL_LOGS_EXPORTER=otlp to export, or "
+                + "OTEL_LOGS_EXPORTER=none to keep it off",
+        );
+    }
+
+    private static OtlpExport? from(Map<string, string> variables) =>
+        OtlpExport.fromEnvironment(new FakeEnvironment([], variables));
+
+    private static string refusal(Map<string, string> variables) =>
+        Expect.throws<ArgumentException>(() => {
+            OtlpExportTests.from(variables);
+        }).getMessage();
+}

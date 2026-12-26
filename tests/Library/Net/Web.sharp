@@ -1,0 +1,38 @@
+namespace Sharp.Tests.Net;
+
+import Sharp.Net.HttpContext;
+import Sharp.Net.HttpMethod;
+import Sharp.Net.HttpResponse;
+import Sharp.Net.RoutePath;
+import Sharp.Net.Routes;
+import Sharp.Tests.Net.Routes.DocsRoute;
+import Sharp.Tests.Net.Routes.OrderRoute;
+import Sharp.Tests.Net.Routes.PingRoute;
+import Sharp.Tests.Net.Routes.PostsRoute;
+import Sharp.Tests.Net.Routes.TagRoute;
+
+public class Web
+{
+    public void main(HttpContext context)
+    {
+        new Routes(context)
+            .get(new RoutePath<OrderRoute>("/orders/{id}"), (HttpContext c, OrderRoute route) => HttpResponse.text(
+                `order ${route.id}`,
+            ))
+            .get(new RoutePath<DocsRoute>("/docs/{**path}"), (HttpContext c, DocsRoute route) => HttpResponse.text(
+                `docs [${route.path}]`,
+            ))
+            .get(new RoutePath<PostsRoute>("/posts/{page?}"), (HttpContext c, PostsRoute route) => HttpResponse.text(
+                `posts ${route.page ?? 0}`,
+            ))
+            .get(new RoutePath<TagRoute>("/tags/{slug:regex(^[a-z]+$)}"), (
+                HttpContext c,
+                TagRoute route,
+            ) => HttpResponse.text(`tag ${route.slug}`))
+            .map([HttpMethod.Get, HttpMethod.Head], new RoutePath<PingRoute>("/ping"), (
+                HttpContext c,
+                PingRoute route,
+            ) => HttpResponse.text("ping"))
+            .fallback((HttpContext c) => HttpResponse.text("fallback", 404));
+    }
+}

@@ -1,0 +1,68 @@
+namespace Sharp.Tests.Time;
+
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+import Sharp.Time.Date;
+import Sharp.Time.DateTime;
+import Sharp.Time.Instant;
+import Sharp.Time.TimeZone;
+import Sharp.Time.Weekday;
+
+public final class DateTextTests
+{
+    [Test]
+    public void aDateGivesItsWeekdayMonthAndTheLengthOfItsMonth()
+    {
+        Expect.that(DateTextTests.names("2026-10-22") == "Thursday October 31");
+        Expect.that(DateTextTests.names("2024-02-10") == "Saturday February 29");
+        Expect.that(DateTextTests.names("1969-12-31") == "Wednesday December 31");
+        Expect.that(Date.parse("2026-10-25").unwrap().weekday == Weekday.Sunday);
+    }
+
+    [Test]
+    public void aDateTimeIsWrittenWithAnOffsetAsSqlAndAsAnHttpDate()
+    {
+        const moment = Instant.parse("2026-10-22T18:30:00Z").unwrap();
+        const sofia = moment.inZone(new TimeZone("Europe/Sofia"));
+        const utc = moment.inZone(new TimeZone("UTC"));
+
+        Expect.that(sofia.toOffsetString() == "2026-10-22T21:30:00+03:00");
+        Expect.that(sofia.toSqlString() == "2026-10-22 21:30:00");
+        Expect.that(sofia.weekday.toString() == "Thursday");
+        Expect.that(utc.toOffsetString() == "2026-10-22T18:30:00+00:00");
+        Expect.that(utc.toSqlString() == "2026-10-22 18:30:00");
+        Expect.that(moment.toHttpDate() == "Thu, 22 Oct 2026 18:30:00 GMT");
+    }
+
+    [Test]
+    public void parseLocalReadsASqlDatetimeAndADatetimeLocalValueInAZone()
+    {
+        Expect.that(DateTextTests.local("2026-10-22 21:30:00") == "2026-10-22T21:30:00+03:00[Europe/Sofia]");
+        Expect.that(DateTextTests.local("2026-10-22T21:30") == "2026-10-22T21:30:00+03:00[Europe/Sofia]");
+        Expect.that(DateTextTests.local("2026-10-22 21:30:00.25") == "2026-10-22T21:30:00.250+03:00[Europe/Sofia]");
+        Expect.that(DateTextTests.local("2026-03-29 03:30:00") == "2026-03-29T04:30:00+03:00[Europe/Sofia]");
+        Expect.that(DateTextTests.local("2026-10-25 03:30:00") == "2026-10-25T03:30:00+03:00[Europe/Sofia]");
+        for (const text of ["2026-10-22 24:00:00", "2026-02-30 10:00:00", "2026-10-22"]) {
+            Expect.that(DateTextTests.local(text) == "-");
+        }
+        const refused =
+            Expect.throws<InvalidOperationException>(() => {
+                DateTime.parseLocal("yesterday", new TimeZone("UTC")).unwrap();
+            });
+        Expect.that(
+            refused.getMessage()
+            == "`DateTime.parseLocal` reads a date and a time of day, such as \"2026-10-22 21:30:00\", "
+                + "and \"yesterday\" is not.",
+        );
+    }
+
+    private static string names(string day)
+    {
+        const date = Date.parse(day).unwrap();
+
+        return `${date.weekday.toString()} ${date.monthOfYear.toString()} ${date.lengthOfMonth}`;
+    }
+
+    private static string local(string text) =>
+        DateTime.parseLocal(text, new TimeZone("Europe/Sofia")).ok()?.toString() ?? "-";
+}

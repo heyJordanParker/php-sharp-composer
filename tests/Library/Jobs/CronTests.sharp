@@ -1,0 +1,99 @@
+namespace Sharp.Tests.Jobs;
+
+import Sharp.Jobs.Cron;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+import Sharp.Time.Instant;
+import Sharp.Time.TimeZone;
+
+public final class CronTests
+{
+    [Test]
+    public void aDailyTimeTheClockChangeSkipsIsDueAtTheChangesInstant()
+    {
+        Expect.that(CronTests.due("30 2 * * *", "2026-03-29T00:00:00Z", 1) == ["2026-03-29T01:00:00Z"]);
+    }
+
+    [Test]
+    public void aDailyTimeTheClockChangeRepeatsIsDueOnceAtTheEarlierInstant()
+    {
+        Expect.that(CronTests.due("30 2 * * *", "2026-10-25T00:00:00Z", 1) == ["2026-10-25T00:30:00Z"]);
+        Expect.that(CronTests.due("30 2 * * *", "2026-10-25T00:30:00Z", 1) == ["2026-10-26T01:30:00Z"]);
+    }
+
+    [Test]
+    public void aStepOfMinutesIsDueAtBothInstantsOfEachRepeatedHalfHour()
+    {
+        Expect.that(
+            CronTests.due("*/30 * * * *", "2026-10-24T23:59:00Z", 4) == [
+                "2026-10-25T00:00:00Z",
+                "2026-10-25T00:30:00Z",
+                "2026-10-25T01:00:00Z",
+                "2026-10-25T01:30:00Z",
+            ],
+        );
+    }
+
+    [Test]
+    public void theDayFieldsChooseTheDaysAndADayNoMonthHasIsNeverDue()
+    {
+        Expect.that(
+            CronTests.due("0 9 * * 1-5", "2026-12-11T09:00:00Z", 3) == [
+                "2026-12-14T08:00:00Z",
+                "2026-12-15T08:00:00Z",
+                "2026-12-16T08:00:00Z",
+            ],
+        );
+        Expect.that(
+            CronTests.due("0 0 1,15 * *", "2026-12-12T00:00:00Z", 3) == [
+                "2026-12-14T23:00:00Z",
+                "2026-12-31T23:00:00Z",
+                "2027-01-14T23:00:00Z",
+            ],
+        );
+        Expect.that(
+            CronTests.due("0 0 13 * 5", "2026-12-12T00:00:00Z", 3) == [
+                "2026-12-12T23:00:00Z",
+                "2026-12-17T23:00:00Z",
+                "2026-12-24T23:00:00Z",
+            ],
+        );
+        Expect.that(CronTests.due("0 0 30 2 *", "2026-12-12T00:00:00Z", 1) == ["never"]);
+    }
+
+    [Test]
+    public void aBadFieldIsAnErrWhoseKeyNamesTheField()
+    {
+        Expect.that(CronTests.refused("61 * * * *") == ["minute"]);
+        Expect.that(CronTests.refused("* 24 * * *") == ["hour"]);
+        Expect.that(CronTests.refused("* * 0 * *") == ["dayOfMonth"]);
+        Expect.that(CronTests.refused("* * * 13 *") == ["month"]);
+        Expect.that(CronTests.refused("* * * * 7") == ["dayOfWeek"]);
+        Expect.that(CronTests.refused("*/0 * * * *") == ["minute"]);
+        Expect.that(CronTests.refused("5-2 * * * *") == ["minute"]);
+        Expect.that(CronTests.refused("* * * JAN *") == ["month"]);
+        Expect.that(CronTests.refused("@daily") == [""]);
+    }
+
+    // The next `count` due instants of `expression` in Europe/Berlin after `after`, or "never" for none.
+    private static List<string> due(string expression, string after, int count)
+    {
+        const cron = Cron.parse(expression).unwrap();
+        const zone = new TimeZone("Europe/Berlin");
+        Instant? at = Instant.parse(after).unwrap();
+        List<string> instants = [];
+        for (int i = 0; i < count; i++) {
+            if (at is Instant from) {
+                at = cron.next(from, zone);
+            }
+            instants.add(at?.toString() ?? "never");
+        }
+
+        return instants;
+    }
+
+    private static List<string> refused(string expression) => match (Cron.parse(expression)) {
+            Result.Ok(Cron cron) => [],
+            Result.Err(ParseError error) => error.fields.keys(),
+        };
+}

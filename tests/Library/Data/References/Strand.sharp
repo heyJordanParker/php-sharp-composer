@@ -1,0 +1,16 @@
+namespace Sharp.Tests.Data.References;
+
+import Sharp.Data.Migration;
+import Sharp.Data.MigrationBuilder;
+
+public class Strand : Migration
+{
+    public override string id => "M5_Strand";
+
+    public override void up(MigrationBuilder schema)
+    {
+        schema.addForeignKey("books", ["id"], principalTable: "countries", principalColumns: ["id"]);
+    }
+
+    public override void down(MigrationBuilder schema) {}
+}

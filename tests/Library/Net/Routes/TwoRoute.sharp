@@ -1,0 +1,9 @@
+namespace Sharp.Tests.Net.Routes;
+
+public struct TwoRoute
+{
+    public TwoRoute(
+        public string path { get; },
+        public string name { get; },
+    ) {}
+}

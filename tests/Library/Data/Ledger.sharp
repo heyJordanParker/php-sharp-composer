@@ -1,0 +1,49 @@
+namespace Sharp.Tests.Data;
+
+import Sharp.Data.Database;
+import Sharp.Time.Clock;
+import Sharp.Time.Duration;
+
+// A database that records each statement and transaction step, and takes 10 seconds over a slow statement.
+public effect class Ledger : Database
+{
+    public List<string> ran { get; set; } = [];
+
+    public Ledger(
+        private Clock clock,
+    ) {}
+
+    public override async List<Map<string, Any?>> query(string sql, List<Any?> parameters = []) => [];
+
+    public override async Map<string, Any?>? queryFirst(string sql, List<Any?> parameters = []) => null;
+
+    public override async Any? scalar(string sql, List<Any?> parameters = []) => null;
+
+    public override async int execute(string sql, List<Any?> parameters = [])
+    {
+        this.ran.add(sql);
+        if (sql == "slow") {
+            await this.clock.sleep(Duration.ofSeconds(10));
+        }
+
+        return 1;
+    }
+
+    protected override async void begin()
+    {
+        this.ran.add("begin");
+    }
+
+    protected override async void commit()
+    {
+        this.ran.add("commit");
+    }
+
+    protected override async void rollback()
+    {
+        await this.clock.sleep(Duration.ofMilliseconds(5));
+        this.ran.add("rollback ended");
+    }
+
+    protected override bool conflicted(Throwable failure) => false;
+}

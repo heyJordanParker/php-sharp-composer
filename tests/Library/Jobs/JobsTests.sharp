@@ -1,0 +1,163 @@
+namespace Sharp.Tests.Jobs;
+
+import Sharp.Data.Database;
+import Sharp.Data.MigrateOptions;
+import Sharp.Data.Migrations;
+import Sharp.Data.SystemSqliteDatabase;
+import Sharp.Jobs.Jobs;
+import Sharp.Jobs.WorkOptions;
+import Sharp.Testing.Expect;
+import Sharp.Testing.FakeClock;
+import Sharp.Testing.FakeConsole;
+import Sharp.Testing.FakeRandom;
+import Sharp.Testing.Test;
+import Sharp.Tests.Jobs.Billing.Billed;
+import Sharp.Tests.Jobs.Billing.Written;
+import Sharp.Time.Clock;
+import Sharp.Time.Duration;
+import Sharp.Time.Instant;
+
+module : Sharp.Tests.Jobs
+{
+    singleton Database = new SystemSqliteDatabase(":memory:");
+    singleton FakeClock = new FakeClock(new Instant(1_000_000));
+    singleton Clock(FakeClock clock) = clock;
+}
+
+public synchronized final class JobsTests
+{
+    private List<int> ranAt = [];
+
+    public JobsTests(
+        private Database database,
+        private Clock clock,
+    ) {}
+
+    [Test]
+    public async void aRunningRowIsTakenBackOnlyAfter1800Seconds()
+    {
+        const jobs = await this.installed(new FakeConsole());
+        await jobs.enqueue(new Stop(1));
+        await jobs.enqueue(new Stop(2));
+        await this.database.execute(
+            "UPDATE sharp_jobs SET state = 'running', taken_at = 998201, run_at = 0 WHERE id = 1",
+        );
+
+        await this.work(jobs, Duration.ofMilliseconds(500));
+        const young = await this.states();
+        const before = Courier.booked.count();
+        await this.database.execute("UPDATE sharp_jobs SET taken_at = 998200");
+        await this.work(jobs, Duration.ofMilliseconds(500));
+
+        Expect.that(young == ["running"]);
+        Expect.that(before == 1);
+        Expect.that(await this.states() == []);
+        Expect.that(Courier.booked == [2, 1]);
+    }
+
+    [Test]
+    public async void aJobOfAutomaticRetryWithNoAttemptsRunsOnce()
+    {
+        const jobs = await this.installed(new FakeConsole());
+        await jobs.enqueue(new Once());
+
+        await this.work(jobs, Duration.ofSeconds(30));
+
+        Expect.that(await this.states() == ["failed"]);
+        Expect.that(await this.database.scalar("SELECT attempts FROM sharp_jobs") == 1);
+    }
+
+    [Test]
+    public async void aJobFailsAfterItsOwnAttemptsWithItsOwnDelaysTheLastRepeating()
+    {
+        const console = new FakeConsole();
+        const jobs = await this.installed(console);
+        await jobs.enqueue(new InvoiceDue(7));
+        Courier.whenRun = () => this.ranAt.add(this.clock.now().epochSeconds);
+
+        await this.work(jobs, Duration.ofSeconds(30));
+
+        Expect.that(this.ranAt == [1_000_000, 1_000_005, 1_000_010]);
+        Expect.that(await this.states() == ["failed"]);
+        Expect.that(
+            await this.database.scalar("SELECT error FROM sharp_jobs") == "Sharp.IOException: no courier for 7",
+        );
+        Expect.that(console.writtenErrors.count() == 3);
+        Expect.that(
+            console.writtenErrors[2].trim()
+            == "Jobs: Sharp.Tests.Jobs.InvoiceDue (job 1) failed attempt 3 of 3: Sharp.IOException: no courier for 7",
+        );
+    }
+
+    [Test]
+    public async void aListenerThatThrowsIsRetriedAfterAGrowingDelayAndKeptFailedAfterTenAttempts()
+    {
+        const console = new FakeConsole();
+        const jobs = await this.installed(console);
+        await jobs.enqueue(new Shipped(7));
+
+        List<int> short = [];
+        for (int attempt = 1; attempt < 10; attempt++) {
+            await this.work(jobs, Duration.ofMilliseconds(500));
+            const delay =
+                await this.database.scalar("SELECT run_at FROM sharp_jobs") as int - this.clock.now().epochSeconds;
+            if (delay < attempt * attempt * attempt * attempt + 14) {
+                short.add(attempt);
+            }
+            await this.database.execute("UPDATE sharp_jobs SET run_at = 0");
+        }
+        await this.work(jobs, Duration.ofMilliseconds(500));
+
+        Expect.that(short == []);
+        Expect.that(await this.states() == ["failed"]);
+        Expect.that(await this.database.scalar("SELECT attempts FROM sharp_jobs") == 10);
+        Expect.that(
+            await this.database.scalar("SELECT error FROM sharp_jobs") == "Sharp.IOException: no courier for 7",
+        );
+        Expect.that(console.writtenErrors.count() == 10);
+    }
+
+    [Test]
+    public async void anEnqueuedEventRunsItsListenersInTheWorkerWithAScopeOfItsOwn()
+    {
+        Written.clear();
+        const jobs = await this.installed(new FakeConsole());
+        await jobs.enqueue(new Billed(7, "overdue"));
+        await jobs.enqueue(new Billed(8, "paid"));
+        const stored = await this.states();
+        const early = Written.lines;
+
+        await this.work(jobs, Duration.ofMilliseconds(500));
+
+        Expect.that(stored == ["queued", "queued"]);
+        Expect.that(early == []);
+        Expect.that(
+            Written.lines == [
+                "ledger 7 receipt 1",
+                "mailer 7 overdue receipt 2",
+                "ledger 8 receipt 1",
+                "mailer 8 paid receipt 2",
+            ],
+        );
+        Expect.that(await this.states() == []);
+    }
+
+    // Runs the worker until the fake clock's time has moved by `length`, which ends it at its next sleep.
+    private async void work(Jobs jobs, Duration length)
+    {
+        (await this.clock.timeout(length, jobs.work(new WorkOptions()))).ok();
+    }
+
+    private async Jobs installed(FakeConsole console)
+    {
+        Courier.booked = [];
+        Courier.whenRun = null;
+        const migrations = new Migrations(this.database, new FakeConsole(), [new InstallJobTables()]);
+        await migrations.migrate(new MigrateOptions());
+
+        return new Jobs(this.database, this.clock, console, new FakeRandom(1));
+    }
+
+    private async List<Any?> states() =>
+        (await this.database.query("SELECT state FROM sharp_jobs ORDER BY id")).map(row => row.get("state"));
+}

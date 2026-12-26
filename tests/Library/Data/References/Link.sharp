@@ -1,0 +1,16 @@
+namespace Sharp.Tests.Data.References;
+
+import Sharp.Data.Migration;
+import Sharp.Data.MigrationBuilder;
+
+public class Link : Migration
+{
+    public override string id => "M3_Link";
+
+    public override void up(MigrationBuilder schema)
+    {
+        schema.addForeignKey("authors", ["country_id"], principalTable: "countries", principalColumns: ["id"]);
+    }
+
+    public override void down(MigrationBuilder schema) {}
+}

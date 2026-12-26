@@ -1,0 +1,66 @@
+namespace Sharp.Tests.Data;
+
+import Sharp.Data.Database;
+import Sharp.Data.Locks;
+import Sharp.Data.LockTakenError;
+import Sharp.Data.MigrateOptions;
+import Sharp.Data.Migrations;
+import Sharp.Data.SystemLocks;
+import Sharp.Data.SystemSqliteDatabase;
+import Sharp.Testing.Expect;
+import Sharp.Testing.FakeClock;
+import Sharp.Testing.FakeConsole;
+import Sharp.Testing.FakeRandom;
+import Sharp.Testing.Test;
+import Sharp.Time.Clock;
+import Sharp.Time.Duration;
+import Sharp.Time.Instant;
+
+module : Sharp.Tests.Data
+{
+    singleton Database = new SystemSqliteDatabase(":memory:");
+    singleton FakeClock = new FakeClock(new Instant(1_000_000));
+    singleton Clock(FakeClock clock) = clock;
+    singleton Locks(Database database, Clock clock) = new SystemLocks(database, clock, new FakeRandom(1));
+}
+
+public synchronized final class LockTests
+{
+    public LockTests(
+        private Database database,
+        private FakeClock clock,
+        private Locks locks,
+    ) {}
+
+    [Test]
+    public async void aLockWhoseHolderDiedStaysTakenUntilItsHoldForHasPassed()
+    {
+        const migrations = new Migrations(this.database, new FakeConsole(), [new InstallLockTable()]);
+        await migrations.migrate(new MigrateOptions());
+        await this.database.execute("INSERT INTO sharp_locks (name, owner, expires_at) VALUES (?, ?, ?)", [
+            "report",
+            "a dead worker",
+            1_000_030,
+        ]);
+
+        const clock = this.clock;
+        clock.advance(Duration.ofSeconds(29));
+        const early = await this.attempt();
+        clock.advance(Duration.ofSeconds(1));
+        const due = await this.attempt();
+
+        Expect.that(early == "held");
+        Expect.that(due == "taken");
+    }
+
+    private async string attempt()
+    {
+        try {
+            return await this.locks.run("report", Duration.ofSeconds(30), this.body());
+        } catch (LockTakenError taken) {
+            return "held";
+        }
+    }
+
+    private Function<Async<string>()> body() => async () => "taken";
+}

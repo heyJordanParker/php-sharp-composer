@@ -1,0 +1,84 @@
+namespace Sharp.Tests.Testing;
+
+import Sharp.System.ExitCode;
+import Sharp.System.PosixSignal;
+import Sharp.System.ProcessResult;
+import Sharp.Testing.Expect;
+import Sharp.Testing.FakeDns;
+import Sharp.Testing.FakeProcess;
+import Sharp.Testing.Test;
+
+public final class FakeDnsAndProcessTests
+{
+    [Test]
+    public async void aFakeDnsGivesItsAnswersInCallOrderAndRefusesACallWithNoneLeft()
+    {
+        const dns = new FakeDns([[]]);
+        Expect.that((await dns.addresses("a.test")).isEmpty());
+        string refused = "";
+
+        try {
+            await dns.addresses("b.test");
+        } catch (InvalidOperationException failure) {
+            refused = failure.getMessage();
+        }
+
+        Expect.that(refused == "FakeDns.addresses: no answer is left for \"b.test\"");
+        Expect.that(dns.asked == ["a.test"]);
+    }
+
+    [Test]
+    public async void aFakeProcessGivesItsResultsInCallOrderAndRefusesARunWithNoneLeft()
+    {
+        const process = new FakeProcess([new ProcessResult(0, "out", "")]);
+        Expect.that((await process.run("ls", ["-l"])).output == "out");
+        string refused = "";
+
+        try {
+            await process.run("ls");
+        } catch (InvalidOperationException failure) {
+            refused = failure.getMessage();
+        }
+
+        Expect.that(refused == "FakeProcess.run: no result is left for ls");
+        Expect.that(process.ran == [["ls", "-l"]]);
+    }
+
+    [Test]
+    public void aFakeProcessRefusesAnExitAndAStartAndKeepsTheExitCode()
+    {
+        const process = new FakeProcess();
+
+        const exitRefused =
+            Expect.throws<InvalidOperationException>(() => {
+                process.exit(new ExitCode(1));
+            });
+        const start =
+            Expect.throws<InvalidOperationException>(() => {
+                process.start("cat");
+            });
+
+        Expect.that(exitRefused.getMessage() == "FakeProcess.exit: the run exited with code 1");
+        Expect.that(
+            start.getMessage()
+            == "FakeProcess.start: cat needs a real process, so a test runs it through SystemProcess",
+        );
+        Expect.that(process.exited == [1]);
+    }
+
+    [Test]
+    public async void aFakeProcessDeliversItsSignalsAndRefusesAnother()
+    {
+        const process = new FakeProcess([], [PosixSignal.SIGTERM]);
+        string refused = "";
+
+        try {
+            await process.waitForSignal(PosixSignal.SIGINT);
+        } catch (InvalidOperationException failure) {
+            refused = failure.getMessage();
+        }
+        await process.waitForSignal(PosixSignal.SIGTERM);
+
+        Expect.that(refused == "FakeProcess.waitForSignal: no such signal is left to deliver");
+    }
+}

@@ -1,0 +1,33 @@
+namespace Sharp.Tests.Encoding;
+
+import Sharp.Encoding.Hex;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class HexTests
+{
+    [Test]
+    public void encodeAndDecodeReadEachOthersText()
+    {
+        Expect.that(Hex.encode("abc".toBytes()) == "616263");
+        Expect.that(Hex.decode("616263").unwrap().toText() == "abc");
+    }
+
+    [Test]
+    public void textThatIsNotHexadecimalIsRefusedUnderAnErrorHandlerThatThrows()
+    {
+        global.set_error_handler((int level, string message) => {
+            throw new RuntimeException(message);
+        });
+        const refused =
+            Expect.throws<InvalidOperationException>(() => {
+                Hex.decode("zz").unwrap();
+            });
+        global.restore_error_handler();
+
+        Expect.that(
+            refused.getMessage()
+            == "`Hex.decode` reads hexadecimal text of even length, such as \"0aff\", and the text is not.",
+        );
+    }
+}

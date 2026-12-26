@@ -1,0 +1,102 @@
+namespace Sharp.Tests.Globalization;
+
+import Sharp.Globalization.Localizer;
+import Sharp.IO.Files;
+import Sharp.IO.SystemFiles;
+import Sharp.Net.HttpMethod;
+import Sharp.Net.HttpRequest;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+module : Sharp.Tests.Globalization
+{
+    singleton Files = SystemFiles;
+}
+
+public final class LocalizerFileTests
+{
+    public LocalizerFileTests(
+        private Files files,
+    ) {}
+
+    [Test]
+    public async void aLocalizerReadsOneFileOfMessagesPerCultureAndFormatsPluralsAndPlaceholders()
+    {
+        const localizer = await this.read("messages", ["en", "fr"]);
+
+        Expect.that(localizer.text("fr", "orders", ["count": 3]) == "3 orders");
+        Expect.that(localizer.text("fr", "orders", ["count": 1]) == "1 order");
+    }
+
+    [Test]
+    public async void aMessageACultureLacksComesFromTheFallbackAndAMissingOneIsRefused()
+    {
+        const localizer = await this.read("fallback", ["en", "fr"]);
+
+        const refused =
+            Expect.throws<ArgumentOutOfRangeException>(() => {
+                localizer.text("fr", "missing");
+            });
+
+        Expect.that(localizer.text("fr", "greeting") == "Hello");
+        Expect.that(
+            refused.getMessage() == "Localizer.text: no message \"missing\" in \"fr\" or in the fallback \"en\"",
+        );
+    }
+
+    [Test]
+    public async void aLocalizerPicksTheRequestsCultureFromAcceptLanguage()
+    {
+        const localizer = await this.read("cultures", ["en", "fr"]);
+
+        Expect.that(localizer.culture(LocalizerFileTests.asking(["Accept-Language": "de-DE, fr;q=0.9"])) == "fr");
+        Expect.that(localizer.culture(LocalizerFileTests.asking(["accept-language": "fr"])) == "fr");
+        Expect.that(localizer.culture(LocalizerFileTests.asking([:])) == "en");
+        Expect.that(localizer.culture(LocalizerFileTests.asking(["Accept-Language": "de-DE"])) == "en");
+        Expect.that(localizer.culture(LocalizerFileTests.asking(["Accept-Language": "en;q=0.5, fr;q=0.8"])) == "fr");
+    }
+
+    [Test]
+    public void aCultureWithARegionIsPickedByItsDashedName()
+    {
+        const localizer = new Localizer(["en": [:], "fr_CH": [:]], ["en", "fr_CH"], "en");
+
+        Expect.that(localizer.culture(LocalizerFileTests.asking(["Accept-Language": "fr-CH"])) == "fr_CH");
+    }
+
+    [Test]
+    public async void readRefusesACultureWithNoFile()
+    {
+        string refused = "";
+
+        try {
+            await this.read("absent", ["en", "de"]);
+        } catch (IOException failure) {
+            refused = failure.getMessage();
+        }
+
+        Expect.that(refused.endsWith("/de.json\" does not exist"));
+    }
+
+    // Writes the en and fr message files into a folder of its own and reads `cultures` from it.
+    private async Localizer read(string name, List<string> cultures)
+    {
+        const folder = `${global.sys_get_temp_dir()}/sharp-localizer-${name}-${global.getmypid()}`;
+        await this.files.createDirectory(folder);
+        await this.files.write(
+            `${folder}/en.json`,
+            '{"greeting": "Hello", "orders": "{count, plural, one {# order} other {# orders}}"}',
+        );
+        await this.files.write(`${folder}/fr.json`, '{"orders": "{count, plural, one {# order} other {# orders}}"}');
+        try {
+            return await Localizer.read(this.files, folder, cultures, "en");
+        } finally {
+            await this.files.delete(`${folder}/en.json`);
+            await this.files.delete(`${folder}/fr.json`);
+            await this.files.deleteDirectory(folder);
+        }
+    }
+
+    private static HttpRequest asking(Map<string, string> headers) =>
+        new HttpRequest(HttpMethod.Get, "http://example.test/", headers);
+}

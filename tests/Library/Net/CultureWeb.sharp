@@ -1,0 +1,13 @@
+namespace Sharp.Tests.Net;
+
+import Sharp.Globalization.Localizer;
+import Sharp.Net.HttpContext;
+
+public class CultureWeb
+{
+    public void main(HttpContext context)
+    {
+        const localizer = new Localizer(["en": [:], "fr": [:]], ["en", "fr"], "en");
+        context.response.write(localizer.culture(context.request));
+    }
+}

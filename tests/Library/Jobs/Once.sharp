@@ -1,0 +1,6 @@
+namespace Sharp.Tests.Jobs;
+
+import Sharp.Jobs.AutomaticRetry;
+
+[AutomaticRetry(attempts: 0)]
+public event Once();

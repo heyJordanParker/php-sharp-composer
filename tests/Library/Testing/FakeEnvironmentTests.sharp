@@ -1,0 +1,37 @@
+namespace Sharp.Tests.Testing;
+
+import Sharp.Testing.Expect;
+import Sharp.Testing.FakeEnvironment;
+import Sharp.Testing.Test;
+
+public final class FakeEnvironmentTests
+{
+    [Test]
+    public void aFakeEnvironmentLeavesTheRunningVariablesAndFolderAsTheyAre()
+    {
+        const environment = new FakeEnvironment();
+        const folder = global.getcwd();
+
+        environment.setVariable("SHARP_FAKE", "set");
+        environment.changeDirectory("/elsewhere");
+
+        Expect.that(global.getenv("SHARP_FAKE") == false);
+        Expect.that(global.getcwd() == folder);
+    }
+
+    [Test]
+    public void aFakeEnvironmentKeepsItsOwnValuesOnOneProcessorOfLocalhost()
+    {
+        const environment = new FakeEnvironment(["run"], ["A": "1"]);
+
+        environment.setVariable("SHARP_FAKE", "set");
+        environment.changeDirectory("/elsewhere");
+
+        Expect.that(environment.arguments() == ["run"]);
+        Expect.that(environment.require("SHARP_FAKE") == "set");
+        Expect.that(environment.variable("HOME") == null);
+        Expect.that(environment.currentDirectory() == "/elsewhere");
+        Expect.that(environment.processorCount() == 1);
+        Expect.that(environment.machineName() == "localhost");
+    }
+}

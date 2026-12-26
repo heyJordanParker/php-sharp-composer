@@ -1,0 +1,42 @@
+namespace Sharp.Tests.Data.References;
+
+import Sharp.Data.Migration;
+import Sharp.Data.MigrationBuilder;
+import Sharp.Data.ReferentialAction;
+import Sharp.Data.TableBuilder;
+
+public class CreateLibrary : Migration
+{
+    public CreateLibrary(
+        private ReferentialAction onDelete,
+    ) {}
+
+    public override string id => "M1_CreateLibrary";
+
+    public override void up(MigrationBuilder schema)
+    {
+        schema.createTable("countries", (TableBuilder table) => {
+            table.column<int>("id", generated: true);
+            table.primaryKey(["id"]);
+        });
+        schema.createTable("authors", (TableBuilder table) => {
+            table.column<int>("id", generated: true);
+            table.column<string>("name", maxLength: 100);
+            table.column<int?>("country_id");
+            table.primaryKey(["id"]);
+        });
+        schema.createTable("books", (TableBuilder table) => {
+            table.column<int>("id", generated: true);
+            table.column<int?>("author_id");
+            table.primaryKey(["id"]);
+            table.foreignKey(
+                ["author_id"],
+                principalTable: "authors",
+                principalColumns: ["id"],
+                onDelete: this.onDelete,
+            );
+        });
+    }
+
+    public override void down(MigrationBuilder schema) {}
+}

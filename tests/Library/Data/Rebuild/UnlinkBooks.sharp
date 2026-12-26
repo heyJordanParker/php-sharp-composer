@@ -1,0 +1,16 @@
+namespace Sharp.Tests.Data.Rebuild;
+
+import Sharp.Data.Migration;
+import Sharp.Data.MigrationBuilder;
+
+public class UnlinkBooks : Migration
+{
+    public override string id => "M3_UnlinkBooks";
+
+    public override void up(MigrationBuilder schema)
+    {
+        schema.dropForeignKey("books", "fk_books_authors_author_id");
+    }
+
+    public override void down(MigrationBuilder schema) {}
+}

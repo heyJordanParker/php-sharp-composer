@@ -1,0 +1,163 @@
+namespace Sharp.Tests.Collections;
+
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class CollectionQueryTests
+{
+    [Test]
+    public void firstOrNullAndIndexOfFirstGiveTheFirstMatchOrNull()
+    {
+        List<int> none = [];
+        Set<string> tags = ["new", "vip", "vet"];
+        Set<string> noTags = [];
+        Map<string, string> names = ["a": "tea", "b": "honey", "c": "jam"];
+        Map<string, string> short = ["a": "tea"];
+
+        Expect.that([1, 4, 6].firstOrNull(value => value % 2 == 0) == 4);
+        Expect.that([1, 3].firstOrNull(value => value % 2 == 0) == null);
+        Expect.that(none.firstOrNull(value => value % 2 == 0) == null);
+        Expect.that(names.firstOrNull(name => name.length() > 3) == "honey");
+        Expect.that(short.firstOrNull(name => name.length() > 3) == null);
+        Expect.that(tags.firstOrNull(tag => tag.startsWith("v")) == "vip");
+        Expect.that(noTags.firstOrNull(tag => tag.startsWith("v")) == null);
+        Expect.that([3, -1, -2].indexOfFirst(value => value < 0) == 1);
+        Expect.that([3].indexOfFirst(value => value < 0) == null);
+    }
+
+    [Test]
+    public void minByAndMaxByGiveTheFirstOfTheSmallestAndLargestAndRefuseAnEmptyList()
+    {
+        List<string> none = [];
+
+        Expect.that(["honey", "tea", "jam", "pie"].minBy(word => word.length()) == "tea");
+        Expect.that(["tea", "honey", "syrup"].maxBy(word => word.length()) == "honey");
+        const smallest =
+            Expect.throws<InvalidOperationException>(() => {
+                none.minBy(word => word.length());
+            });
+        const largest =
+            Expect.throws<InvalidOperationException>(() => {
+                none.maxBy(word => word.length());
+            });
+        Expect.that(smallest.getMessage() == "The list is empty.");
+        Expect.that(largest.getMessage() == "The list is empty.");
+    }
+
+    [Test]
+    public void sortsAreStableAndOrderByAKeyAComparisonOrATuple()
+    {
+        const words = ["tea", "honey", "jam", "syrup", "pie"];
+        const lasts = ["tea", "jam", "kiwi", "pea", "ham"];
+
+        Expect.that(words.sortedByDescending(word => word.length()) == ["honey", "syrup", "tea", "jam", "pie"]);
+        Expect.that(
+            lasts.sortedWith((a, b) => a.substring(a.length() - 1) <=> b.substring(b.length() - 1)) == [
+                "tea",
+                "pea",
+                "kiwi",
+                "jam",
+                "ham",
+            ],
+        );
+        Expect.that(["pie", "10", "tea", "9", "apple", "Zoo"].sortedBy(word => [word.length(), word]) == [
+            "9",
+            "10",
+            "Zoo",
+            "pie",
+            "tea",
+            "apple",
+        ]);
+    }
+
+    [Test]
+    public void aTupleKeyPutsNullFirst()
+    {
+        Map<int, string?> names = [4: "b", 2: null, 3: "a", 1: "b", 5: null];
+
+        Expect.that(names.keys().sortedBy(count => [names.get(count), count]) == [2, 5, 3, 1, 4]);
+    }
+
+    [Test]
+    public void zipWindowedAndPartitionSplitAndPairAList()
+    {
+        List<int> none = [];
+
+        Expect.that([1, 2, 3].zip(["a", "b"]) == [[1, "a"], [2, "b"]]);
+        Expect.that(none.zip(["a"]) == []);
+        Expect.that([1, 2, 3, 4].windowed(2) == [[1, 2], [2, 3], [3, 4]]);
+        Expect.that([1, 2].windowed(3) == []);
+        Expect.that([1, 2].windowed(2) == [[1, 2]]);
+        const refused =
+            Expect.throws<ArgumentException>(() => {
+                [1].windowed(0);
+            });
+        Expect.that(refused.getMessage() == "`windowed` takes a size of 1 or more, and it is smaller.");
+        Expect.that([1, 2, 3, 4, 6].partition(value => value % 2 == 0) == [[2, 4, 6], [1, 3]]);
+        Expect.that(none.partition(value => value % 2 == 0) == [[], []]);
+    }
+
+    [Test]
+    public void binarySearchAndPartitionPointReadASortedList()
+    {
+        List<int> none = [];
+
+        Expect.that([1, 3, 5, 7, 9].binarySearch(value => value <=> 7) == 3);
+        Expect.that([1, 3, 5].binarySearch(value => value <=> 4) == null);
+        Expect.that(none.binarySearch(value => value <=> 1) == null);
+        Expect.that([1, 3, 5, 7].partitionPoint(value => value < 4) == 2);
+        Expect.that([1, 3].partitionPoint(value => value < 0) == 0);
+        Expect.that([1, 3].partitionPoint(value => value < 9) == 2);
+        Expect.that(none.partitionPoint(value => value < 1) == 0);
+    }
+
+    [Test]
+    public void removeAllSaysWhetherItRemovedAndGetOrPutCallsOnlyForAMissingKey()
+    {
+        let mixed = [3, -1, 4, -5];
+        let positive = [1, 2];
+        let counts = ["tea": 3];
+        let calls = 0;
+
+        Expect.that(mixed.removeAll(value => value < 0));
+        Expect.that(!positive.removeAll(value => value < 0));
+        const held =
+            counts.getOrPut("tea", () => {
+                calls += 1;
+                return 9;
+            });
+        const added =
+            counts.getOrPut("jam", () => {
+                calls += 1;
+                return 4;
+            });
+
+        Expect.that(mixed == [3, 4]);
+        Expect.that(positive == [1, 2]);
+        Expect.that(held == 3);
+        Expect.that(added == 4);
+        Expect.that(counts == ["tea": 3, "jam": 4]);
+        Expect.that(calls == 1);
+    }
+
+    [Test]
+    public void setsUniteIntersectSubtractAndTellASubset()
+    {
+        Set<string> ab = ["a", "b"];
+        Set<string> bc = ["b", "c"];
+        Set<string> abc = ["a", "b", "c"];
+        Set<string> ca = ["c", "a"];
+        Set<string> a = ["a"];
+        Set<string> az = ["a", "z"];
+        Set<string> b = ["b"];
+        Set<string> none = [];
+        Set<string> ac = ["a", "c"];
+
+        Expect.that(ab.union(bc) == abc);
+        Expect.that(abc.intersect(ca) == ac);
+        Expect.that(abc.subtract(b) == ac);
+        Expect.that(a.isSubsetOf(ab));
+        Expect.that(!az.isSubsetOf(ab));
+        Expect.that(none.isSubsetOf(none));
+    }
+}

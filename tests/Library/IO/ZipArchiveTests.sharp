@@ -1,0 +1,157 @@
+namespace Sharp.Tests.IO;
+
+import Sharp.Encoding.Hex;
+import Sharp.IO.Files;
+import Sharp.IO.ZipArchive;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+import ZipArchive as PhpZipArchive;
+
+public final class ZipArchiveTests
+{
+    private string refusal = "";
+
+    [Test]
+    public void aZipArchiveReplacesTheEntryOfANameItWritesAgainAndEndsAFoldersNameInASlash()
+    {
+        const path = `${global.sys_get_temp_dir()}/sharp-zip-replace-${global.getmypid()}.zip`;
+        const php = new PhpZipArchive();
+        php.open(path, PhpZipArchive.CREATE);
+        php.addEmptyDir("data");
+        php.close();
+        using zip = ZipArchive.open(path);
+
+        zip.write("a.txt", "first");
+        zip.write("a.txt", "second");
+        const names = zip.list();
+        const contents = zip.read("a.txt");
+        global.unlink(path);
+
+        Expect.that(names == ["data/", "a.txt"]);
+        Expect.that(contents == "second");
+    }
+
+    [Test]
+    public void aZipArchiveTakesNoCallAfterItIsDisposed()
+    {
+        // The `using` disposes a second time when its block ends, which throws the same error.
+        Expect.throws<ValueError>(() => {
+            using zip = ZipArchive.create(`${global.sys_get_temp_dir()}/sharp-zip-disposed-${global.getmypid()}.zip`);
+            zip.dispose();
+            const refused =
+                Expect.throws<ValueError>(() => {
+                    zip.write("b.txt", "late");
+                });
+            this.refusal = refused.getMessage();
+        });
+
+        Expect.that(this.refusal == "Invalid or uninitialized Zip object");
+    }
+
+    [Test]
+    public void aZipArchiveHoldsTextAndFilesThroughReopeningAndExtractsThem()
+    {
+        const folder = ZipArchiveTests.folder("round-trip");
+        global.file_put_contents(`${folder}/report.csv`, "id,total\n1,30\n");
+        Function<ZipArchive(string) uses Files> open = ZipArchive.open;
+        ZipArchiveTests.pack(`${folder}/notes.zip`, `${folder}/report.csv`);
+        using opened = open(`${folder}/notes.zip`);
+        List<string?> seen = [...opened.list(), opened.read("readme.txt"), opened.read("missing.txt")];
+
+        opened.write("later.txt", "Later");
+        opened.extractTo(`${folder}/out`);
+        const readme = global.file_get_contents(`${folder}/out/readme.txt`);
+        const report = global.file_get_contents(`${folder}/out/data/report.csv`);
+        const later = global.file_get_contents(`${folder}/out/later.txt`);
+        for (const file of ["out/readme.txt", "out/data/report.csv", "out/later.txt", "report.csv"]) {
+            global.unlink(`${folder}/${file}`);
+        }
+        global.rmdir(`${folder}/out/data`);
+        global.rmdir(`${folder}/out`);
+
+        Expect.that(seen == ["readme.txt", "data/report.csv", "Read me", null]);
+        Expect.that(readme == "Read me");
+        Expect.that(report == "id,total\n1,30\n");
+        Expect.that(later == "Later");
+    }
+
+    [Test]
+    public void theBytesOfAnEntryAreReadBackAndAnEmptyArchiveHoldsNoEntry()
+    {
+        const folder = ZipArchiveTests.folder("bytes");
+        const data = Hex.decode("61ff00").unwrap();
+        ZipArchiveTests.packBytes(`${folder}/bytes.zip`, data);
+        ZipArchiveTests.packNothing(`${folder}/empty.zip`);
+        using opened = ZipArchive.open(`${folder}/bytes.zip`);
+        using empty = ZipArchive.open(`${folder}/empty.zip`);
+
+        Expect.that(opened.readBytes("data.bin")?.toList() == [97, 255, 0]);
+        Expect.that(opened.read("data.bin") == data.toText());
+        Expect.that(opened.readBytes("missing.bin") == null);
+        Expect.that(empty.list().count() == 0);
+    }
+
+    [Test]
+    public void aZipArchiveThatCannotBeReadOrWrittenIsAnIoException()
+    {
+        const folder = ZipArchiveTests.folder("refused");
+        global.file_put_contents(`${folder}/report.csv`, "id");
+
+        const notZip =
+            Expect.throws<IOException>(() => {
+                using archive = ZipArchive.open(`${folder}/report.csv`);
+            });
+        const missing =
+            Expect.throws<IOException>(() => {
+                using archive = ZipArchive.open(`${folder}/missing.zip`);
+            });
+        const noFile =
+            Expect.throws<IOException>(() => {
+                using archive = ZipArchive.create(`${folder}/other.zip`);
+                archive.addFile(`${folder}/missing.csv`, "missing.txt");
+            });
+        const unwritable =
+            Expect.throws<IOException>(() => {
+                using archive = ZipArchive.create(`${folder}/missing/notes.zip`);
+                archive.write("readme.txt", "Read me");
+            });
+        global.unlink(`${folder}/report.csv`);
+
+        Expect.that(
+            notZip.getMessage() == `ZipArchive.open: "${folder}/report.csv" cannot be opened: Not a zip archive`,
+        );
+        Expect.that(missing.getMessage() == `ZipArchive.open: "${folder}/missing.zip" cannot be opened: No such file`);
+        Expect.that(noFile.getMessage() == `ZipArchive.addFile: "${folder}/missing.csv" is not a file`);
+        Expect.that(
+            unwritable.getMessage()
+            == `ZipArchive.dispose: "${folder}/missing/notes.zip" cannot be written: Failure to create temporary file: `
+                + "No such file or directory",
+        );
+    }
+
+    private static string folder(string name)
+    {
+        const folder = `${global.sys_get_temp_dir()}/sharp-zip-${name}-${global.getmypid()}`;
+        global.mkdir(folder);
+
+        return folder;
+    }
+
+    private static void pack(string path, string report)
+    {
+        using created = ZipArchive.create(path);
+        created.write("readme.txt", "Read me");
+        created.addFile(report, "data/report.csv");
+    }
+
+    private static void packBytes(string path, Bytes data)
+    {
+        using created = ZipArchive.create(path);
+        created.writeBytes("data.bin", data);
+    }
+
+    private static void packNothing(string path)
+    {
+        using created = ZipArchive.create(path);
+    }
+}

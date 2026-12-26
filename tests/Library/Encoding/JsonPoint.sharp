@@ -1,0 +1,8 @@
+namespace Sharp.Tests.Encoding;
+
+public struct JsonPoint
+{
+    public JsonPoint(
+        public int x { get; },
+    ) {}
+}

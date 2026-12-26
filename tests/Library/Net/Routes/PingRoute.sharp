@@ -1,0 +1,6 @@
+namespace Sharp.Tests.Net.Routes;
+
+public struct PingRoute
+{
+    public PingRoute() {}
+}

@@ -1,0 +1,42 @@
+namespace Sharp.Tests.Encoding;
+
+import Sharp.Encoding.Json;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class JsonUnionTests
+{
+    private const string SHARE = "{\"step_id\":3006,\"share\":2.5}";
+
+    [Test]
+    public void aUnionIsReadThroughItsMembersInTheOrderTheTypeArgumentWritesThem()
+    {
+        const scalars = Json.parse<Map<string, (string|int|float|bool)?>>(JsonUnionTests.SHARE).unwrap();
+        const floats = Json.parse<Map<string, (float|int)?>>(JsonUnionTests.SHARE).unwrap();
+
+        Expect.that(scalars["step_id"] is int);
+        Expect.that(scalars["share"] is float);
+        Expect.that(floats["step_id"] is float);
+        Expect.that(floats["share"] is float);
+    }
+
+    [Test]
+    public void theOrderHoldsThroughAGenericWrappersTypeArgument()
+    {
+        const values = JsonUnionTests.all<(string|int|float|bool)?>("[3006,2.5]");
+
+        Expect.that(values[0] is int);
+        Expect.that(values[1] is float);
+    }
+
+    [Test]
+    public void theWrittenOrderNeverChangesATypeTest()
+    {
+        (int|float)? number = 3006;
+        List<(int|float)?> numbers = [number];
+
+        Expect.that(numbers is List<(float|int)?>);
+    }
+
+    private static List<T> all<T>(string json) => Json.parse<List<T>>(json).unwrap();
+}

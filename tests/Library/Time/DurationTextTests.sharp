@@ -1,0 +1,75 @@
+namespace Sharp.Tests.Time;
+
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+import Sharp.Time.Duration;
+
+public final class DurationTextTests
+{
+    [Test]
+    public void aDurationIsReadAndWrittenAsIso()
+    {
+        Expect.that(DurationTextTests.written("PT1H30M") == "PT1H30M");
+        Expect.that(DurationTextTests.written("P2DT1S") == "PT48H1S");
+        Expect.that(DurationTextTests.written("PT0.5S") == "PT0.500S");
+        Expect.that(DurationTextTests.written("-PT5S") == "-PT5S");
+        Expect.that(DurationTextTests.written("PT0S") == "PT0S");
+        Expect.that(DurationTextTests.written("PT90M") == "PT1H30M");
+        for (const text of ["P", "PT", "1H", "PT1.5H"]) {
+            Expect.that(Duration.parse(text).ok() == null);
+        }
+        const refused =
+            Expect.throws<InvalidOperationException>(() => {
+                DurationTextTests.written("one hour");
+            });
+        Expect.that(
+            refused.getMessage() == "`Duration.parse` reads ISO-8601, such as \"PT1H30M\", and \"one hour\" is not.",
+        );
+    }
+
+    [Test]
+    public void aDurationGivesItsWholeLengthInEachUnit()
+    {
+        Expect.that(DurationTextTests.units("P1DT2H3M4.005S") == [1, 26, 1563, 93784, 93784005, 93784005000000]);
+        Expect.that(DurationTextTests.units("-PT1M30S") == [0, 0, -1, -90, -90000, -90000000000]);
+    }
+
+    [Test]
+    public void durationsAddSubtractAndScale()
+    {
+        const built =
+            Duration
+                .ofDays(1)
+                .plus(Duration.ofHours(2))
+                .plus(Duration.ofMinutes(3))
+                .plus(Duration.ofSeconds(4))
+                .plus(Duration.ofMilliseconds(5));
+
+        Expect.that(
+            Duration.parse("PT1H").unwrap().plus(Duration.parse("-PT90M").unwrap()).minus(Duration.zero).toString()
+            == "-PT30M",
+        );
+        Expect.that(Duration.parse("PT20M").unwrap().times(3).toString() == "PT1H");
+        Expect.that(built.toString() == "PT26H3M4.005S");
+    }
+
+    [Test]
+    public void durationsAreOrderedByLength()
+    {
+        const hour = Duration.ofHours(1);
+        const shorter = Duration.ofMinutes(59);
+        const same = Duration.ofMinutes(60);
+
+        Expect.that([hour > shorter, hour >= shorter, hour < shorter, hour <= shorter] == [true, true, false, false]);
+        Expect.that([hour > same, hour >= same, hour < same, hour <= same] == [false, true, false, true]);
+    }
+
+    private static string written(string text) => Duration.parse(text).unwrap().toString();
+
+    private static List<int> units(string text)
+    {
+        const length = Duration.parse(text).unwrap();
+
+        return [length.days, length.hours, length.minutes, length.seconds, length.milliseconds, length.nanoseconds];
+    }
+}

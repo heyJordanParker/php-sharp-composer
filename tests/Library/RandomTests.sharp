@@ -1,0 +1,94 @@
+namespace Sharp.Tests;
+
+import Sharp.Random;
+import Sharp.SystemRandom;
+import Sharp.Testing.Expect;
+import Sharp.Testing.FakeRandom;
+import Sharp.Testing.Test;
+import Sharp.Text.Regex;
+
+module : Sharp.Tests
+{
+    singleton Random = SystemRandom;
+}
+
+public final class RandomTests
+{
+    private const string TOKEN = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+
+    public RandomTests(
+        private Random random,
+    ) {}
+
+    [Test]
+    public void newGuidGivesAVersion4UuidThatDiffersEachTime()
+    {
+        const uuid = Regex.parse("/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/D").unwrap();
+        Map<string, bool> seen = [:];
+        bool shaped = true;
+        for (int i = 0; i < 1000; i++) {
+            const id = this.random.newGuid();
+            seen[id] = true;
+            shaped = shaped && uuid.matches(id);
+        }
+
+        Expect.that(shaped);
+        Expect.that(seen.count() == 1000);
+    }
+
+    [Test]
+    public void getStringGivesTheLengthAskedForWithOnlyTheCharactersGiven()
+    {
+        const token = this.random.getString(RandomTests.TOKEN, 40);
+        const accented = this.random.getString("é€", 200);
+
+        Expect.that(Regex.parse("/^[A-Za-z0-9]{40}$/D").unwrap().matches(token));
+        Expect.that(accented.length() == 200);
+        Expect.that(accented.contains("é") && accented.contains("€"));
+        Expect.that(accented.replace("é", "").replace("€", "") == "");
+        Expect.that(this.random.getString("a", 0) == "");
+    }
+
+    [Test]
+    public void getStringDrawsEachCharacterAboutAsOften()
+    {
+        const many = new FakeRandom(42).getString(RandomTests.TOKEN, 62000);
+
+        int even = 0;
+        for (int i = 0; i < RandomTests.TOKEN.length(); i++) {
+            const times = many.length() - many.replace(RandomTests.TOKEN.substring(i, i + 1), "").length();
+            if (times >= 800 && times <= 1200) {
+                even++;
+            }
+        }
+
+        Expect.that(many.length() == 62000);
+        Expect.that(even == 62);
+    }
+
+    [Test]
+    public void aSeededFakeRandomGivesTheSameValuesAgain()
+    {
+        const first = new FakeRandom(7);
+        const second = new FakeRandom(7);
+
+        Expect.that(first.newGuid() == second.newGuid());
+        Expect.that(first.getString("abc", 20) == second.getString("abc", 20));
+    }
+
+    [Test]
+    public void getStringRefusesNoChoicesAndANegativeLength()
+    {
+        const empty =
+            Expect.throws<ArgumentException>(() => {
+                this.random.getString("", 1);
+            });
+        const negative =
+            Expect.throws<ArgumentException>(() => {
+                this.random.getString("a", -1);
+            });
+
+        Expect.that(empty.getMessage() == "Random.getString: `choices` is empty");
+        Expect.that(negative.getMessage() == "Random.getString: the length -1 is negative");
+    }
+}

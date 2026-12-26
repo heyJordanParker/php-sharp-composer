@@ -1,0 +1,128 @@
+namespace Sharp.Tests.Data;
+
+import Sharp.Data.Database;
+import Sharp.Data.MigrateOptions;
+import Sharp.Data.Migration;
+import Sharp.Data.Migrations;
+import Sharp.Data.SystemMySqlDatabase;
+import Sharp.Data.SystemPostgresDatabase;
+import Sharp.Data.SystemSqliteDatabase;
+import Sharp.System.Environment;
+import Sharp.System.SystemEnvironment;
+import Sharp.Testing.Expect;
+import Sharp.Testing.FakeConsole;
+import Sharp.Testing.Test;
+import Sharp.Tests.Data.Orders.AddTotal;
+import Sharp.Tests.Data.Orders.Breaks;
+import Sharp.Tests.Data.Orders.CreateOrders;
+import Sharp.Tests.Data.Orders.CreateOrdersAgain;
+
+module : Sharp.Tests.Data
+{
+    singleton Environment = SystemEnvironment;
+    singleton SystemSqliteDatabase = new SystemSqliteDatabase(":memory:");
+    singleton SystemPostgresDatabase(Environment environment) = new SystemPostgresDatabase(
+        Servers.part(environment.variable("SHARP_TEST_POSTGRES"), 0),
+        Servers.part(environment.variable("SHARP_TEST_POSTGRES"), 1),
+        Servers.part(environment.variable("SHARP_TEST_POSTGRES"), 2),
+    );
+    singleton SystemMySqlDatabase(Environment environment) = new SystemMySqlDatabase(
+        Servers.part(environment.variable("SHARP_TEST_MYSQL"), 0),
+        Servers.part(environment.variable("SHARP_TEST_MYSQL"), 1),
+        Servers.part(environment.variable("SHARP_TEST_MYSQL"), 2),
+    );
+}
+
+// Each runs on SQLite, and on PostgreSQL and MySQL where the environment names them.
+public synchronized final class ServerMigrationsTests
+{
+    private FakeConsole console = new FakeConsole();
+
+    public ServerMigrationsTests(
+        private Environment environment,
+        private SystemSqliteDatabase sqlite,
+        private SystemPostgresDatabase postgres,
+        private SystemMySqlDatabase mysql,
+    ) {}
+
+    [Test]
+    public async void eachPendingMigrationIsAppliedOnceInListOrder()
+    {
+        for (const database of await this.databases("applied")) {
+            const first = await this.migrate(database, [new CreateOrders(), new AddTotal()]);
+            const applied = this.console.written;
+            const again = await this.migrate(database, [new CreateOrders(), new AddTotal()]);
+
+            Expect.that([first, again] == [0, 0]);
+            Expect.that(applied == ["Applied 2026_12_11_create_orders.\n", "Applied 2026_12_11_add_total.\n"]);
+            Expect.that(this.console.written == []);
+            Expect.that(this.console.writtenErrors == []);
+        }
+    }
+
+    [Test]
+    public async void aMigrationThatThrowsStopsTheRunAndIsNotRecorded()
+    {
+        for (const database of await this.databases("breaks")) {
+            await this.migrate(database, [new CreateOrders(), new AddTotal()]);
+
+            const code = await this.migrate(database, [new CreateOrders(), new AddTotal(), new Breaks()]);
+            const recorded = await database.query("SELECT id FROM sharp_migrations ORDER BY id");
+
+            Expect.that(code == 1);
+            Expect.that(this.console.written == []);
+            Expect.that(this.console.writtenErrors == ["no way\n"]);
+            Expect.that(recorded.map(row => row.get("id")) == ["2026_12_11_add_total", "2026_12_11_create_orders"]);
+        }
+    }
+
+    [Test]
+    public async void sqliteRollsBackTheTableAThrowingMigrationMade()
+    {
+        await this.migrate(this.sqlite, [new CreateOrders(), new Breaks()]);
+
+        Expect.that(await this.sqlite.scalar("SELECT COUNT(*) FROM sqlite_master WHERE name = 'broken'") == 0);
+    }
+
+    [Test]
+    public async void aListThatHoldsOneIdTwiceIsRefusedBeforeItMakesAnyTable()
+    {
+        for (const database of await this.databases("twice")) {
+            const code = await this.migrate(database, [new CreateOrders(), new CreateOrdersAgain()]);
+            string refused = "";
+            try {
+                await database.query("SELECT id FROM orders");
+            } catch (PDOException failure) {
+                refused = "no orders table";
+            }
+
+            Expect.that(code == 1);
+            Expect.that(this.console.written == []);
+            Expect.that(this.console.writtenErrors == ["Two migrations have the id 2026_12_11_create_orders.\n"]);
+            Expect.that(refused == "no orders table");
+        }
+    }
+
+    // Runs `list` with a console of its own and gives the exit code.
+    private async int migrate(Database database, List<Migration> list)
+    {
+        this.console = new FakeConsole();
+
+        return (await new Migrations(database, this.console, list).migrate(new MigrateOptions())).code;
+    }
+
+    private async List<Database> databases(string name)
+    {
+        List<Database> found = [this.sqlite];
+        if (this.environment.variable("SHARP_TEST_POSTGRES") != null) {
+            await Servers.isolate(this.postgres, name);
+            found.add(this.postgres);
+        }
+        if (this.environment.variable("SHARP_TEST_MYSQL") != null) {
+            await Servers.isolate(this.mysql, name);
+            found.add(this.mysql);
+        }
+
+        return found;
+    }
+}

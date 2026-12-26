@@ -1,0 +1,80 @@
+namespace Sharp.Tests.Jobs;
+
+import Sharp.Time.Clock;
+
+// What the listeners of these tests' jobs do. A test sets `whenRun`, which each job calls as it runs.
+public class Courier
+{
+    public static string body { get; set; } = "";
+
+    public static List<string> steps { get; set; } = [];
+
+    public static bool secondFails { get; set; } = false;
+
+    public static int ticks { get; set; } = 0;
+
+    public static List<int> booked { get; set; } = [];
+
+    public static Function<void() uses Clock>? whenRun { get; set; } = null;
+
+    public void book(Stop e) on Stop
+    {
+        Courier.booked.add(e.orderId);
+        Courier.ran();
+    }
+
+    public void refuseOnce(Once e) on Once
+    {
+        Courier.ran();
+
+        throw new IOException("no courier");
+    }
+
+    public void refuseInvoice(InvoiceDue e) on InvoiceDue
+    {
+        Courier.ran();
+
+        throw new IOException(`no courier for ${e.orderId}`);
+    }
+
+    public void refuseShipment(Shipped e) on Shipped
+    {
+        throw new IOException(`no courier for ${e.orderId}`);
+    }
+
+    public void tick(Tick e) on Tick
+    {
+        Courier.ticks += 1;
+    }
+
+    public void read(Report e) on Report
+    {
+        Courier.body = e.body;
+    }
+
+    public void first(First e) on First
+    {
+        Courier.steps.add("first");
+    }
+
+    public void second(Second e) on Second
+    {
+        if (Courier.secondFails) {
+            throw new IOException("the second step failed");
+        }
+        Courier.steps.add("second");
+    }
+
+    public void third(Third e) on Third
+    {
+        Courier.steps.add("third");
+    }
+
+    private static void ran()
+    {
+        const run = Courier.whenRun;
+        if (run != null) {
+            run();
+        }
+    }
+}

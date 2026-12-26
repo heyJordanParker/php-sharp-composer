@@ -1,0 +1,61 @@
+namespace Sharp.Tests.Testing;
+
+import Sharp.Testing.Expect;
+import Sharp.Testing.FakeRateLimits;
+import Sharp.Testing.Test;
+import Sharp.Time.Duration;
+import Sharp.Time.Instant;
+
+public final class FakeRateLimitsTests
+{
+    private FakeRateLimits limits = new FakeRateLimits(new Instant(1_000_000));
+
+    [Test]
+    public void aTakeOfNoPermitSpendsNoneAndSaysTheWaitOfASpentKey()
+    {
+        List<string> seen = [];
+        for (const count of [0, 1, 0, 1, 0, 1]) {
+            seen.add(this.take(count));
+        }
+        this.limits.advance(Duration.ofSeconds(20));
+
+        Expect.that(seen == ["go", "go", "go", "go", "60s", "60s"]);
+        Expect.that(this.take(0) == "40s");
+    }
+
+    [Test]
+    public void aResetKeyHasItsPermitsAgain()
+    {
+        this.take(2);
+        const spent = this.take(1);
+
+        this.limits.reset("signin");
+
+        Expect.that(spent == "60s");
+        Expect.that([this.take(1), this.take(1), this.take(1)] == ["go", "go", "60s"]);
+    }
+
+    [Test]
+    public void aPermitCountOutsideThePermitsIsRefused()
+    {
+        const negative =
+            Expect.throws<ArgumentException>(() => {
+                this.take(-1);
+            });
+        const over =
+            Expect.throws<ArgumentException>(() => {
+                this.take(3);
+            });
+
+        Expect.that(negative.getMessage() == "RateLimits.take: permitCount is -1, and it must be from 0 to permits, 2");
+        Expect.that(over.getMessage() == "RateLimits.take: permitCount is 3, and it must be from 0 to permits, 2");
+    }
+
+    // Takes `count` of the key's 2 permits a minute: "go", or the seconds to wait.
+    private string take(int count)
+    {
+        const wait = this.limits.take("signin", 2, Duration.ofMinutes(1), count);
+
+        return wait == null ? "go" : `${wait.seconds}s`;
+    }
+}

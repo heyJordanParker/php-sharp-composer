@@ -1,0 +1,96 @@
+namespace Sharp.Tests.IO;
+
+import Sharp.Encoding.Compression;
+import Sharp.Encoding.Hex;
+import Sharp.Encoding.Serialized;
+import Sharp.IO.Files;
+import Sharp.IO.SystemFiles;
+import Sharp.System.Environment;
+import Sharp.System.SystemEnvironment;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+import Sharp.Text.Regex;
+
+module : Sharp.Tests.IO
+{
+    singleton Files = SystemFiles;
+    singleton Environment = SystemEnvironment;
+}
+
+public final class FailureTests
+{
+    public FailureTests(
+        private Files files,
+        private Environment environment,
+    ) {}
+
+    [Test]
+    public async void aFailureIsAnErrOrAnExceptionUnderAnErrorHandlerThatThrows()
+    {
+        const folder = `${global.sys_get_temp_dir()}/sharp-quiet-${global.getmypid()}`;
+        const file = `${folder}/file`;
+        global.mkdir(folder);
+        global.touch(file);
+        global.set_error_handler((int level, string message) => {
+            throw new RuntimeException(message);
+        });
+
+        const pattern = Regex.parse("([").ok();
+        const compressed =
+            Expect.throws<ArgumentException>(() => {
+                Compression.uncompress("nope".toBytes());
+            });
+        const hex = Hex.decode("abc").ok();
+        const serialized = Serialized.decode("not serialized").ok();
+        List<string> refused = [];
+        try {
+            await this.files.copy(`${folder}/missing`, `${folder}/copy`);
+        } catch (IOException e) {
+            refused.add(e.getMessage());
+        }
+        try {
+            await this.files.move(`${folder}/missing`, `${folder}/moved`);
+        } catch (IOException e) {
+            refused.add(e.getMessage());
+        }
+        try {
+            await this.files.createDirectory(`${file}/below`);
+        } catch (IOException e) {
+            refused.add(e.getMessage());
+        }
+        try {
+            await this.files.deleteDirectory(`${folder}/missing`);
+        } catch (IOException e) {
+            refused.add(e.getMessage());
+        }
+        try {
+            await this.files.write(`${folder}/missing/file`, "text");
+        } catch (IOException e) {
+            refused.add(e.getMessage());
+        }
+        try {
+            this.environment.changeDirectory(`${folder}/missing`);
+        } catch (IOException e) {
+            refused.add(e.getMessage());
+        }
+
+        global.restore_error_handler();
+        global.unlink(file);
+        global.rmdir(folder);
+
+        Expect.that(pattern == null);
+        Expect.that(hex == null);
+        Expect.that(serialized == null);
+        Expect.that(compressed.getMessage() == "Compression.uncompress: the data is not zlib-compressed");
+        Expect.that(
+            refused == [
+                `Files.copy: "${folder}/missing" cannot be copied to "${folder}/copy"`,
+                `Files.move: "${folder}/missing" cannot be moved to "${folder}/moved"`,
+                `Files.createDirectory: "${file}/below" cannot be created`,
+                `Files.deleteDirectory: "${folder}/missing" cannot be deleted`,
+                `Files.write: "${folder}/missing/file" cannot be written`,
+                `Environment.changeDirectory: the directory "${folder}/missing" cannot be entered`,
+            ],
+        );
+    }
+}

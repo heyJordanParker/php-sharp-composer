@@ -1,0 +1,11 @@
+namespace Sharp.Tests.Net;
+
+import Sharp.Net.HttpContext;
+
+public class ServedWeb
+{
+    public void main(HttpContext context)
+    {
+        context.response.write("served");
+    }
+}

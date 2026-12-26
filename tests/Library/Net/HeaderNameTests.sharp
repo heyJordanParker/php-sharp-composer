@@ -1,0 +1,42 @@
+namespace Sharp.Tests.Net;
+
+import Sharp.Net.HttpMethod;
+import Sharp.Net.HttpRequest;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+import Sharp.Testing.TestServer;
+
+public final class HeaderNameTests
+{
+    [Test]
+    public void aRequestHoldsEachHeaderNameLowercaseSoOneLookupReadsEveryRequest()
+    {
+        const request = HeaderNameTests.asking();
+
+        List<string> held = [];
+        for (const [name, value] of request.headers) {
+            held.add(`${name}: ${value}`);
+        }
+
+        Expect.that(held == ["accept-language: fr", "cookie: visitor=ada"]);
+        Expect.that(request.headers["Accept-Language"] == "fr");
+        Expect.that(request.cookies["visitor"] == "ada");
+        Expect.that(new TestServer<CultureWeb>().send(request).body.toText() == "fr");
+    }
+
+    [Test]
+    public void twoHeaderNamesThatDifferOnlyInCaseAreRefused()
+    {
+        const refused =
+            Expect.throws<ArgumentException>(() => {
+                new HttpRequest(HttpMethod.Get, "/", ["Accept": "a", "accept": "b"]);
+            });
+
+        Expect.that(refused.getMessage() == "HttpRequest: the headers `Accept` and `accept` differ only in case");
+    }
+
+    private static HttpRequest asking() => new HttpRequest(HttpMethod.Get, "/", [
+            "Accept-Language": "fr",
+            "Cookie": "visitor=ada",
+        ]);
+}

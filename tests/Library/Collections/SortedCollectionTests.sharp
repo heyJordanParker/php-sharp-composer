@@ -1,0 +1,103 @@
+namespace Sharp.Tests.Collections;
+
+import Sharp.Collections.SortedMap;
+import Sharp.Collections.SortedSet;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class SortedCollectionTests
+{
+    [Test]
+    public void theFirstAndTheLastOfAnEmptySortedMapThrow()
+    {
+        const map = new SortedMap<int, int>();
+
+        const first =
+            Expect.throws<InvalidOperationException>(() => {
+                map.first();
+            });
+        const last =
+            Expect.throws<InvalidOperationException>(() => {
+                map.last();
+            });
+
+        Expect.that(first.getMessage() == "The map is empty.");
+        Expect.that(last.getMessage() == "The map is empty.");
+    }
+
+    [Test]
+    public void theFirstAndTheLastOfAnEmptySortedSetThrow()
+    {
+        const set = new SortedSet<int>();
+
+        const first =
+            Expect.throws<InvalidOperationException>(() => {
+                set.first();
+            });
+        const last =
+            Expect.throws<InvalidOperationException>(() => {
+                set.last();
+            });
+
+        Expect.that(first.getMessage() == "The set is empty.");
+        Expect.that(last.getMessage() == "The set is empty.");
+    }
+
+    [Test]
+    public void twoKeysTheOrderPutsAtZeroAreOneKeyOfAMapWhichKeepsTheFirstKeyAndTheLatestValue()
+    {
+        const map = new SortedMap<string, int>((string a, string b) => global.strcasecmp(a, b));
+
+        map.set("Ann", 1);
+        map.set("ANN", 2);
+
+        Expect.that(map.keys() == ["Ann"]);
+        Expect.that(map.values() == [2]);
+    }
+
+    [Test]
+    public void twoElementsTheOrderPutsAtZeroAreOneElementOfASet()
+    {
+        const set = new SortedSet<string>((string a, string b) => global.strcasecmp(a, b));
+
+        Expect.that(set.add("Ann"));
+        Expect.that(!set.add("ANN"));
+        Expect.that(set.toList() == ["Ann"]);
+    }
+
+    [Test]
+    public void floorAndCeilingGiveAHeldKeyItselfAndNullPastTheEnds()
+    {
+        const map = new SortedMap<int, int>();
+        const set = new SortedSet<int>();
+        for (const key of [10, 20, 30]) {
+            map.set(key, key);
+            set.add(key);
+        }
+
+        Expect.that(map.floor(20) == 20);
+        Expect.that(map.ceiling(20) == 20);
+        Expect.that(map.floor(9) == null);
+        Expect.that(map.ceiling(31) == null);
+        Expect.that(set.floor(20) == 20);
+        Expect.that(set.ceiling(20) == 20);
+        Expect.that(set.floor(9) == null);
+        Expect.that(set.ceiling(31) == null);
+    }
+
+    [Test]
+    public void aRangeHoldsItsStartAndLeavesItsEndOut()
+    {
+        const map = new SortedMap<int, int>();
+        const set = new SortedSet<int>();
+        for (const key of [10, 20, 30]) {
+            map.set(key, key);
+            set.add(key);
+        }
+
+        Expect.that(map.range(10, 30).keys() == [10, 20]);
+        Expect.that(set.range(10, 30).toList() == [10, 20]);
+        Expect.that(map.range(30, 10).keys().isEmpty());
+        Expect.that(set.range(30, 10).toList().isEmpty());
+    }
+}

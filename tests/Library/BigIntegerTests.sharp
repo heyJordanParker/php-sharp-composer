@@ -1,0 +1,107 @@
+namespace Sharp.Tests;
+
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class BigIntegerTests
+{
+    [Test]
+    public void anIntegerGoesOnPastTheLargestInt()
+    {
+        const past = BigIntegerTests.big("9223372036854775807") + BigInteger.of(1);
+
+        Expect.that(past.toString() == "9223372036854775808");
+        Expect.that(past.toIntOrNull() == null);
+        Expect.that(BigIntegerTests.big("-9223372036854775808").toIntOrNull() == global.PHP_INT_MIN);
+        Expect.that(BigIntegerTests.big("-9223372036854775809").toIntOrNull() == null);
+    }
+
+    [Test]
+    public void divisionAndRemainderRoundTowardZero()
+    {
+        Expect.that(BigIntegerTests.arithmetic("-7", "2") == ["-5", "-9", "-14", "-3", "-1"]);
+        Expect.that(
+            BigIntegerTests.arithmetic("100000000000000000000", "3") == [
+                "100000000000000000003",
+                "99999999999999999997",
+                "300000000000000000000",
+                "33333333333333333333",
+                "1",
+            ],
+        );
+        Expect.throws<DivisionByZeroError>(() => {
+            BigIntegerTests.arithmetic("1", "0");
+        });
+    }
+
+    [Test]
+    public void integersAreOrderedAndEqualByTheNumber()
+    {
+        const ten = BigIntegerTests.big("10");
+        const nine = BigIntegerTests.big("9");
+
+        Expect.that((ten <=> nine) == 1);
+        Expect.that(ten > nine);
+        Expect.that(ten != nine);
+        Expect.that(BigIntegerTests.big("-5") == BigIntegerTests.big("-5"));
+        Expect.that((BigIntegerTests.big("-5") <=> BigIntegerTests.big("-5")) == 0);
+    }
+
+    [Test]
+    public void powRefusesANegativeExponent()
+    {
+        Expect.that(BigIntegerTests.big("2").pow(100).toString() == "1267650600228229401496703205376");
+        Expect.that(BigIntegerTests.big("-3").pow(3).toString() == "-27");
+        Expect.that(BigIntegerTests.big("5").pow(0).toString() == "1");
+        const refused =
+            Expect.throws<OverflowException>(() => {
+                BigIntegerTests.big("2").pow(-1);
+            });
+        Expect.that(
+            refused.getMessage()
+            == "BigInteger.pow: -1 is a negative exponent, and an integer raised to it is no integer",
+        );
+    }
+
+    [Test]
+    public void toStringWritesEveryBaseFrom2To36()
+    {
+        Expect.that(BigIntegerTests.big("255").toString(16) == "ff");
+        Expect.that(BigIntegerTests.big("-255").toString(2) == "-11111111");
+        Expect.that(BigIntegerTests.big("0").toString(7) == "0");
+        Expect.that(BigIntegerTests.big("18446744073709551616").toString(16) == "10000000000000000");
+        Expect.that(BigIntegerTests.big("35").toString(36) == "z");
+        Expect.that(BigIntegerTests.big("-12").toString(10) == "-12");
+        const refused =
+            Expect.throws<ArgumentException>(() => {
+                BigIntegerTests.big("1").toString(37);
+            });
+        Expect.that(refused.getMessage() == "BigInteger.toString takes a base from 2 to 36, and 37 is not one.");
+    }
+
+    [Test]
+    public void parseReadsASignedIntegerAndNothingElse()
+    {
+        List<string> read = [];
+        for (const text of ["007", "-0", "+12", "1.0", "", "0x1f"]) {
+            read.add(BigInteger.parse(text).ok()?.toString() ?? "-");
+        }
+        const refused =
+            Expect.throws<InvalidOperationException>(() => {
+                BigIntegerTests.big("x");
+            });
+
+        Expect.that(read == ["7", "0", "12", "-", "-", "-"]);
+        Expect.that(refused.getMessage() == "BigInteger.parse: \"x\" is not an integer, such as \"-12\"");
+    }
+
+    private static BigInteger big(string text) => BigInteger.parse(text).unwrap();
+
+    private static List<string> arithmetic(string a, string b)
+    {
+        const x = BigIntegerTests.big(a);
+        const y = BigIntegerTests.big(b);
+
+        return [(x + y).toString(), (x - y).toString(), (x * y).toString(), (x / y).toString(), (x % y).toString()];
+    }
+}

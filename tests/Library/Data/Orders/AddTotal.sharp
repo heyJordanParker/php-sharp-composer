@@ -1,0 +1,16 @@
+namespace Sharp.Tests.Data.Orders;
+
+import Sharp.Data.Migration;
+import Sharp.Data.MigrationBuilder;
+
+public class AddTotal : Migration
+{
+    public override string id => "2026_12_11_add_total";
+
+    public override void up(MigrationBuilder schema)
+    {
+        schema.sql("ALTER TABLE orders ADD COLUMN total INTEGER");
+    }
+
+    public override void down(MigrationBuilder schema) {}
+}

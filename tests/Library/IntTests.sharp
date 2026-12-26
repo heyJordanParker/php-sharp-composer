@@ -1,0 +1,88 @@
+namespace Sharp.Tests;
+
+import Sharp.Encoding.Hex;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class IntTests
+{
+    [Test]
+    public void parseReadsDigitsOfARadixFrom2To36InEitherCase()
+    {
+        Expect.that(Int.parse("fF", 16).ok() == 255);
+        Expect.that(Int.parse("Zz", 36).ok() == 1295);
+        Expect.that(Int.parse("101", 2).ok() == 5);
+    }
+
+    [Test]
+    public void parseReadsIntMin()
+    {
+        Expect.that(Int.parse("-9223372036854775808").ok() == Int.MIN);
+    }
+
+    [Test]
+    public void parseSaysWhyATextWritesNoInt()
+    {
+        Expect.that(
+            IntTests.refusal("9223372036854775808", 10)
+            == "Int.parse: \"9223372036854775808\" is out of range for an int",
+        );
+        Expect.that(
+            IntTests.refusal(" 7", 10) == "Int.parse: \" 7\" is not an int: remove its spaces with trim() first",
+        );
+        Expect.that(IntTests.refusal("2", 2) == "Int.parse: \"2\" is not an int in base 2");
+    }
+
+    [Test]
+    public void parseThrowsForARadixOutside2To36()
+    {
+        for (const radix of [1, 37]) {
+            const refused =
+                Expect.throws<ValueError>(() => {
+                    Int.parse("1", radix).ok();
+                });
+
+            Expect.that(refused.getMessage() == `Int.parse takes a base from 2 to 36, and ${radix} is not one.`);
+        }
+    }
+
+    [Test]
+    public void toBytesWritesTheEightBytesOfAByteOrderAndBigByDefault()
+    {
+        Expect.that(Hex.encode(258.toBytes()) == "0000000000000102");
+        Expect.that(Hex.encode(258.toBytes(ByteOrder.Big)) == "0000000000000102");
+        Expect.that(Hex.encode(258.toBytes(ByteOrder.Little)) == "0201000000000000");
+        Expect.that(Hex.encode((-1).toBytes()) == "ffffffffffffffff");
+        Expect.that(Hex.encode(Int.MIN.toBytes()) == "8000000000000000");
+        Expect.that(Hex.encode(Int.MAX.toBytes(ByteOrder.Little)) == "ffffffffffffff7f");
+    }
+
+    [Test]
+    public void fromBytesReadsEightBytesBackAndRefusesAnyOtherLength()
+    {
+        for (const value of [0, 258, -1, -258, Int.MAX, Int.MIN]) {
+            for (const order of [ByteOrder.Big, ByteOrder.Little]) {
+                Expect.that(Int.fromBytes(value.toBytes(order), order) == value);
+            }
+        }
+        Expect.that(Int.fromBytes(Hex.decode("0000000000000102").unwrap()) == 258);
+        for (const hex of ["", "01", "000000000000000000"]) {
+            const refused =
+                Expect.throws<ArgumentException>(() => {
+                    Int.fromBytes(Hex.decode(hex).unwrap());
+                });
+            Expect.that(
+                refused.getMessage() == `Int.fromBytes: an int is 8 bytes, and the bytes hold ${hex.length() / 2}`,
+            );
+        }
+    }
+
+    private static string? refusal(string text, int radix)
+    {
+        if (Int.parse(text, radix) is Result.Err(ParseError error)) {
+            return error.message;
+        }
+
+        return null;
+    }
+}

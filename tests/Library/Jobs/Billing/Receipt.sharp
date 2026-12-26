@@ -1,0 +1,13 @@
+namespace Sharp.Tests.Jobs.Billing;
+
+public class Receipt
+{
+    private int issued = 0;
+
+    public int next()
+    {
+        this.issued += 1;
+
+        return this.issued;
+    }
+}

@@ -1,0 +1,16 @@
+namespace Sharp.Tests.Data.Orders;
+
+import Sharp.Data.Migration;
+import Sharp.Data.MigrationBuilder;
+
+public class CreateOrders : Migration
+{
+    public override string id => "2026_12_11_create_orders";
+
+    public override void up(MigrationBuilder schema)
+    {
+        schema.sql("CREATE TABLE orders (id INTEGER PRIMARY KEY)");
+    }
+
+    public override void down(MigrationBuilder schema) {}
+}

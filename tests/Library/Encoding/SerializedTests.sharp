@@ -1,0 +1,62 @@
+namespace Sharp.Tests.Encoding;
+
+import Sharp.Encoding.Serialized;
+import Sharp.Interop.PhpLiteral;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class SerializedTests
+{
+    [Test]
+    public void decodeTakesAnAllowedClassByItsPhpSharpName()
+    {
+        const decoded =
+            Serialized.decode("O:26:\"Sharp\\Tests\\Encoding\\Crate\":0:{}", ["Sharp.Tests.Encoding.Crate"]);
+
+        Expect.that(decoded.ok() is Crate);
+    }
+
+    [Test]
+    public void decodeGivesAStoredNullAsOk()
+    {
+        Expect.that(SerializedTests.kind("N;") == "Ok null");
+    }
+
+    [Test]
+    public void encodeAndDecodeWriteAndReadPhpsSerializedText()
+    {
+        const text = "a:1:{s:1:\"a\";i:1;}";
+
+        Expect.that(Serialized.encode(Serialized.decode(text).ok()) == text);
+        Expect.that(Serialized.encode(null) == "N;");
+        Expect.that(global.serialize(Serialized.decode("b:0;").ok()) == "b:0;");
+        Expect.that(SerializedTests.kind("nope") == "Err");
+        Expect.that(SerializedTests.kind("i:1;junk") == "Err");
+    }
+
+    [Test]
+    public void decodeBuildsOnlyTheClassesItAllows()
+    {
+        const text = "O:8:\"stdClass\":0:{}";
+        const refused = Serialized.decode(text).ok();
+        const allowed = Serialized.decode(text, ["stdClass"]).ok();
+
+        Expect.that(global.get_debug_type(refused) == "__PHP_Incomplete_Class");
+        Expect.that(global.get_debug_type(allowed) == "stdClass");
+    }
+
+    [Test]
+    public void phpLiteralWritesAValueAsPhpCode()
+    {
+        Map<int|string, Any?> mixed = [0: 1, "a": true];
+        Map<string, Any> nested = ["tea": 2, "rows": [["id": "a"]]];
+
+        Expect.that(PhpLiteral.of(mixed) == "array (\n  0 => 1,\n  'a' => true,\n)");
+        Expect.that(PhpLiteral.of(["tea": 2, "rows": [["id": "a"]]]) == global.var_export(nested, true));
+    }
+
+    private static string kind(string text) => match (Serialized.decode(text)) {
+            Result.Ok(Any? value) => value == null ? "Ok null" : "Ok",
+            Result.Err(Any error) => "Err",
+        };
+}

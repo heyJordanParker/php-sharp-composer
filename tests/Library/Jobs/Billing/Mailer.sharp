@@ -1,0 +1,13 @@
+namespace Sharp.Tests.Jobs.Billing;
+
+public class Mailer
+{
+    public Mailer(
+        private Receipt receipt,
+    ) {}
+
+    public void send(Billed e) on Billed
+    {
+        Written.lines.add(`mailer ${e.orderId} ${e.note} receipt ${this.receipt.next()}`);
+    }
+}

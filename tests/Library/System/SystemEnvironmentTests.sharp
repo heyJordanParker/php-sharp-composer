@@ -1,0 +1,72 @@
+namespace Sharp.Tests.System;
+
+import Sharp.System.Environment;
+import Sharp.System.SystemEnvironment;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+module : Sharp.Tests.System
+{
+    singleton Environment = SystemEnvironment;
+}
+
+public final class SystemEnvironmentTests
+{
+    public SystemEnvironmentTests(
+        private Environment environment,
+    ) {}
+
+    [Test]
+    public void aVariableReadsOneAtATimeAllAtOnceAndAsOneThatMustBeSet()
+    {
+        this.environment.setVariable("SHARP_REGION", "eu-west-1");
+
+        Expect.that(this.environment.variable("SHARP_REGION") == "eu-west-1");
+        Expect.that(this.environment.variable("SHARP_UNSET_REGION") == null);
+        Expect.that(this.environment.variables().get("SHARP_REGION") == "eu-west-1");
+        Expect.that(this.environment.require("SHARP_REGION") == "eu-west-1");
+        Expect.that(global.getenv("SHARP_REGION") == "eu-west-1");
+    }
+
+    [Test]
+    public void changingTheDirectoryMovesTheProcessAndAMissingOneIsRefused()
+    {
+        const start = this.environment.currentDirectory();
+        const folder = global.realpath(global.sys_get_temp_dir()) as string ?? "";
+
+        this.environment.changeDirectory(folder);
+        const moved = this.environment.currentDirectory();
+        const process = global.getcwd();
+        this.environment.changeDirectory(start);
+        const refused =
+            Expect.throws<IOException>(() => {
+                this.environment.changeDirectory(`${folder}/sharp-missing`);
+            });
+
+        Expect.that(start == this.environment.currentDirectory());
+        Expect.that(moved == folder);
+        Expect.that(process == folder);
+        Expect.that(
+            refused.getMessage()
+            == `Environment.changeDirectory: the directory "${folder}/sharp-missing" cannot be entered`,
+        );
+    }
+
+    [Test]
+    public void aVariableNameWithAnEqualsAndAnUnsetRequiredVariableAreRefused()
+    {
+        const name =
+            Expect.throws<ValueError>(() => {
+                this.environment.setVariable("SHARP=BROKEN", "x");
+            });
+        const unset =
+            Expect.throws<ValueError>(() => {
+                this.environment.require("SHARP_UNSET_REGION");
+            });
+
+        Expect.that(name.getMessage() == "Environment.setVariable: the name \"SHARP=BROKEN\" holds \"=\" or is empty");
+        Expect.that(
+            unset.getMessage() == "Environment.require: the environment variable \"SHARP_UNSET_REGION\" is not set",
+        );
+    }
+}

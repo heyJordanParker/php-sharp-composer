@@ -1,0 +1,66 @@
+namespace Sharp.Tests.Collections;
+
+import Sharp.Collections.PriorityQueue;
+import Sharp.Collections.SortedMap;
+import Sharp.Collections.SortedSet;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+// A read, an enqueue and a dequeue compare about log n of 1024 entries, so at most 30 of them.
+public final class ComparisonCountTests
+{
+    private int compared = 0;
+
+    [Test]
+    public void aReadOfASortedMapComparesLogNTimes()
+    {
+        const map = new SortedMap<int, int>((int a, int b) => this.counting(a, b));
+        for (let key = 0; key < 1024; key++) {
+            map.set(key, key);
+        }
+
+        this.compared = 0;
+        Expect.that(map.get(700) == 700);
+
+        Expect.that(this.compared > 0 && this.compared <= 30);
+    }
+
+    [Test]
+    public void aReadOfASortedSetComparesLogNTimes()
+    {
+        const set = new SortedSet<int>((int a, int b) => this.counting(a, b));
+        for (let key = 0; key < 1024; key++) {
+            set.add(key);
+        }
+
+        this.compared = 0;
+        Expect.that(set.contains(700));
+
+        Expect.that(this.compared > 0 && this.compared <= 30);
+    }
+
+    [Test]
+    public void anEnqueueAndADequeueOfAPriorityQueueCompareLogNTimes()
+    {
+        const queue = new PriorityQueue<int, int>((int a, int b) => this.counting(a, b));
+        for (let key = 0; key < 1024; key++) {
+            queue.enqueue(key, key);
+        }
+
+        this.compared = 0;
+        queue.enqueue(-1, -1);
+        const enqueued = this.compared;
+        this.compared = 0;
+        queue.dequeue();
+
+        Expect.that(enqueued > 0 && enqueued <= 30);
+        Expect.that(this.compared > 0 && this.compared <= 30);
+    }
+
+    private int counting(int a, int b)
+    {
+        this.compared++;
+
+        return a <=> b;
+    }
+}
