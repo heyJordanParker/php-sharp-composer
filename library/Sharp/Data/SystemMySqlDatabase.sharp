@@ -31,6 +31,9 @@ public effect class SystemMySqlDatabase : Database, Disposable
     public override async List<Map<string, Any?>> query(string sql, List<Any?> parameters = []) =>
         await this.inTurn(this.database.query(sql, parameters));
 
+    internal override async List<List<Any?>> rows(string sql, List<Any?> parameters) =>
+        await this.inTurn(this.database.rows(sql, parameters));
+
     public override async Map<string, Any?>? queryFirst(string sql, List<Any?> parameters = []) =>
         await this.inTurn(this.database.queryFirst(sql, parameters));
 

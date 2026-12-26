@@ -17,6 +17,10 @@ public effect abstract class Database
 
     public abstract async List<Map<string, Any?>> query(string sql, List<Any?> parameters = []);
 
+    /// The rows of `query`, each column by its place in the statement, as `DbContext` reads them.
+    internal virtual async List<List<Any?>> rows(string sql, List<Any?> parameters) =>
+        (await this.query(sql, parameters)).map(row => row.values());
+
     public abstract async Map<string, Any?>? queryFirst(string sql, List<Any?> parameters = []);
 
     public abstract async Any? scalar(string sql, List<Any?> parameters = []);

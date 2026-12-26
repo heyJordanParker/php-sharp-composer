@@ -25,6 +25,9 @@ internal class DriverConnection
     public async List<Map<string, Any?>> query(string sql, List<Any?> parameters) =>
         await this.statement("query", sql, parameters) as List<Map<string, Any?>> ?? [];
 
+    public async List<List<Any?>> rows(string sql, List<Any?> parameters) =>
+        await this.statement("rows", sql, parameters) as List<List<Any?>> ?? [];
+
     public async Map<string, Any?>? queryFirst(string sql, List<Any?> parameters) =>
         await this.statement("first", sql, parameters) as Map<string, Any?>;
 

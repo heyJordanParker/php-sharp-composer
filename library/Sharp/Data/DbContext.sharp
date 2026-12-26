@@ -229,8 +229,8 @@ public class DbContext
         const writer = this.writer(query);
         const sql = query.select(model.columnNames().join(", "), model, writer);
         List<T> loaded = [];
-        for (const row of await this.database.query(sql, writer.values())) {
-            loaded.add(this.entityOf(model, type, row.values(), writer.dialect));
+        for (const row of await this.database.rows(sql, writer.values())) {
+            loaded.add(this.entityOf(model, type, row, writer.dialect));
         }
 
         return loaded;
