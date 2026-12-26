@@ -2,6 +2,8 @@ namespace Sharp.Data;
 
 internal final class EntityModel
 {
+    private static Map<string, EntityModel> built = [:];
+
     internal EntityModel(
         internal Class<Object> type { get; },
         internal string table { get; },
@@ -9,7 +11,26 @@ internal final class EntityModel
         internal List<EntityColumn> keys { get; },
         internal List<EntityRelation> relations { get; },
         internal List<EntityList> lists { get; },
-    ) {}
+        /// The row function the build wrote, as `Class::method`.
+        private string read,
+        /// Whether the row an object was read from still says, at a later save, what the object held then.
+        internal bool keepsRow { get; },
+    ) {
+        this.keyPlaces = columns.map(column => column.isKey);
+        this.isPlain = !columns.any(column => !column.isPlain);
+    }
+
+    /// Which of `columns` are the key, by place.
+    internal List<bool> keyPlaces { get; }
+
+    /// Whether each value of a row is its property's value as it arrives.
+    internal bool isPlain { get; }
+
+    /// An object of the class, from the value of each column, by its place.
+    internal Object make(List<Any?> values) =>
+        global.call_user_func(this.read, values) as Object ?? throw new InvalidOperationException(
+            "A row function made no object.",
+        );
 
     internal EntityColumn key => this.keys[0];
 
@@ -22,6 +43,10 @@ internal final class EntityModel
     /// lists, since code outside Sharp.Data creates no object of it.
     internal static EntityModel mappingOf(Class<Object> type)
     {
+        const known = EntityModel.built.get(type.name());
+        if (known != null) {
+            return known;
+        }
         const written = global.str_replace(".", "\\", type.name());
         if (!global.method_exists(written, "__sharpMapping")) {
             throw new ArgumentException(`${type.name()} has no [Table]. Name its table: [Table("...")].`);
@@ -60,14 +85,20 @@ internal final class EntityModel
             lists.add(new EntityList(property, EntityModel.classOf(list[2]), EntityModel.text(list[3])));
         }
 
-        return new EntityModel(
-            type,
-            EntityModel.text(mapping[0]),
-            columns,
-            keys.isEmpty() ? throw new ArgumentException(`${type.name()} has no key. Mark it: [Key].`) : keys,
-            relations,
-            lists,
-        );
+        const model =
+            new EntityModel(
+                type,
+                EntityModel.text(mapping[0]),
+                columns,
+                keys.isEmpty() ? throw new ArgumentException(`${type.name()} has no key. Mark it: [Key].`) : keys,
+                relations,
+                lists,
+                global.sprintf("%s::__sharpRow", written),
+                mapping[5] == true,
+            );
+        EntityModel.built.set(type.name(), model);
+
+        return model;
     }
 
     private static EntityColumn columnOf(Any? item)

@@ -10,7 +10,21 @@ internal final class EntityColumn
         internal bool isJson { get; },
         internal List<ColumnField> fields { get; },
         internal List<ColumnCase> cases { get; },
-    ) {}
+    ) {
+        const bare = type.isNullable() ? type.nonNullable() : type;
+        this.width = this.columnNames().count();
+        this.isPlain =
+            !isJson
+            && fields.isEmpty()
+            && cases.isEmpty()
+            && (bare == typeof(int) || bare == typeof(float) || bare == typeof(string));
+    }
+
+    /// How many columns of a row hold this property.
+    internal int width { get; }
+
+    /// Whether the property holds its column's value as the database gives it.
+    internal bool isPlain { get; }
 
     internal List<string> columnNames()
     {

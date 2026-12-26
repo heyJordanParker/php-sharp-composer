@@ -34,7 +34,7 @@ internal final class ContextTransaction : TransactionParticipant
                             ? EntityState.Added
                             : step.kind == StepKind.Update ? EntityState.Modified : EntityState.Deleted,
                     );
-                change.original = known?.original ?? entry.original;
+                change.original = known?.original ?? this.context.originalOf(entry);
                 this.changes.set(entry.id, change);
             }
         }

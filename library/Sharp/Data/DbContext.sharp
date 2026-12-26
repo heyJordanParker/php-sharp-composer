@@ -13,7 +13,6 @@ import Throwable;
 
 public class DbContext
 {
-    private Map<string, EntityModel> models = [:];
     private Map<int, TrackedEntry> tracked = [:];
     private Map<string, Object> identity = [:];
     private ModelBuilder? built = null;
@@ -192,7 +191,7 @@ public class DbContext
         const sql = query.select(model.columnNames().join(", "), model, writer);
         List<T> loaded = [];
         for (const row of await this.database.query(sql, writer.values())) {
-            loaded.add(this.entityOf(model, type, row, writer.dialect));
+            loaded.add(this.entityOf(model, type, row.values(), writer.dialect));
         }
 
         return loaded;
@@ -226,7 +225,7 @@ public class DbContext
             const identity =
                 DbContext.identityKey(model, model.keys.map(column => this.readColumn(column, row, dialect)));
             const seen = parents.get(identity);
-            const parent = seen ?? this.entityOf(model, type, row, dialect);
+            const parent = seen ?? this.entityOf(model, type, row.values(), dialect);
             if (seen == null) {
                 parents.set(identity, parent);
                 identities.add(identity);
@@ -236,7 +235,7 @@ public class DbContext
                 const join = joins[position];
                 const own = join.rowOf(row);
                 const present = own.get(join.target.key.name) != null;
-                const child = present ? this.entityOf(join.target, join.target.type, own, dialect) : null;
+                const child = present ? this.entityOf(join.target, join.target.type, own.values(), dialect) : null;
                 if (join.isList) {
                     const known = lists.get(`${position}#${identity}`) ?? [];
                     lists.set(`${position}#${identity}`, child == null ? known : [...known, child]);
@@ -299,19 +298,75 @@ public class DbContext
             `${DbContext.shortName(model.type)}.${list.property.name}: [InverseProperty] names ${DbContext.shortName(target.type)}.${list.inverse}, which is no relation.`,
         );
 
-    private T entityOf<T : Object>(EntityModel model, Class<T> type, Map<string, Any?> row, Dialect dialect)
+    /// The object of a row whose values stand in the order of `model.columnNames()`, more after them allowed: the one
+    /// tracked for its key, or else a new one.
+    private T entityOf<T : Object>(EntityModel model, Class<T> type, List<Any?> row, Dialect dialect)
     {
-        const key = DbContext.identityKey(model, model.keys.map(column => this.readColumn(column, row, dialect)));
+        const values = model.isPlain ? row : this.valuesOf(model, row, dialect);
+        List<Any?> keys = [];
+        for (int position = 0; position < model.keyPlaces.count(); position++) {
+            if (model.keyPlaces[position]) {
+                keys.add(values[position]);
+            }
+        }
+        const key = DbContext.identityKey(model, keys);
         if (this.identity.get(key) is T known) {
             return known;
         }
-        const entity = this.materialize(model, type, row, dialect);
+        const entity =
+            model.make(values) as T ?? throw new InvalidOperationException(
+                "A row function made an object of another class.",
+            );
         const entry = new TrackedEntry(entity, model, EntityState.Unchanged);
-        entry.original = this.cellsOf(model, entity, dialect);
+        if (model.keepsRow) {
+            entry.row = row;
+        } else {
+            entry.original = this.cellsOf(model, entity, dialect);
+        }
         this.tracked.set(entry.id, entry);
         this.identity.set(key, entity);
 
         return entity;
+    }
+
+    /// The value of each column of `model`, from a row's values.
+    private List<Any?> valuesOf(EntityModel model, List<Any?> row, Dialect dialect)
+    {
+        List<Any?> values = [];
+        int at = 0;
+        for (const column of model.columns) {
+            if (column.isPlain) {
+                values.add(row[at]);
+            } else {
+                const names = column.columnNames();
+                Map<string, Any?> own = [:];
+                for (int index = 0; index < column.width; index++) {
+                    own.set(names[index], row[at + index]);
+                }
+                values.add(this.readColumn(column, own, dialect));
+            }
+            at = at + column.width;
+        }
+
+        return values;
+    }
+
+    /// What the database held of the entry's object when it was last read or saved, one list of cells for each column.
+    internal List<List<Any?>> originalOf(TrackedEntry entry)
+    {
+        const row = entry.row;
+        if (row != null) {
+            const dialect = this.dialect();
+            const values = entry.model.isPlain ? row : this.valuesOf(entry.model, row, dialect);
+            List<List<Any?>> cells = [];
+            for (int position = 0; position < entry.model.columns.count(); position++) {
+                cells.add(this.cellsOfColumn(entry.model.columns[position], values[position], dialect));
+            }
+            entry.original = cells;
+            entry.row = null;
+        }
+
+        return entry.original;
     }
 
     internal async int count(Class<Object> type, Query query)
@@ -638,17 +693,7 @@ public class DbContext
         return model;
     }
 
-    internal EntityModel modelOf(Class<Object> type)
-    {
-        const known = this.models.get(type.name());
-        if (known != null) {
-            return known;
-        }
-        const model = EntityModel.mappingOf(type);
-        this.models.set(type.name(), model);
-
-        return model;
-    }
+    internal EntityModel modelOf(Class<Object> type) => EntityModel.mappingOf(type);
 
     internal EntityModel modelNamed(string name, EntityModel from)
     {
@@ -681,7 +726,7 @@ public class DbContext
         for (const entry of this.tracked.values()) {
             if (entry.state == EntityState.Unchanged || entry.state == EntityState.Modified) {
                 entry.current = this.cellsOf(entry.model, entry.entity, dialect);
-                entry.state = entry.current == entry.original && !this.pointsAtNew(entry)
+                entry.state = entry.current == this.originalOf(entry) && !this.pointsAtNew(entry)
                     ? EntityState.Unchanged
                     : EntityState.Modified;
             }
@@ -734,7 +779,7 @@ public class DbContext
                 const relation = entry.model.relationOf(column);
                 const related = relation == null ? null : this.relatedOf(entry.entity, relation);
                 const isNew = related != null && this.entryOf(related)?.state == EntityState.Added;
-                if (!column.isKey && (isNew || entry.current[position] != entry.original[position])) {
+                if (!column.isKey && (isNew || entry.current[position] != this.originalOf(entry)[position])) {
                     changed.add(position);
                 }
             }
@@ -920,6 +965,7 @@ public class DbContext
             entry.original = step.kind == StepKind.Update && step.binds.isEmpty()
                 ? step.cells
                 : this.cellsOf(entry.model, entry.entity, dialect);
+            entry.row = null;
             this.identity.set(key, entry.entity);
         }
     }
@@ -1003,33 +1049,6 @@ public class DbContext
         }
 
         return type.encode(value);
-    }
-
-    private T materialize<T : Object>(EntityModel model, Class<T> type, Map<string, Any?> row, Dialect dialect)
-    {
-        List<Any?> arguments = [];
-        List<string> constructed = [];
-        for (const parameter of type.constructor()?.parameters() ?? []) {
-            const column = model.columns.firstOrNull(candidate => candidate.property.name == parameter.name);
-            if (column != null) {
-                arguments.add(this.readColumn(column, row, dialect));
-                constructed.add(parameter.name);
-            } else if (parameter.isOptional) {
-                arguments.add(parameter.defaultValue());
-            } else {
-                throw new ArgumentException(
-                    `${type.name()}: the constructor parameter ${parameter.name} is no stored property, so a row has no value for it.`,
-                );
-            }
-        }
-        const entity = type.createInstance(arguments);
-        for (const column of model.columns) {
-            if (!constructed.contains(column.property.name)) {
-                column.property.fill(entity, this.readColumn(column, row, dialect));
-            }
-        }
-
-        return entity;
     }
 
     internal Any? valueOf(EntityModel model, int position, List<List<Any?>> cells)

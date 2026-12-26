@@ -9,6 +9,8 @@ internal final class TrackedEntry
     ) {}
 
     internal List<List<Any?>> original { get; set; } = [];
+    /// The row the object was read from, until its `original` is asked for.
+    internal List<Any?>? row { get; set; } = null;
     internal List<List<Any?>> current { get; set; } = [];
 
     internal int id => global.spl_object_id(this.entity);
@@ -17,6 +19,7 @@ internal final class TrackedEntry
     {
         const entry = new TrackedEntry(this.entity, this.model, this.state);
         entry.original = this.original;
+        entry.row = this.row;
         entry.current = this.current;
 
         return entry;
