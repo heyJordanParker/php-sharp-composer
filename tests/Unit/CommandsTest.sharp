@@ -25,9 +25,8 @@ public final class CommandsTest
     {
         const environment = new FakeEnvironment(["app", "orders:prune"]);
 
-        const code = new Commands(environment, this.console)
-            .add("orders:prune", "Deletes old orders.", this.pruneLater)
-            .run();
+        const code =
+            new Commands(environment, this.console).add("orders:prune", "Deletes old orders.", this.pruneLater).run();
 
         Expect.that(code == ExitCode.failure);
         Expect.that(this.console.written.join("") == "pruned later 30\n");
