@@ -773,10 +773,29 @@ public class DbContext
     {
         if (entry.state == EntityState.Unchanged || entry.state == EntityState.Modified) {
             entry.current = this.cellsOf(entry.model, entry.entity, dialect);
-            entry.state = entry.current == this.originalOf(entry) && !this.pointsAtNew(entry)
+            entry.state = !entry.isMarked && entry.current == this.originalOf(entry) && !this.pointsAtNew(entry)
                 ? EntityState.Unchanged
                 : EntityState.Modified;
         }
+    }
+
+    internal void setState(TrackedEntry entry, EntityState state)
+    {
+        this.participate();
+        const added = entry.state == EntityState.Added;
+        if (state == EntityState.Modified && added) {
+            throw new InvalidOperationException(
+                `This \`${DbContext.shortName(entry.model.type)}\` isn't stored yet, so it can't be Modified.`,
+            );
+        }
+        entry.isMarked = state == EntityState.Modified;
+        if (state == EntityState.Deleted && added) {
+            this.tracked.remove(entry.id);
+        }
+        if (state == EntityState.Unchanged) {
+            this.storedAs(entry, this.cellsOf(entry.model, entry.entity, this.dialect()));
+        }
+        entry.state = state;
     }
 
     private void storedAs(TrackedEntry entry, List<List<Any?>> cells)
@@ -815,6 +834,7 @@ public class DbContext
             await this.follow(entry.entity, relation);
         }
         this.storedAs(entry, this.cellsOf(model, entry.entity, dialect));
+        entry.isMarked = false;
         entry.state = EntityState.Unchanged;
     }
 
@@ -901,6 +921,10 @@ public class DbContext
                 }
             }
             if (changed.isEmpty()) {
+                // A marked row that differs in nothing writes nothing, and the rules still see it.
+                if (entry.isMarked) {
+                    plan.steps.add(new Step(entry, StepKind.Update, "", [], [], entry.current));
+                }
                 continue;
             }
             const sets =
@@ -1025,6 +1049,9 @@ public class DbContext
                 values[bind.index] = bind.source.key;
                 step.values = values;
             }
+            if (step.sql == "") {
+                continue;
+            }
             try {
                 if (step.kind == StepKind.Insert) {
                     if (!step.entry.model.generated) {
@@ -1089,6 +1116,7 @@ public class DbContext
                 continue;
             }
             entry.state = EntityState.Unchanged;
+            entry.isMarked = false;
             entry.original = step.kind == StepKind.Update && step.binds.isEmpty()
                 ? step.cells
                 : this.cellsOf(entry.model, entry.entity, dialect);

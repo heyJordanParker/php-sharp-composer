@@ -13,6 +13,10 @@ public final class EntityEntry<T : Object>
 
     public EntityState state => this.tracked.state;
 
+    /// `Added` adds the row, `Deleted` removes it, `Unchanged` takes its values as stored, and `Modified` runs the
+    /// rules of a save for it, which writes only the columns that differ.
+    public void setState(EntityState state) => this.context.setState(this.tracked, state);
+
     /// Reads the row again by its key into this object, which then counts as unchanged.
     public async void reload() => await this.context.reload(this.tracked);
 
