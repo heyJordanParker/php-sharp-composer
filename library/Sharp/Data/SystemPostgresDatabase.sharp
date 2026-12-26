@@ -3,7 +3,7 @@ namespace Sharp.Data;
 import PDOException;
 import Sharp.Time.Duration;
 
-public effect class SystemPostgresDatabase : PostgresDatabase
+public effect class SystemPostgresDatabase : PostgresDatabase, Disposable
 {
     private DriverConnection database;
 
@@ -12,7 +12,7 @@ public effect class SystemPostgresDatabase : PostgresDatabase
         this.database = new DriverConnection("postgres", connection, user, password);
     }
 
-    public override void dispose()
+    public void dispose()
     {
         this.database.close();
     }

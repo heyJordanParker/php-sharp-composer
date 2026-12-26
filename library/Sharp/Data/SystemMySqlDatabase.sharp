@@ -2,7 +2,7 @@ namespace Sharp.Data;
 
 import PDOException;
 
-public effect class SystemMySqlDatabase : Database
+public effect class SystemMySqlDatabase : Database, Disposable
 {
     private DriverConnection database;
 
@@ -11,7 +11,7 @@ public effect class SystemMySqlDatabase : Database
         this.database = new DriverConnection("mysql", connection, user, password);
     }
 
-    public override void dispose()
+    public void dispose()
     {
         this.database.close();
     }

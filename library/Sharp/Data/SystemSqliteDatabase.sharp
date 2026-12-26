@@ -2,7 +2,7 @@ namespace Sharp.Data;
 
 import PDOException;
 
-public effect class SystemSqliteDatabase : Database
+public effect class SystemSqliteDatabase : Database, Disposable
 {
     private DriverConnection database;
 
@@ -11,7 +11,7 @@ public effect class SystemSqliteDatabase : Database
         this.database = new DriverConnection("sqlite", path, null, null);
     }
 
-    public override void dispose()
+    public void dispose()
     {
         this.database.close();
     }
