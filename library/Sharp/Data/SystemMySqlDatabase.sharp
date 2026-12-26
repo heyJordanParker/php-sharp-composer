@@ -37,16 +37,36 @@ public effect class SystemMySqlDatabase : Database, Disposable
     public override async Any? scalar(string sql, List<Any?> parameters = []) =>
         await this.inTurn(this.database.scalar(sql, parameters));
 
-    public override async int execute(string sql, List<Any?> parameters = []) =>
-        await this.inTurn(this.database.execute(sql, parameters));
+    public override async int execute(string sql, List<Any?> parameters = [])
+    {
+        this.checkWrites("execute");
 
-    internal override async int upsert(string sql, List<Any?> parameters) =>
-        await this.inTurn(this.database.upsert(sql, parameters));
+        return await this.inTurn(this.database.execute(sql, parameters));
+    }
+
+    internal override async int upsert(string sql, List<Any?> parameters)
+    {
+        this.checkWrites("execute");
+
+        return await this.inTurn(this.database.upsert(sql, parameters));
+    }
 
     protected override async void begin()
     {
         await this.database.batch("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE");
         await this.database.batch("START TRANSACTION");
+    }
+
+    protected override async void beginReadCommitted()
+    {
+        await this.database.batch("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
+        await this.database.batch("START TRANSACTION");
+    }
+
+    protected override async void beginRead()
+    {
+        await this.database.batch("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ");
+        await this.database.batch("START TRANSACTION READ ONLY");
     }
 
     protected override async void commit()

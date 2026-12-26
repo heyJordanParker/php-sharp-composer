@@ -140,7 +140,8 @@ public class DbContext
 
     private void participate()
     {
-        if (!this.database.inTransaction()) {
+        // A read changes no row, so the context has nothing to take back when it ends.
+        if (!this.database.inTransaction() || this.database.inReadTransaction()) {
             return;
         }
         const transaction = this.open ?? new ContextTransaction(this);

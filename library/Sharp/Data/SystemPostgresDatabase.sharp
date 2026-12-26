@@ -38,8 +38,12 @@ public effect class SystemPostgresDatabase : PostgresDatabase, Disposable
     public override async Any? scalar(string sql, List<Any?> parameters = []) =>
         await this.inTurn(this.database.scalar(sql, parameters));
 
-    public override async int execute(string sql, List<Any?> parameters = []) =>
-        await this.inTurn(this.database.execute(sql, parameters));
+    public override async int execute(string sql, List<Any?> parameters = [])
+    {
+        this.checkWrites("execute");
+
+        return await this.inTurn(this.database.execute(sql, parameters));
+    }
 
     public override async void listen(string channel)
     {
@@ -64,6 +68,16 @@ public effect class SystemPostgresDatabase : PostgresDatabase, Disposable
     protected override async void begin()
     {
         await this.database.batch("BEGIN ISOLATION LEVEL SERIALIZABLE");
+    }
+
+    protected override async void beginReadCommitted()
+    {
+        await this.database.batch("BEGIN ISOLATION LEVEL READ COMMITTED");
+    }
+
+    protected override async void beginRead()
+    {
+        await this.database.batch("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
     }
 
     protected override async void commit()

@@ -25,13 +25,26 @@ public effect abstract class Database
 
     internal virtual async int upsert(string sql, List<Any?> parameters) => await this.execute(sql, parameters);
 
-    public async T transaction<T>(Function<Async<T>() uses Database, Events, Clock> body)
-    {
-        if (this.inTransaction()) {
+    public async T transaction<T>(
+        Function<Async<T>() uses Database, Events, Clock> body,
+        IsolationLevel? isolation = null,
+    ) {
+        if (Internal.scopeValue(this.scopeKey()) is TransactionScope open) {
+            if (open.reads) {
+                throw new InvalidOperationException(
+                    "Database.transaction: a readTransaction is open, which only reads. Write after it returns.",
+                );
+            }
+            if (isolation is IsolationLevel asked && asked != open.isolation) {
+                throw new InvalidOperationException(
+                    `Database.transaction: the open transaction is ${open.isolation.name}, so this one can't be ${asked.name}.`,
+                );
+            }
+
             return await body();
         }
         for (int attempt = 1;; attempt += 1) {
-            const scope = new TransactionScope();
+            const scope = new TransactionScope(isolation ?? IsolationLevel.Serializable);
             try {
                 const result = await this.turn().run<T>(this.attempt<T>(body, scope));
                 if (scope.emitted is HeldDispatches emitted) {
@@ -57,10 +70,44 @@ public effect abstract class Database
         }
     }
 
+    /// Runs `body`, whose statements all read the database as it was when it began. It writes nothing and runs once,
+    /// so it may call anything.
+    public async T readTransaction<T>(Function<Async<T>()> body)
+    {
+        if (Internal.scopeValue(this.scopeKey()) is TransactionScope open) {
+            if (!open.reads && open.isolation == IsolationLevel.ReadCommitted) {
+                throw new InvalidOperationException(
+                    "Database.readTransaction: the open transaction is ReadCommitted, whose statements each read a later moment.",
+                );
+            }
+
+            return await body();
+        }
+
+        return await this.turn().run<T>(this.moment<T>(body));
+    }
+
+    private async T moment<T>(Function<Async<T>()> body)
+    {
+        await this.opening();
+        await this.beginRead();
+        try {
+            const scope = new TransactionScope(IsolationLevel.Serializable, reads: true);
+
+            return await Internal.scoped(this.scopeKey(), scope, body());
+        } finally {
+            await this.rollback();
+        }
+    }
+
     private async T attempt<T>(Function<Async<T>() uses Database, Events, Clock> body, TransactionScope scope)
     {
         await this.opening();
-        await this.begin();
+        if (scope.isolation == IsolationLevel.ReadCommitted) {
+            await this.beginReadCommitted();
+        } else {
+            await this.begin();
+        }
         const held = Internal.holdEmits();
         try {
             const run = Internal.scoped("sharp.emits", held, Database.run<T>(body, scope));
@@ -117,6 +164,18 @@ public effect abstract class Database
 
     internal bool inTransaction() => Internal.scopeValue(this.scopeKey()) != null;
 
+    internal bool inReadTransaction() =>
+        Internal.scopeValue(this.scopeKey()) is TransactionScope scope && scope.reads;
+
+    internal void checkWrites(string call)
+    {
+        if (this.inReadTransaction()) {
+            throw new InvalidOperationException(
+                `Database.${call}: a readTransaction is open, which only reads. Write after it returns.`,
+            );
+        }
+    }
+
     internal void join(TransactionParticipant participant)
     {
         if (Internal.scopeValue(this.scopeKey()) is TransactionScope scope) {
@@ -152,6 +211,12 @@ public effect abstract class Database
     }
 
     protected abstract async void begin();
+
+    /// Begins at `ReadCommitted`. A database with one isolation begins as `begin` does.
+    protected virtual async void beginReadCommitted() => await this.begin();
+
+    /// Begins a transaction that reads one moment and writes nothing.
+    protected virtual async void beginRead() => await this.begin();
 
     protected abstract async void commit();
 

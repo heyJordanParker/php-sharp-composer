@@ -1,0 +1,10 @@
+namespace Sharp.Data;
+
+/// What the statements of a transaction see of the transactions that run beside it.
+public enum IsolationLevel
+{
+    /// Each statement sees what is committed when it starts.
+    case ReadCommitted;
+    /// As if one transaction ran after another. One that conflicts runs again.
+    case Serializable;
+}

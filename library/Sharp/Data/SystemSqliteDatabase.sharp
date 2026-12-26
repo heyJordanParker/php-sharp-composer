@@ -25,8 +25,12 @@ public effect class SystemSqliteDatabase : Database, Disposable
     public override async Any? scalar(string sql, List<Any?> parameters = []) =>
         await this.inTurn(this.database.scalar(sql, parameters));
 
-    public override async int execute(string sql, List<Any?> parameters = []) =>
-        await this.inTurn(this.database.execute(sql, parameters));
+    public override async int execute(string sql, List<Any?> parameters = [])
+    {
+        this.checkWrites("execute");
+
+        return await this.inTurn(this.database.execute(sql, parameters));
+    }
 
     protected override async void begin()
     {

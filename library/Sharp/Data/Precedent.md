@@ -14,6 +14,7 @@ Deviations:
 - A row set to `Modified` writes only the columns that differ. There it writes every column.
 - `reload` of a row that is gone throws. There the object becomes detached, a state that PHP# has not.
 - `connectionOpened` runs once for each scope, because a `Database` keeps its connection for the scope. There a connection opens for each operation.
+- `readTransaction` is `BeginTransaction(IsolationLevel.Snapshot)`, and it only reads.
 - Code after the commit listens to an event. There it is `TransactionCommitted`.
 - `fromSql` takes its values as a list, as `Database.query` does. There it takes an interpolated string.
 - `executeUpsert` is version 12's, from the design its team posted, since 10 has none. There it is two overloads. A PHP# class has one method per name, so here one method takes `buildMatch` as an argument that may be left out.

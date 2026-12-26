@@ -2,6 +2,12 @@ namespace Sharp.Data;
 
 internal final class TransactionScope
 {
+    internal TransactionScope(
+        internal IsolationLevel isolation { get; },
+        /// Whether a `readTransaction` opened it, which only reads.
+        internal bool reads { get; } = false,
+    ) {}
+
     internal List<TransactionParticipant> participants {
         get;
         private set;
