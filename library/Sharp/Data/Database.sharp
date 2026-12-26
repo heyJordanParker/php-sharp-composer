@@ -164,8 +164,7 @@ public effect abstract class Database
 
     internal bool inTransaction() => Internal.scopeValue(this.scopeKey()) != null;
 
-    internal bool inReadTransaction() =>
-        Internal.scopeValue(this.scopeKey()) is TransactionScope scope && scope.reads;
+    internal bool inReadTransaction() => Internal.scopeValue(this.scopeKey()) is TransactionScope scope && scope.reads;
 
     internal void checkWrites(string call)
     {
