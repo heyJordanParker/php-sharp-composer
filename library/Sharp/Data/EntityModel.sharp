@@ -192,6 +192,7 @@ internal final class EntityModel
             column[5] == true,
             EntityModel.items(column[6]).map(field => EntityModel.fieldOf(field)),
             EntityModel.items(column[7]).map(variant => EntityModel.caseOf(variant)),
+            column[8] == true,
         );
     }
 

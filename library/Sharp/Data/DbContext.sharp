@@ -968,7 +968,10 @@ public class DbContext
     {
         for (const step of steps) {
             if (step.kind == StepKind.Insert && step.entry.model.generated) {
-                step.entry.model.key.property.fill(step.entry.entity, DbContext.asInt(step.key));
+                const key = step.entry.model.key;
+                key.property.fill(step.entry.entity, key.isBacked ? DbContext.structOf(key.type, key.fields, [
+                        key.name: step.key,
+                    ]) : DbContext.asInt(step.key));
             }
         }
         for (const step of steps) {

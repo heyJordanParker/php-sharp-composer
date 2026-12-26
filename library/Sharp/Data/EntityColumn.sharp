@@ -10,6 +10,8 @@ internal final class EntityColumn
         internal bool isJson { get; },
         internal List<ColumnField> fields { get; },
         internal List<ColumnCase> cases { get; },
+        /// Whether the property is a struct with a backing type, whose one field is the column that holds its value.
+        internal bool isBacked { get; },
     ) {
         const bare = type.isNullable() ? type.nonNullable() : type;
         this.width = this.columnNames().count();

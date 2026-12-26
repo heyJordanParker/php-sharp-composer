@@ -77,10 +77,10 @@ internal static class ModelSchema
                     18,
                     2,
                 ));
-            } else if (column.fields.isEmpty()) {
+            } else if (column.fields.isEmpty() || column.isBacked) {
                 columns.add(ColumnDefinition.ofType(
                     column.name,
-                    column.isJson ? typeof(JsonValue) : column.type,
+                    column.isJson ? typeof(JsonValue) : column.isBacked ? column.fields[0].type : column.type,
                     !own || column.type.isNullable(),
                     generated,
                     length,
@@ -88,7 +88,7 @@ internal static class ModelSchema
                     2,
                 ));
             }
-            for (const field of column.fields) {
+            for (const field of column.isBacked ? [] : column.fields) {
                 const declared = field.type;
                 columns.add(ColumnDefinition.ofType(
                     field.name,
