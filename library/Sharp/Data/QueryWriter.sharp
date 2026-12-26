@@ -49,8 +49,30 @@ internal final class QueryWriter
         );
     }
 
-    internal List<string> filters(EntityModel model, string root) =>
-        this.context.filtersOf(model.type, this.ignored).map(filter => `(${this.write(filter, model, root)})`);
+    internal List<string> filters(EntityModel model, string root)
+    {
+        // A filter of the class that names a table holds for each class of the table.
+        const declared =
+            model.root.name() == model.type.name()
+                ? this.context.filtersOf(model.type, this.ignored)
+                : [
+                    ...this.context.filtersOf(model.root, this.ignored),
+                    ...this.context.filtersOf(model.type, this.ignored),
+                ];
+        List<string> conditions = declared.map(filter => `(${this.write(filter, model, root)})`);
+        const tag = model.tagColumn;
+        if (tag != null && model.root.name() != model.type.name()) {
+            const marks =
+                model
+                    .rowClasses
+                    .keys()
+                    .map(name => this.mark(name))
+                    .join(", ");
+            conditions.add(`${root}.${tag} IN (${marks})`);
+        }
+
+        return conditions;
+    }
 
     private Any? cell(Any? value)
     {

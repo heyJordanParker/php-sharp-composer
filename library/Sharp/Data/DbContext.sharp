@@ -152,7 +152,7 @@ public class DbContext
         if (this.entryOf(entity) != null) {
             return;
         }
-        const model = this.modelOf(type);
+        const model = this.modelFor(entity, type);
         this.tracked.set(global.spl_object_id(entity), new TrackedEntry(entity, model, EntityState.Added));
         for (const relation of model.relations) {
             if (relation.property.isInitialized(entity) && relation.property.read(entity) is Object related) {
@@ -166,7 +166,7 @@ public class DbContext
         this.participate();
         const entry = this.entryOf(entity);
         if (entry == null) {
-            const model = this.modelOf(type);
+            const model = this.modelFor(entity, type);
             const removed = new TrackedEntry(entity, model, EntityState.Deleted);
             removed.original = this.cellsOf(model, entity, this.dialect());
             this.tracked.set(removed.id, removed);
@@ -302,6 +302,14 @@ public class DbContext
     /// tracked for its key, or else a new one.
     private T entityOf<T : Object>(EntityModel model, Class<T> type, List<Any?> row, Dialect dialect)
     {
+        if (model.isFamily) {
+            const rowClass = model.rowClass(row[model.width]);
+            if (rowClass.name() != model.type.name()) {
+                const variant = this.modelOf(rowClass);
+
+                return this.entityOf(variant, type, model.rowOf(variant, row), dialect);
+            }
+        }
         const values = model.isPlain ? row : this.valuesOf(model, row, dialect);
         List<Any?> keys = [];
         for (int position = 0; position < model.keyPlaces.count(); position++) {
@@ -474,14 +482,20 @@ public class DbContext
         for (const row of rows) {
             List<string> names = [];
             List<Any?> given = [];
-            const stored = this.cellsOf(model, row, dialect);
-            for (let position = 0; position < model.columns.count(); position++) {
-                const column = model.columns[position];
+            const own = this.modelFor(row, type);
+            const stored = this.cellsOf(own, row, dialect);
+            for (let position = 0; position < own.columns.count(); position++) {
+                const column = own.columns[position];
                 if (model.generated && column.isKey && (stored[position][0] == null || stored[position][0] == 0)) {
                     continue;
                 }
                 names = [...names, ...column.columnNames()];
                 given = [...given, ...stored[position]];
+            }
+            const tag = own.tagColumn;
+            if (tag != null) {
+                names = [...names, tag];
+                given = [...given, own.tagName];
             }
             shaped.add([names.join(", "), names, given]);
         }
@@ -703,6 +717,14 @@ public class DbContext
 
     internal EntityModel modelOf(Class<Object> type) => EntityModel.mappingOf(type);
 
+    /// The model of `entity`, given to a set of `type`: its own class's in a table that a family of classes shares.
+    private EntityModel modelFor(Object entity, Class<Object> type)
+    {
+        const model = this.modelOf(type);
+
+        return model.tagColumn == null ? model : this.modelOf(Class.of(entity));
+    }
+
     internal EntityModel modelNamed(string name, EntityModel from)
     {
         List<EntityModel> reached = [from];
@@ -857,6 +879,10 @@ public class DbContext
                 }
             }
         }
+        const tag = entry.model.tagColumn;
+        if (tag != null) {
+            names.add(tag);
+        }
         const sql =
             `INSERT INTO ${entry.model.table} (${names.join(", ")}) VALUES (${names.map(name => "?").join(", ")})`;
         const step =
@@ -868,6 +894,9 @@ public class DbContext
                 this.cellsOf(entry.model, entry.entity, dialect),
                 plan,
             );
+        if (tag != null) {
+            step.values = [...step.values, entry.model.tagName];
+        }
         plan.inserts.set(entry.id, step);
         plan.steps.add(step);
     }

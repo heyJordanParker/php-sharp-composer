@@ -15,9 +15,50 @@ internal final class EntityModel
         private string read,
         /// Whether the row an object was read from still says, at a later save, what the object held then.
         internal bool keepsRow { get; },
+        /// The column that names a row's class, in a table that a family of classes shares.
+        internal string? tagColumn { get; },
+        /// The name this class's own rows have there, or null for a class no row is read as.
+        internal string? tagName { get; },
+        /// The class that names the table.
+        internal Class<Object> root { get; },
+        /// Each class a row of this class may be read as, by the name in the tag's column.
+        internal Map<string, Class<Object>> rowClasses { get; },
+        /// How many of `columns`, from the first, this class itself stores.
+        internal int ownColumns { get; },
     ) {
+        this.isFamily = rowClasses.values().any(row => row.name() != type.name());
         this.keyPlaces = columns.map(column => column.isKey);
         this.isPlain = !columns.any(column => !column.isPlain);
+    }
+
+    /// Whether a row of this class may be read as another class, so a read takes the tag's column too.
+    internal bool isFamily { get; }
+
+    /// Where each column of `variant` stands in a row of this class.
+    private Map<string, List<int>> places = [:];
+
+    /// Where the tag stands in a row of this class: after its columns.
+    internal int width => this.columns.flatMap(column => column.columnNames()).count();
+
+    /// The class the row is read as, from the value of its tag's column.
+    internal Class<Object> rowClass(Any? written) =>
+        this.rowClasses.get(written as string ?? "") ?? throw new FormatException(
+            `The table ${this.table} holds a row whose ${this.tagColumn ?? ""} is ${written as string
+     ?? "null"}, which no class of ${DbContext.shortName(this.type)} has.`,
+        );
+
+    /// The row of `variant` that stands in the row `row` of this class.
+    internal List<Any?> rowOf(EntityModel variant, List<Any?> row)
+    {
+        const name = variant.type.name();
+        let found = this.places.get(name);
+        if (found == null) {
+            const names = this.columnNames();
+            found = variant.columnNames().map(column => global.array_search(column, names) as int ?? 0);
+            this.places.set(name, found);
+        }
+
+        return found.map(at => row[at]);
     }
 
     /// Which of `columns` are the key, by place.
@@ -85,6 +126,39 @@ internal final class EntityModel
             lists.add(new EntityList(property, EntityModel.classOf(list[2]), EntityModel.text(list[3])));
         }
 
+        Map<string, Class<Object>> rowClasses = [:];
+        string? tagColumn = null;
+        string? tagName = null;
+        Class<Object> root = type;
+        if (mapping[6] != null) {
+            const family = EntityModel.items(mapping[6]);
+            tagColumn = EntityModel.text(family[0]);
+            tagName = family[1] as string;
+            root = EntityModel.classOf(family[2]);
+            for (const item of EntityModel.items(family[3])) {
+                const row = EntityModel.items(item);
+                rowClasses.set(EntityModel.text(row[0]), EntityModel.classOf(row[1]));
+            }
+        }
+        const ownColumns = columns.count();
+        // A read of this class takes each class's columns, and a table holds each column once.
+        for (const rowClass of rowClasses.values()) {
+            if (rowClass.name() == type.name()) {
+                continue;
+            }
+            const variant = EntityModel.mappingOf(rowClass);
+            for (const column of variant.columns) {
+                if (!columns.any(held => held.name == column.name)) {
+                    columns.add(column);
+                }
+            }
+            for (const relation of variant.relations) {
+                if (!relations.any(held => held.property.name == relation.property.name)) {
+                    relations.add(relation);
+                }
+            }
+        }
+
         const model =
             new EntityModel(
                 type,
@@ -95,6 +169,11 @@ internal final class EntityModel
                 lists,
                 global.sprintf("%s::__sharpRow", written),
                 mapping[5] == true,
+                tagColumn,
+                tagName,
+                root,
+                rowClasses,
+                ownColumns,
             );
         EntityModel.built.set(type.name(), model);
 
@@ -150,7 +229,12 @@ internal final class EntityModel
     private static Class<Any?> typeOf(Any? value) =>
         value as Class<Any?> ?? throw new InvalidOperationException("An entity's mapping holds no type here.");
 
-    internal List<string> columnNames() => this.columns.flatMap(column => column.columnNames());
+    internal List<string> columnNames()
+    {
+        const names = this.columns.flatMap(column => column.columnNames());
+
+        return this.isFamily ? [...names, this.tagColumn ?? ""] : names;
+    }
 
     internal List<EntityProperty> properties() =>
         [

@@ -27,8 +27,13 @@ internal static class ModelSchema
     internal static List<ModelTable> of(List<Class<Object>> entities)
     {
         List<ModelTable> tables = [];
+        List<string> written = [];
         for (const entity of entities) {
-            tables.add(ModelSchema.tableOf(EntityModel.mappingOf(entity)));
+            const table = EntityModel.mappingOf(entity).root;
+            if (!written.contains(table.name())) {
+                written.add(table.name());
+                tables.add(ModelSchema.tableOf(EntityModel.mappingOf(table)));
+            }
         }
 
         return tables;
@@ -56,14 +61,17 @@ internal static class ModelSchema
     private static ModelTable tableOf(EntityModel model)
     {
         List<ColumnDefinition> columns = [];
-        for (const column of model.columns) {
+        for (let position = 0; position < model.columns.count(); position++) {
+            const column = model.columns[position];
+            // A row of another class of the table has no value here.
+            const own = position < model.ownColumns;
             const length = column.property.reflected.attributes<MaxLength>().firstOrNull(any => true)?.length;
             const generated = column.isKey && model.generated;
             if (!column.cases.isEmpty()) {
                 columns.add(ColumnDefinition.ofType(
                     column.name,
                     typeof(string),
-                    column.type.isNullable(),
+                    !own || column.type.isNullable(),
                     false,
                     length,
                     18,
@@ -73,7 +81,7 @@ internal static class ModelSchema
                 columns.add(ColumnDefinition.ofType(
                     column.name,
                     column.isJson ? typeof(JsonValue) : column.type,
-                    column.type.isNullable(),
+                    !own || column.type.isNullable(),
                     generated,
                     length,
                     18,
@@ -85,13 +93,17 @@ internal static class ModelSchema
                 columns.add(ColumnDefinition.ofType(
                     field.name,
                     declared,
-                    !column.cases.isEmpty() || column.type.isNullable() || declared.isNullable(),
+                    !own || !column.cases.isEmpty() || column.type.isNullable() || declared.isNullable(),
                     false,
                     null,
                     18,
                     2,
                 ));
             }
+        }
+        const tag = model.tagColumn;
+        if (tag != null) {
+            columns.add(ColumnDefinition.ofType(tag, typeof(string), false, false, null, 18, 2));
         }
         List<SchemaOperation> foreignKeys = [];
         for (const relation of model.relations) {
