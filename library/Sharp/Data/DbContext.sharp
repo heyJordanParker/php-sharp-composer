@@ -28,6 +28,17 @@ public class DbContext
     [EntityType]
     public DbSet<T> set<T : Object>() => new DbSet<T>(this, typeof(T));
 
+    public EntityEntry<T> entry<T : Object>(T entity)
+    {
+        const tracked =
+            this.entryOf(entity) ?? throw new InvalidOperationException(
+                `The context doesn't track this \`${DbContext.shortName(Class.of(entity))}\`. Read it, or add it first.`,
+            );
+        this.detect(tracked, this.dialect());
+
+        return new EntityEntry<T>(tracked, this);
+    }
+
     public List<EntityEntry<T>> entries<T : Object>()
     {
         this.detectChanges();
@@ -754,13 +765,89 @@ public class DbContext
     {
         const dialect = this.dialect();
         for (const entry of this.tracked.values()) {
-            if (entry.state == EntityState.Unchanged || entry.state == EntityState.Modified) {
-                entry.current = this.cellsOf(entry.model, entry.entity, dialect);
-                entry.state = entry.current == this.originalOf(entry) && !this.pointsAtNew(entry)
-                    ? EntityState.Unchanged
-                    : EntityState.Modified;
-            }
+            this.detect(entry, dialect);
         }
+    }
+
+    private void detect(TrackedEntry entry, Dialect dialect)
+    {
+        if (entry.state == EntityState.Unchanged || entry.state == EntityState.Modified) {
+            entry.current = this.cellsOf(entry.model, entry.entity, dialect);
+            entry.state = entry.current == this.originalOf(entry) && !this.pointsAtNew(entry)
+                ? EntityState.Unchanged
+                : EntityState.Modified;
+        }
+    }
+
+    private void storedAs(TrackedEntry entry, List<List<Any?>> cells)
+    {
+        entry.original = cells;
+        entry.row = null;
+        const keys = entry.model.keys.map(column => column.property.read(entry.entity));
+        this.identity.set(DbContext.identityKey(entry.model, keys), entry.entity);
+    }
+
+    internal async void reload(TrackedEntry entry)
+    {
+        this.participate();
+        if (entry.state == EntityState.Added) {
+            return;
+        }
+        const model = entry.model;
+        const dialect = this.dialect();
+        const sql =
+            `SELECT ${model.columnNames().join(", ")} FROM ${model.table} WHERE ${DbContext.keyTest(model)}`;
+        const found = await this.database.queryFirst(sql, this.readKey(entry, dialect));
+        if (found == null) {
+            const keys =
+                model.keys.map(column => DbContext.shownKey(column.property.read(entry.entity))).join(", ");
+
+            throw new InvalidOperationException(
+                `\`${DbContext.shortName(model.type)}\` with key ${keys} is gone, so reload can't read it.`,
+            );
+        }
+        const row = found.values();
+        const values = model.isPlain ? row : this.valuesOf(model, row, dialect);
+        for (int position = 0; position < model.columns.count(); position++) {
+            model.columns[position].property.fill(entry.entity, values[position]);
+        }
+        for (const relation of model.relations) {
+            await this.follow(entry.entity, relation);
+        }
+        this.storedAs(entry, this.cellsOf(model, entry.entity, dialect));
+        entry.state = EntityState.Unchanged;
+    }
+
+    /// Gives a loaded relation the row its foreign key names now.
+    private async void follow(Object entity, EntityRelation relation)
+    {
+        const related = this.relatedOf(entity, relation);
+        if (related == null) {
+            return;
+        }
+        const target = this.modelOf(relation.target);
+        const key = relation.foreignKey.property.read(entity);
+        if (key != null && DbContext.shownKey(target.key.property.read(related)) == DbContext.shownKey(key)) {
+            return;
+        }
+        relation.property.fill(entity, key == null ? null : await this.byKey(target, key));
+    }
+
+    private async Object byKey(EntityModel model, Any key)
+    {
+        const known = this.identity.get(DbContext.identityKey(model, [key]));
+        if (known != null) {
+            return known;
+        }
+        const dialect = this.dialect();
+        const sql = `SELECT ${model.columnNames().join(", ")} FROM ${model.table} WHERE ${DbContext.keyTest(model)}`;
+        const found =
+            await this.database.queryFirst(sql, this.cellsOfColumn(model.key, key, dialect))
+                ?? throw new InvalidOperationException(
+                    `\`${DbContext.shortName(model.type)}\` with key ${DbContext.shownKey(key)} is gone, so reload can't read it.`,
+                );
+
+        return this.entityOf(model, model.type, found.values(), dialect);
     }
 
     private bool pointsAtNew(TrackedEntry entry)
@@ -1009,6 +1096,8 @@ public class DbContext
             this.identity.set(key, entry.entity);
         }
     }
+
+    private static string shownKey(Any? key) => global.json_encode(key) as string ?? "";
 
     private static string identityKey(EntityModel model, List<Any?> key) =>
         model.table + "#" + (global.json_encode(key) as string ?? "");

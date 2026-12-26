@@ -13,6 +13,9 @@ public final class EntityEntry<T : Object>
 
     public EntityState state => this.tracked.state;
 
+    /// Reads the row again by its key into this object, which then counts as unchanged.
+    public async void reload() => await this.context.reload(this.tracked);
+
     public PropertyEntry<TValue> property<TValue>(Expression<Function<TValue(T)>> property) =>
         this.propertyNamed<TValue>(property.text().template(Dialect.Sqlite));
 
