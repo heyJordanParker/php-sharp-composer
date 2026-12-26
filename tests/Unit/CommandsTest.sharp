@@ -1,0 +1,62 @@
+namespace Sharp.System;
+
+import Sharp.IO.Console;
+import Sharp.Testing.Expect;
+import Sharp.Testing.FakeConsole;
+import Sharp.Testing.FakeEnvironment;
+import Sharp.Testing.Test;
+
+internal struct PruneOptions
+{
+    public PruneOptions(public int days { get; } = 30) {}
+}
+
+internal class Pruner
+{
+    public Pruner(private Console console) {}
+
+    public ExitCode prune(PruneOptions options)
+    {
+        this.console.writeLine(`pruned ${options.days}`);
+
+        return ExitCode.failure;
+    }
+
+    public async ExitCode pruneLater(PruneOptions options)
+    {
+        this.console.writeLine(`pruned later ${options.days}`);
+
+        return ExitCode.failure;
+    }
+}
+
+public final class CommandsTest
+{
+    [Test]
+    public void runRunsTheHandlerAndGivesItsExitCode()
+    {
+        const console = new FakeConsole();
+        const pruner = new Pruner(console);
+        const environment = new FakeEnvironment(["app", "orders:prune", "--days", "7"]);
+        const commands = new Commands(environment, console).add("orders:prune", "Deletes old orders.", pruner.prune);
+        Expect.that(console.written.count() == 0);
+
+        Expect.that(commands.run() == ExitCode.failure);
+        Expect.that(console.written.join("") == "pruned 7\n");
+    }
+
+    [Test]
+    public void runAwaitsAnAsyncHandler()
+    {
+        const console = new FakeConsole();
+        const pruner = new Pruner(console);
+        const environment = new FakeEnvironment(["app", "orders:prune"]);
+
+        const code = new Commands(environment, console)
+            .add("orders:prune", "Deletes old orders.", pruner.pruneLater)
+            .run();
+
+        Expect.that(code == ExitCode.failure);
+        Expect.that(console.written.join("") == "pruned later 30\n");
+    }
+}
