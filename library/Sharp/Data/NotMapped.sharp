@@ -1,0 +1,6 @@
+namespace Sharp.Data;
+
+import Attribute;
+
+[Attribute(Attribute.TARGET_PROPERTY)]
+public class NotMapped {}
