@@ -22,6 +22,7 @@
 - A PHP# developer can keep a property of a row out of its table.
 - A PHP# developer can have the database compute a column of a row.
 - A PHP# developer can run a rule on every save, and refuse the save.
+- A PHP# developer can run a rule on the stored rows after a save.
 - A PHP# developer can check the final state of a transaction, and refuse the commit.
 - A PHP# developer can start a checked query from SQL of their own.
 - A PHP# developer can see what a save changes.

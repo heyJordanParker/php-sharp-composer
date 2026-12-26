@@ -26,15 +26,8 @@ internal final class ContextTransaction : TransactionParticipant
             if (step.kind == StepKind.Delete && known?.state == EntityState.Added) {
                 this.changes.remove(entry.id);
             } else if (known == null || step.kind == StepKind.Delete) {
-                const change =
-                    new TrackedEntry(
-                        entry.entity,
-                        entry.model,
-                        step.kind == StepKind.Insert
-                            ? EntityState.Added
-                            : step.kind == StepKind.Update ? EntityState.Modified : EntityState.Deleted,
-                    );
-                change.original = known?.original ?? this.context.originalOf(entry);
+                const change = this.context.changeOf(step);
+                change.original = known?.original ?? change.original;
                 this.changes.set(entry.id, change);
             }
         }

@@ -5,4 +5,7 @@ import Sharp.Async;
 public interface SaveChangesInterceptor : Interceptor
 {
     async void savingChanges(DbContext context) uses Database, Events, Clock;
+
+    /// Runs in the same transaction once a save has written, with what that save changed. It may save again.
+    async void savedChanges(DbContext context, TransactionChanges changes) uses Database, Events, Clock {}
 }

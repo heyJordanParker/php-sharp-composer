@@ -90,9 +90,35 @@ public class DbContext
         if (this.open is ContextTransaction transaction) {
             transaction.record(steps);
         }
+        const changes = steps.map(step => this.changeOf(step));
         this.settle(steps);
+        // An empty save calls no rule, which ends a chain of rules that each save again.
+        if (!steps.isEmpty()) {
+            for (const interceptor of this.interceptors) {
+                if (interceptor is SaveChangesInterceptor rule) {
+                    await rule.savedChanges(this, new TransactionChanges(changes, this));
+                }
+            }
+        }
 
         return written;
+    }
+
+    /// The row a step writes, as a change: its state, and what the database held of it before.
+    internal TrackedEntry changeOf(Step step)
+    {
+        const entry = step.entry;
+        const change =
+            new TrackedEntry(
+                entry.entity,
+                entry.model,
+                step.kind == StepKind.Insert
+                    ? EntityState.Added
+                    : step.kind == StepKind.Update ? EntityState.Modified : EntityState.Deleted,
+            );
+        change.original = this.originalOf(entry);
+
+        return change;
     }
 
     internal async void committing(List<TrackedEntry> changes)
