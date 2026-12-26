@@ -15,7 +15,6 @@ public class DbContext
 {
     private Map<int, TrackedEntry> tracked = [:];
     private Map<string, Object> identity = [:];
-    private ModelBuilder? built = null;
     private ContextTransaction? open = null;
 
     public DbContext(
@@ -673,24 +672,15 @@ public class DbContext
 
     internal List<QueryText> filtersOf(Class<Any?> type, List<Object> ignored)
     {
-        const filters = this.model().filters.get(type.name()) ?? [];
+        // The model is kept by no field: a filter holds this context, so keeping it would tie each context and every
+        // object it tracks into a cycle that only the cycle collector frees.
+        const model = new ModelBuilder();
+        this.onModelCreating(model);
+        const filters = model.filters.get(type.name()) ?? [];
 
         const left = ignored.map(name => global.spl_object_id(name));
 
         return filters.filter(filter => !left.contains(global.spl_object_id(filter.name))).map(filter => filter.text());
-    }
-
-    private ModelBuilder model()
-    {
-        const known = this.built;
-        if (known != null) {
-            return known;
-        }
-        const model = new ModelBuilder();
-        this.onModelCreating(model);
-        this.built = model;
-
-        return model;
     }
 
     internal EntityModel modelOf(Class<Object> type) => EntityModel.mappingOf(type);
