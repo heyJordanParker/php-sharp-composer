@@ -2,7 +2,7 @@ namespace Sharp.Analysis;
 
 import Mago.Engine;
 
-extern Any? Engine.ask(string question, Any? ...arguments) uses any;
+extern Any? Engine.ask(string question, Any? ...arguments) uses none;
 
 internal class HostClient
 {
