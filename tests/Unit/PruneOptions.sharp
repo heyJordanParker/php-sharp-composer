@@ -1,0 +1,6 @@
+namespace Sharp.System;
+
+internal struct PruneOptions
+{
+    public PruneOptions(public int days { get; } = 30) {}
+}
