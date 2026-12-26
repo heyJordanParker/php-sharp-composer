@@ -19,4 +19,25 @@ public final class ModelBuilder
             );
         this.filters.set(entity, [...others, filter]);
     }
+
+    internal bool isKept(Object context) =>
+        this
+            .filters
+            .values()
+            .filter((List<QueryFilter> all) => !all.filter(filter => !filter.readsOnly(context)).isEmpty())
+            .isEmpty();
+
+    // This model holding an empty object in place of the context that built it, so it keeps no context alive. A kept
+    // filter is bound to the context that asks before it reads.
+    internal ModelBuilder holding()
+    {
+        const model = new ModelBuilder();
+        const blank = new ModelBuilder();
+        for (const entity of this.filters.keys()) {
+            const all = this.filters.get(entity) ?? [];
+            model.filters.set(entity, all.map(filter => filter.holding(blank)));
+        }
+
+        return model;
+    }
 }

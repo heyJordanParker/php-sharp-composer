@@ -9,7 +9,7 @@ public final class EntityTypeBuilder<T : Object>
 
     public EntityTypeBuilder<T> hasQueryFilter<TFilter : Object>(TFilter name, Expression<Function<bool(T)>> filter)
     {
-        this.model.filter(this.entity, new QueryFilter(name, () => filter.text()));
+        this.model.filter(this.entity, filter.filter(name));
 
         return this;
     }

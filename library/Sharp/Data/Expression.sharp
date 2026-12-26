@@ -1,5 +1,11 @@
 namespace Sharp.Data;
 
+import ReflectionFunction;
+import ReflectionFunctionAbstract;
+
+extern ReflectionFunctionAbstract.getClosureThis uses none;
+extern ReflectionFunctionAbstract.getClosureUsedVariables uses none;
+
 public final class Expression<out TFunction>
 {
     public Expression(
@@ -15,5 +21,22 @@ public final class Expression<out TFunction>
         const values = this.values;
 
         return new QueryText(this.sqlite, this.mysql, this.postgres, values(), this.decimals);
+    }
+
+    internal QueryFilter filter(Object name)
+    {
+        const reading = new ReflectionFunction(this.values);
+        const holder = reading.getClosureThis();
+
+        return new QueryFilter(
+            name,
+            this.sqlite,
+            this.mysql,
+            this.postgres,
+            this.decimals,
+            this.values,
+            holder == null ? null : global.spl_object_id(holder),
+            global.count(reading.getClosureUsedVariables()) > 0,
+        );
     }
 }

@@ -1,9 +1,48 @@
 namespace Sharp.Data;
 
+// A filter as the model keeps it. `values` is a lambda of the context that declared it, the object `holder` names, so
+// it reads another context's values once it is bound to that one.
 internal final class QueryFilter
 {
     internal QueryFilter(
         internal Object name { get; },
-        internal Function<QueryText()> text { get; },
+        private string sqlite,
+        private string mysql,
+        private string postgres,
+        private List<string> decimals,
+        private Any? values,
+        private int? holder,
+        private bool readsLocals,
     ) {}
+
+    internal QueryText text(Object context)
+    {
+        // A bound closure passes no `as Function<…>` check, so plain PHP calls it.
+        const values =
+            global.call_user_func("call_user_func", this.holder == null ? this.values : this.boundTo(context));
+
+        return new QueryText(this.sqlite, this.mysql, this.postgres, values as List<Any?> ?? [], this.decimals);
+    }
+
+    // Whether a model kept for `context`'s class can read this filter for another context of the class: its values come
+    // from the context alone, or from nothing that changes.
+    internal bool readsOnly(Object context) =>
+        !this.readsLocals && (this.holder == null || this.holder == global.spl_object_id(context));
+
+    // The same filter bound to `blank`, which the model keeps in place of the context that declared it.
+    internal QueryFilter holding(Object blank) =>
+        this.holder == null
+            ? this
+            : new QueryFilter(
+                this.name,
+                this.sqlite,
+                this.mysql,
+                this.postgres,
+                this.decimals,
+                this.boundTo(blank),
+                this.holder,
+                this.readsLocals,
+            );
+
+    private Any? boundTo(Object context) => global.call_user_func("Closure::bind", this.values, context);
 }

@@ -13,6 +13,7 @@ import Throwable;
 
 public class DbContext
 {
+    private static Map<string, ModelBuilder> models = [:];
     private Map<int, TrackedEntry> tracked = [:];
     private Map<string, Object> identity = [:];
     private ContextTransaction? open = null;
@@ -672,15 +673,32 @@ public class DbContext
 
     internal List<QueryText> filtersOf(Class<Any?> type, List<Object> ignored)
     {
-        // The model is kept by no field: a filter holds this context, so keeping it would tie each context and every
-        // object it tracks into a cycle that only the cycle collector frees.
-        const model = new ModelBuilder();
-        this.onModelCreating(model);
-        const filters = model.filters.get(type.name()) ?? [];
+        const filters = this.model().filters.get(type.name()) ?? [];
 
         const left = ignored.map(name => global.spl_object_id(name));
 
-        return filters.filter(filter => !left.contains(global.spl_object_id(filter.name))).map(filter => filter.text());
+        return filters.filter(filter => !left.contains(global.spl_object_id(filter.name))).map(
+            filter => filter.text(this),
+        );
+    }
+
+    // As Entity Framework Core does, `onModelCreating` runs once for each context class, and each query reads a filter's
+    // values from its own context. A filter that reads a local or another object is built again for each query, so no
+    // context reads another's value.
+    private ModelBuilder model()
+    {
+        const written = global.get_class(this);
+        const known = DbContext.models.get(written);
+        if (known != null) {
+            return known;
+        }
+        const model = new ModelBuilder();
+        this.onModelCreating(model);
+        if (model.isKept(this)) {
+            DbContext.models.set(written, model.holding());
+        }
+
+        return model;
     }
 
     internal EntityModel modelOf(Class<Object> type) => EntityModel.mappingOf(type);
