@@ -365,23 +365,19 @@ public class DbContext
         List<QueryText> targets,
         List<QueryText> values,
     ) {
-        List<string> columns = [];
-        Map<string, List<int>> sets = [:];
+        List<int> positions = [];
         List<List<string>> paths = [];
         for (let index = 0; index < targets.count(); index++) {
             const path = global.explode("\u{1f}", targets[index].template(writer.dialect));
             paths.add(path);
-            if (!sets.has(path[0])) {
-                columns.add(path[0]);
-            }
-            sets.set(path[0], [...(sets.get(path[0]) ?? []), index]);
+            positions.add(index);
         }
         Map<string, Clause> assignments = [:];
-        for (const name of columns) {
+        for (const [name, indexes] of positions.groupBy(index => paths[index][0])) {
             const before = writer.values().count();
             const column = model.columns.firstOrNull(candidate => candidate.name == name);
             string expression = call == "executeUpsert" ? `${model.table}.${name}` : name;
-            for (const index of sets.get(name) ?? []) {
+            for (const index of indexes) {
                 const path = paths[index];
                 const value = values[index];
                 if (path.count() > 1) {
@@ -427,8 +423,7 @@ public class DbContext
         this.participate();
         const model = this.modelOf(type);
         const dialect = this.dialect();
-        Map<string, List<string>> columns = [:];
-        Map<string, List<List<Any?>>> cells = [:];
+        List<[string, List<string>, List<Any?>]> shaped = [];
         for (const row of rows) {
             List<string> names = [];
             List<Any?> given = [];
@@ -441,15 +436,13 @@ public class DbContext
                 names = [...names, ...column.columnNames()];
                 given = [...given, ...stored[position]];
             }
-            const shape = names.join(", ");
-            columns.set(shape, names);
-            cells.set(shape, [...(cells.get(shape) ?? []), given]);
+            shaped.add([names.join(", "), names, given]);
         }
         List<Upsert> statements = [];
         const limit = dialect == Dialect.Sqlite ? 32766 : 65535;
-        for (const shape of columns.keys()) {
-            const names = columns.get(shape) ?? [];
-            const given = cells.get(shape) ?? [];
+        for (const [shape, entries] of shaped.groupBy(entry => entry[0])) {
+            const names = entries[0][1];
+            const given = entries.map(entry => entry[2]);
             const writer = this.writer(query, qualifyRows: true);
             const conflict = this.conflict(query, model, writer, names, matched, targets, values, isDoNothing);
             const tail = conflict.clause;

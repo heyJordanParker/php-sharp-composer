@@ -46,16 +46,20 @@ internal class NodeStore
 
             return every;
         }
-        Map<string, List<int>> byKind = this.idsByKind ?? [:];
-        if (this.idsByKind == null) {
-            for (let id = 0; id < this.nodeCount; id++) {
-                const name = this.readKind(id * NodeStore.RECORD_SIZE).value;
-                byKind[name] = [...(byKind[name] ?? []), id];
-            }
-            this.idsByKind = byKind;
-        }
+        const byKind = this.idsByKind ?? this.groupByKind();
+        this.idsByKind = byKind;
 
         return this.many(byKind[kind.value] ?? []);
+    }
+
+    private Map<string, List<int>> groupByKind()
+    {
+        List<int> ids = [];
+        for (let id = 0; id < this.nodeCount; id++) {
+            ids.add(id);
+        }
+
+        return ids.groupBy(id => this.readKind(id * NodeStore.RECORD_SIZE).value);
     }
 
     internal List<Node> children(Node node)

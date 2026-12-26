@@ -381,7 +381,7 @@ internal class AnalyzerProtocol
         }
         const activeHooks = reader.readU16List(activeHookCount);
         const fileCount = reader.readCount(1_000_000);
-        Map<int, List<CodebaseScanFile>> filesByHook = [:];
+        List<[int, CodebaseScanFile]> matches = [];
         for (let fileIndex = 0; fileIndex < fileCount; fileIndex++) {
             const hookCount = reader.readCount(65_536);
             if (hookCount == 0) {
@@ -394,10 +394,14 @@ internal class AnalyzerProtocol
             }
             const file = AnalyzerProtocol.readCodebaseScanFile(reader, path);
             for (const hook of hooks) {
-                filesByHook[hook] = [...(filesByHook[hook] ?? []), file];
+                matches.add([hook, file]);
             }
         }
         reader.finish();
+        Map<int, List<CodebaseScanFile>> filesByHook = [:];
+        for (const [hook, matched] of matches.groupBy(found => found[0])) {
+            filesByHook[hook] = matched.map(found => found[1]);
+        }
 
         return [firstBatch, lastBatch, activeHooks, filesByHook];
     }

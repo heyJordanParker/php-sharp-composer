@@ -30,7 +30,10 @@ public synchronized class FakeCache : Cache
             if (tag == "") {
                 throw new ArgumentException("FakeCache.set: a tag is empty");
             }
-            this.tagged[tag] = [...(this.tagged.get(tag) ?? []), key];
+            let keys = this.tagged.get(tag) ?? [];
+            this.tagged.remove(tag);
+            keys.add(key);
+            this.tagged[tag] = keys;
         }
     }
 

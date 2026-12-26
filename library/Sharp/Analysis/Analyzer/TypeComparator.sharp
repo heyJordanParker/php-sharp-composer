@@ -38,7 +38,7 @@ public class TypeComparator
         }
         List<bool> results = [];
         Map<string, TypeComparison> pending = [:];
-        Map<string, List<int>> positions = [:];
+        List<[string, int]> waiting = [];
         for (const comparison of comparisons) {
             const key = global.serialize([comparison.kind.value, comparison.left.encode(), comparison.right.encode()]);
             const cached = this.cached(comparison, key);
@@ -50,7 +50,7 @@ public class TypeComparator
             if (!pending.has(key)) {
                 pending[key] = comparison;
             }
-            positions[key] = [...(positions[key] ?? []), results.count()];
+            waiting.add([key, results.count()]);
             results.add(false);
         }
         if (pending.isEmpty()) {
@@ -72,13 +72,14 @@ public class TypeComparator
                 ? [AnalyzerProtocol.readTypeComparisonResponse(response)]
                 : AnalyzerProtocol.readTypeComparisonBatchResponse(response, requests.count());
         const keys = pending.keys();
+        const positions = waiting.groupBy(entry => entry[0]);
         for (let index = 0; index < keys.count(); index++) {
             const key = keys[index];
             const answer = found[index];
             this.remember(pending[key] ?? first, key, answer);
             this.recordClassLikes(answer.classLikes);
-            for (const position of positions[key] ?? []) {
-                results[position] = answer.result;
+            for (const entry of positions[key] ?? []) {
+                results[entry[1]] = answer.result;
             }
         }
 

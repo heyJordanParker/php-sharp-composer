@@ -44,14 +44,18 @@ internal class WorkerProtocol
         if (workerCount == 0) {
             throw new ProtocolViolationException("A worker reduction request contains no worker payloads.");
         }
-        Map<int, List<string>> payloadsByExtension = [:];
+        List<[int, string]> collected = [];
         for (let workerIndex = 0; workerIndex < workerCount; workerIndex++) {
             const workerPayloads = WorkerProtocol.readCollectResponse(reader.readList(), reducerIndices);
             for (const [extensionIndex, payload] of workerPayloads) {
-                payloadsByExtension[extensionIndex] = [...(payloadsByExtension[extensionIndex] ?? []), payload];
+                collected.add([extensionIndex, payload]);
             }
         }
         reader.finish();
+        Map<int, List<string>> payloadsByExtension = [:];
+        for (const [extensionIndex, entries] of collected.groupBy(entry => entry[0])) {
+            payloadsByExtension[extensionIndex] = entries.map(entry => entry[1]);
+        }
 
         return payloadsByExtension;
     }

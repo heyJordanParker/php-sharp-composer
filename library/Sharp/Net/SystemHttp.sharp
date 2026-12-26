@@ -57,13 +57,17 @@ public effect class SystemHttp : Http
 
     private static Map<string, List<string>> headers(string text)
     {
-        Map<string, List<string>> headers = [:];
+        List<[string, string]> fields = [];
         for (const line of global.explode("\r\n", text)) {
             const parts = line.split(":", 2);
             if (parts.count() == 2) {
                 const name = global.strtolower(global.trim(parts[0]));
-                headers[name] = [...(headers.get(name) ?? []), global.trim(parts[1])];
+                fields.add([name, global.trim(parts[1])]);
             }
+        }
+        Map<string, List<string>> headers = [:];
+        for (const [name, named] of fields.groupBy(field => field[0])) {
+            headers[name] = named.map(field => field[1]);
         }
 
         return headers;
