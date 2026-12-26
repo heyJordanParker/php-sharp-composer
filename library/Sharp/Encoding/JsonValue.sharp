@@ -3,95 +3,15 @@ namespace Sharp.Encoding;
 import Sharp.Internal;
 
 extern Internal.jsonProblem uses none;
+extern Internal.jsonText uses none;
 
 public struct JsonValue : JsonSerializable
 {
     public Any? value { get; }
-    private string canonical;
 
     public JsonValue(Any? value)
     {
         this.value = value;
-        this.canonical = JsonValue.canonicalOf(value);
-    }
-
-    private static string canonicalOf(Any? value)
-    {
-        if (value is bool flag) {
-            return flag ? "true" : "false";
-        }
-        if (value is int whole) {
-            return `${whole}`;
-        }
-        if (value is float fraction) {
-            return global.is_finite(fraction)
-            && global.floor(fraction) == fraction
-            && fraction >= -9.223372036854775808E18
-            && fraction < 9.223372036854775808E18
-                ? `${global.intval(fraction)}`
-                : JsonValue.number(fraction);
-        }
-        if (value is string text) {
-            return JsonValue.encoded(text);
-        }
-        if (value is List<Any?> items) {
-            return "[" + items.map((Any? item) => JsonValue.canonicalOf(item)).join(",") + "]";
-        }
-        if (value is Map<string, Any?> fields) {
-            return "{"
-            + fields
-                .keys()
-                .sortedBy((string key) => JsonValue.units(key))
-                .map((string key) => JsonValue.encoded(key) + ":" + JsonValue.canonicalOf(fields.get(key)))
-                .join(",")
-            + "}";
-        }
-
-        return "null";
-    }
-
-    private static string number(float value)
-    {
-        if (!global.is_finite(value)) {
-            return "null";
-        }
-        const parts = global.explode("e", JsonValue.encoded(global.abs(value)));
-        const mantissa = parts[0];
-        const exponent = parts.count() > 1 ? global.intval(parts[1]) : 0;
-        const all = global.str_replace(".", "", mantissa);
-        const leading = global.strlen(all) - global.strlen(global.ltrim(all, "0"));
-        const digits = global.trim(all, "0");
-        const count = global.strlen(digits);
-        const point = (global.strpos(mantissa, ".") as int ?? global.strlen(mantissa)) - leading + exponent;
-        const written =
-            count <= point && point <= 21
-                ? digits + global.str_repeat("0", global.max(0, point - count))
-                : 0 < point && point <= 21
-                    ? global.substr(digits, 0, point) + "." + global.substr(digits, point)
-                    : -6 < point && point <= 0
-                        ? "0." + global.str_repeat("0", global.max(0, -point)) + digits
-                        : (count == 1 ? digits : global.substr(digits, 0, 1) + "." + global.substr(digits, 1))
-                            + (point > 0 ? `e+${point - 1}` : `e${point - 1}`);
-
-        return value < 0.0 ? `-${written}` : written;
-    }
-
-    private static string encoded(Any? value)
-    {
-        const text =
-            global.json_encode(
-                value,
-                global.JSON_UNESCAPED_SLASHES | global.JSON_UNESCAPED_UNICODE | global.JSON_UNESCAPED_LINE_TERMINATORS,
-            );
-
-        return text is string written ? written : "null";
-    }
-
-    private static string units(string key)
-    {
-        const converted = global.mb_convert_encoding(key, "UTF-16BE", "UTF-8");
-
-        return converted is string text ? text : key;
     }
 
     public static Result<JsonValue, ParseError> parse(Any? value) =>
@@ -109,9 +29,10 @@ public struct JsonValue : JsonSerializable
         return new ParseError(fields);
     }
 
-    public static bool operator ==(JsonValue a, JsonValue b) => a.canonical == b.canonical;
+    public static bool operator ==(JsonValue a, JsonValue b) =>
+        Internal.jsonText(a.value) == Internal.jsonText(b.value);
 
-    public int hash() => global.crc32(this.canonical);
+    public int hash() => global.crc32(Internal.jsonText(this.value));
 
     public Any? jsonSerialize() => this.value;
 }
