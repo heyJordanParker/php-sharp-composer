@@ -30,9 +30,10 @@ public class DbContext
 
     public EntityEntry<T> entry<T : Object>(T entity)
     {
+        const name = DbContext.shortName(Class.of(entity));
         const tracked =
             this.entryOf(entity) ?? throw new InvalidOperationException(
-                `The context doesn't track this \`${DbContext.shortName(Class.of(entity))}\`. Read it, or add it first.`,
+                `The context doesn't track this \`${name}\`. Read it, or add it first.`,
             );
         this.detect(tracked, this.dialect());
 
@@ -814,12 +815,10 @@ public class DbContext
         }
         const model = entry.model;
         const dialect = this.dialect();
-        const sql =
-            `SELECT ${model.columnNames().join(", ")} FROM ${model.table} WHERE ${DbContext.keyTest(model)}`;
+        const sql = `SELECT ${model.columnNames().join(", ")} FROM ${model.table} WHERE ${DbContext.keyTest(model)}`;
         const found = await this.database.queryFirst(sql, this.readKey(entry, dialect));
         if (found == null) {
-            const keys =
-                model.keys.map(column => DbContext.shownKey(column.property.read(entry.entity))).join(", ");
+            const keys = model.keys.map(column => DbContext.shownKey(column.property.read(entry.entity))).join(", ");
 
             throw new InvalidOperationException(
                 `\`${DbContext.shortName(model.type)}\` with key ${keys} is gone, so reload can't read it.`,
@@ -862,10 +861,15 @@ public class DbContext
         const dialect = this.dialect();
         const sql = `SELECT ${model.columnNames().join(", ")} FROM ${model.table} WHERE ${DbContext.keyTest(model)}`;
         const found =
-            await this.database.queryFirst(sql, this.cellsOfColumn(model.key, key, dialect))
-                ?? throw new InvalidOperationException(
-                    `\`${DbContext.shortName(model.type)}\` with key ${DbContext.shownKey(key)} is gone, so reload can't read it.`,
-                );
+            await this.database.queryFirst(sql, this.cellsOfColumn(
+                model.key,
+                key,
+                dialect,
+            )) ?? throw new InvalidOperationException(
+                `\`${DbContext.shortName(model.type)}\` with key ${DbContext.shownKey(
+                    key,
+                )} is gone, so reload can't read it.`,
+            );
 
         return this.entityOf(model, model.type, found.values(), dialect);
     }
