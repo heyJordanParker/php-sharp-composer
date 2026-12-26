@@ -4,5 +4,23 @@ import Sharp.Async;
 
 internal synchronized class DatabaseTurn
 {
+    private bool opened = false;
+
     public async T run<T>(Async<T> call) => await call;
+
+    /// Runs `opening` once, inside the turn of the first statement, whose own statements go on as part of that turn.
+    public async void once(Function<Async<void>() uses Database> opening)
+    {
+        if (this.opened) {
+            return;
+        }
+        this.opened = true;
+        bool done = false;
+        try {
+            await opening();
+            done = true;
+        } finally {
+            this.opened = done;
+        }
+    }
 }

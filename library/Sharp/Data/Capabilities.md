@@ -20,6 +20,7 @@
 - A PHP# developer can store several classes in one table, and read each row as its own class.
 - A PHP# developer can store a value type in one column.
 - A PHP# developer can keep a property of a row out of its table.
+- A PHP# developer can set a value on the connection of each request.
 - A PHP# developer can have the database compute a column of a row.
 - A PHP# developer can run a rule on every save, and refuse the save.
 - A PHP# developer can run a rule on the stored rows after a save.

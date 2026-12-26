@@ -59,6 +59,7 @@ public effect abstract class Database
 
     private async T attempt<T>(Function<Async<T>() uses Database, Events, Clock> body, TransactionScope scope)
     {
+        await this.opening();
         await this.begin();
         const held = Internal.holdEmits();
         try {
@@ -90,7 +91,24 @@ public effect abstract class Database
             return await statement;
         }
 
-        return await this.turn().run<T>(statement);
+        return await this.turn().run<T>(this.afterOpening<T>(statement));
+    }
+
+    private async T afterOpening<T>(Async<T> statement)
+    {
+        await this.opening();
+
+        return await statement;
+    }
+
+    private async void opening() => await this.turn().once(() => this.connectionTaken());
+
+    protected virtual async void connectionTaken() {}
+
+    /// Lets the next statement take a connection as the first one did.
+    internal void connectionGiven()
+    {
+        this.held = null;
     }
 
     private DatabaseTurn turn() => this.held ??= new DatabaseTurn();

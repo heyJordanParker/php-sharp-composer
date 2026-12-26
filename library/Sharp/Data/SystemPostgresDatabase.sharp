@@ -7,14 +7,26 @@ public effect class SystemPostgresDatabase : PostgresDatabase, Disposable
 {
     private DriverConnection database;
 
-    public SystemPostgresDatabase(string connection, string? user = null, string? password = null)
-    {
+    public SystemPostgresDatabase(
+        string connection,
+        string? user = null,
+        string? password = null,
+        private List<DbConnectionInterceptor> interceptors = [],
+    ) {
         this.database = new DriverConnection("postgres", connection, user, password);
     }
 
     public void dispose()
     {
         this.database.close();
+        this.connectionGiven();
+    }
+
+    protected override async void connectionTaken()
+    {
+        for (const interceptor of this.interceptors) {
+            await interceptor.connectionOpened(this);
+        }
     }
 
     public override async List<Map<string, Any?>> query(string sql, List<Any?> parameters = []) =>

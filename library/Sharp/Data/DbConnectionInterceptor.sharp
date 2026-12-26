@@ -1,0 +1,7 @@
+namespace Sharp.Data;
+
+public interface DbConnectionInterceptor
+{
+    /// Runs before the first statement of each scope, on the connection the database took for it.
+    async void connectionOpened(Database database) uses Database;
+}

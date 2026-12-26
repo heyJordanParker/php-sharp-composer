@@ -6,14 +6,26 @@ public effect class SystemMySqlDatabase : Database, Disposable
 {
     private DriverConnection database;
 
-    public SystemMySqlDatabase(string connection, string? user = null, string? password = null)
-    {
+    public SystemMySqlDatabase(
+        string connection,
+        string? user = null,
+        string? password = null,
+        private List<DbConnectionInterceptor> interceptors = [],
+    ) {
         this.database = new DriverConnection("mysql", connection, user, password);
     }
 
     public void dispose()
     {
         this.database.close();
+        this.connectionGiven();
+    }
+
+    protected override async void connectionTaken()
+    {
+        for (const interceptor of this.interceptors) {
+            await interceptor.connectionOpened(this);
+        }
     }
 
     public override async List<Map<string, Any?>> query(string sql, List<Any?> parameters = []) =>
