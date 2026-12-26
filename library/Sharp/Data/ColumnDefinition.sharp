@@ -14,10 +14,27 @@ internal struct ColumnDefinition
         internal int? maxLength { get; },
         internal int precision { get; },
         internal int scale { get; },
+        internal string? computedSql { get; },
     ) {}
 
-    internal static ColumnDefinition of<T>(string name, bool generated, int? maxLength, int precision, int scale) =>
-        ColumnDefinition.ofType(name, typeof(T), typeof(T).isNullable(), generated, maxLength, precision, scale);
+    internal static ColumnDefinition of<T>(
+        string name,
+        bool generated,
+        int? maxLength,
+        int precision,
+        int scale,
+        string? computedSql,
+    ) =>
+        ColumnDefinition.ofType(
+            name,
+            typeof(T),
+            typeof(T).isNullable(),
+            generated,
+            maxLength,
+            precision,
+            scale,
+            computedSql,
+        );
 
     internal static ColumnDefinition ofType(
         string name,
@@ -27,6 +44,7 @@ internal struct ColumnDefinition
         int? maxLength,
         int precision,
         int scale,
+        string? computedSql = null,
     ) {
         const bare = type.isNullable() ? type.nonNullable() : type;
         const named = bare.enumBackingType() ?? bare;
@@ -51,7 +69,7 @@ internal struct ColumnDefinition
                                                 `ColumnDefinition: ${type.name()} is no column type.`,
                                             );
 
-        return new ColumnDefinition(name, kind, nullable, generated, maxLength, precision, scale);
+        return new ColumnDefinition(name, kind, nullable, generated, maxLength, precision, scale, computedSql);
     }
 
     internal bool matches(ColumnDefinition other) =>
@@ -60,5 +78,6 @@ internal struct ColumnDefinition
             && this.generated == other.generated
             && this.maxLength == other.maxLength
             && this.precision == other.precision
-            && this.scale == other.scale;
+            && this.scale == other.scale
+            && this.computedSql == other.computedSql;
 }

@@ -157,6 +157,11 @@ internal static class MigrationSource
         if (column.kind == ColumnKind.Decimal) {
             text = `${text}, precision: ${column.precision}, scale: ${column.scale}`;
         }
+        const computed = column.computedSql;
+        if (computed != null) {
+            const escaped = global.str_replace(["\\", "\""], ["\\\\", "\\\""], computed) as string;
+            text = `${text}, computedSql: "${escaped}"`;
+        }
 
         return text;
     }

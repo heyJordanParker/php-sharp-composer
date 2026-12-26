@@ -40,6 +40,10 @@ internal static class MigrationChanges
             const known = from.columns.firstOrNull(candidate => candidate.name == column.name);
             if (known == null) {
                 operations.add(new SchemaOperation(OperationKind.AddColumn, table: to.name, columns: [column]));
+            } else if (!known.matches(column) && (known.computedSql != null || column.computedSql != null)) {
+                // The database works a computed column out again, so one that changed is made anew.
+                operations.add(new SchemaOperation(OperationKind.DropColumn, table: to.name, name: column.name));
+                operations.add(new SchemaOperation(OperationKind.AddColumn, table: to.name, columns: [column]));
             } else if (!known.matches(column)) {
                 operations.add(new SchemaOperation(OperationKind.AlterColumn, table: to.name, columns: [column]));
             }

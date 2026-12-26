@@ -1,0 +1,12 @@
+namespace Sharp.Data;
+
+import Attribute;
+
+/// The database computes the property's column from this SQL, so a save never writes it and reads it back.
+[Attribute(Attribute.TARGET_PROPERTY)]
+public class ComputedColumnSql
+{
+    public ComputedColumnSql(
+        public string sql { get; },
+    ) {}
+}

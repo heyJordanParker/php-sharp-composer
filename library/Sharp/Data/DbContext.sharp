@@ -498,7 +498,9 @@ public class DbContext
             const stored = this.cellsOf(own, row, dialect);
             for (let position = 0; position < own.columns.count(); position++) {
                 const column = own.columns[position];
-                if (model.generated && column.isKey && (stored[position][0] == null || stored[position][0] == 0)) {
+                const unwritten =
+                    model.generated && column.isKey && (stored[position][0] == null || stored[position][0] == 0);
+                if (unwritten || column.computedSql != null) {
                     continue;
                 }
                 names = [...names, ...column.columnNames()];
@@ -920,7 +922,8 @@ public class DbContext
                 const relation = entry.model.relationOf(column);
                 const related = relation == null ? null : this.relatedOf(entry.entity, relation);
                 const isNew = related != null && this.entryOf(related)?.state == EntityState.Added;
-                if (!column.isKey && (isNew || entry.current[position] != this.originalOf(entry)[position])) {
+                const written = !column.isKey && column.computedSql == null;
+                if (written && (isNew || entry.current[position] != this.originalOf(entry)[position])) {
                     changed.add(position);
                 }
             }
@@ -987,7 +990,7 @@ public class DbContext
         List<string> names = [];
         for (let position = 0; position < entry.model.columns.count(); position++) {
             const column = entry.model.columns[position];
-            if (!(entry.model.generated && column.isKey)) {
+            if (!(entry.model.generated && column.isKey) && column.computedSql == null) {
                 positions.add(position);
                 for (const name of column.columnNames()) {
                     names.add(name);
@@ -1041,7 +1044,17 @@ public class DbContext
             }
         }
 
-        return new Step(entry, kind, sql, values, binds, cells);
+        const step = new Step(entry, kind, sql, values, binds, cells);
+        for (const key of entry.model.keys) {
+            const relation = entry.model.relationOf(key);
+            const related = relation == null ? null : this.relatedOf(entry.entity, relation);
+            step.keySources = [
+                ...step.keySources,
+                related == null ? null : plan.inserts.get(global.spl_object_id(related)),
+            ];
+        }
+
+        return step;
     }
 
     private static async int run(Database database, List<Step> steps, Dialect dialect)
@@ -1071,6 +1084,9 @@ public class DbContext
                         `Saving \`${DbContext.shortName(step.entry.model.type)}\` changed no row: another call deleted it.`,
                     );
                 }
+                if (step.kind != StepKind.Delete && !step.entry.model.computedPositions().isEmpty()) {
+                    step.computed = await DbContext.computedOf(database, step);
+                }
             } catch (SaveChangesError failure) {
                 throw failure;
             } catch (Throwable failure) {
@@ -1082,9 +1098,42 @@ public class DbContext
         return written;
     }
 
+    private static async List<Any?> computedOf(Database database, Step step)
+    {
+        const model = step.entry.model;
+        List<Any?> key = [];
+        for (let place = 0; place < model.keys.count(); place++) {
+            const column = model.keys[place];
+            const source = step.keySources[place];
+            if (source != null) {
+                key.add(source.key);
+            } else if (model.generated && step.kind == StepKind.Insert) {
+                key.add(step.key);
+            } else {
+                for (const cell of step.cells[model.positionOf(column)]) {
+                    key.add(cell);
+                }
+            }
+        }
+        const names = model.computedPositions().flatMap(position => model.columns[position].columnNames());
+        const found =
+            await database.queryFirst(
+                `SELECT ${names.join(", ")} FROM ${model.table} WHERE ${DbContext.keyTest(model)}`,
+                key,
+            ) ?? throw new InvalidOperationException(
+                `\`${DbContext.shortName(model.type)}\` is gone, so its computed columns can't be read.`,
+            );
+
+        return found.values();
+    }
+
     private void fill(List<Step> steps)
     {
+        const dialect = this.dialect();
         for (const step of steps) {
+            if (!step.computed.isEmpty()) {
+                this.fillComputed(step, dialect);
+            }
             if (step.kind == StepKind.Insert && step.entry.model.generated) {
                 const key = step.entry.model.key;
                 key.property.fill(step.entry.entity, key.isBacked ? DbContext.structOf(key.type, key.fields, [
@@ -1098,6 +1147,22 @@ public class DbContext
                     relation.foreignKey.property.fill(step.entry.entity, this.keyOf(step.entry.entity, relation));
                 }
             }
+        }
+    }
+
+    private void fillComputed(Step step, Dialect dialect)
+    {
+        const model = step.entry.model;
+        int at = 0;
+        for (const position of model.computedPositions()) {
+            const column = model.columns[position];
+            Map<string, Any?> own = [:];
+            for (const name of column.columnNames()) {
+                own.set(name, step.computed[at]);
+                at = at + 1;
+            }
+            const value = column.isPlain ? step.computed[at - 1] : this.readColumn(column, own, dialect);
+            column.property.fill(step.entry.entity, value);
         }
     }
 
@@ -1121,7 +1186,7 @@ public class DbContext
             }
             entry.state = EntityState.Unchanged;
             entry.isMarked = false;
-            entry.original = step.kind == StepKind.Update && step.binds.isEmpty()
+            entry.original = step.kind == StepKind.Update && step.binds.isEmpty() && step.computed.isEmpty()
                 ? step.cells
                 : this.cellsOf(entry.model, entry.entity, dialect);
             entry.row = null;

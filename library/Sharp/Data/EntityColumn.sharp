@@ -15,12 +15,16 @@ internal final class EntityColumn
     ) {
         const bare = type.isNullable() ? type.nonNullable() : type;
         this.width = this.columnNames().count();
+        this.computedSql = property.reflected.attributes<ComputedColumnSql>().firstOrNull(any => true)?.sql;
         this.isPlain =
             !isJson
             && fields.isEmpty()
             && cases.isEmpty()
             && (bare == typeof(int) || bare == typeof(float) || bare == typeof(string));
     }
+
+    /// The SQL the database computes this column from, or null for a column the app writes.
+    internal string? computedSql { get; }
 
     /// How many columns of a row hold this property.
     internal int width { get; }

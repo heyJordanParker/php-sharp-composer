@@ -12,4 +12,10 @@ internal final class Step
     ) {}
 
     internal Any? key { get; set; } = null;
+
+    /// For each key of the row, the insert that gives it, or null for a key the row already holds.
+    internal List<Step?> keySources { get; set; } = [];
+
+    /// The columns the database computes, as they are after this step wrote the row.
+    internal List<Any?> computed { get; set; } = [];
 }

@@ -86,6 +86,7 @@ internal static class ModelSchema
                     length,
                     18,
                     2,
+                    column.computedSql,
                 ));
             }
             for (const field of column.isBacked ? [] : column.fields) {

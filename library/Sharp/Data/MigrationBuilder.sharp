@@ -39,6 +39,7 @@ public final class MigrationBuilder
         int? maxLength = null,
         int precision = 18,
         int scale = 2,
+        string? computedSql = null,
     ) {
         this.operations.add(new SchemaOperation(OperationKind.AddColumn, table: table, columns: [ColumnDefinition.of<T>(
             name,
@@ -46,6 +47,7 @@ public final class MigrationBuilder
             maxLength,
             precision,
             scale,
+            computedSql,
         )]));
     }
 
@@ -69,10 +71,11 @@ public final class MigrationBuilder
         int? maxLength = null,
         int precision = 18,
         int scale = 2,
+        string? computedSql = null,
     ) {
         this.operations.add(new SchemaOperation(OperationKind.AlterColumn, table: table, columns: [ColumnDefinition.of<
             T
-        >(name, generated, maxLength, precision, scale)]));
+        >(name, generated, maxLength, precision, scale, computedSql)]));
     }
 
     public void createIndex(string table, List<string> columns, string? name = null, bool unique = false)

@@ -13,9 +13,15 @@ public final class TableBuilder
     ) {}
 
     [ColumnType]
-    public void column<T>(string name, bool generated = false, int? maxLength = null, int precision = 18, int scale = 2)
-    {
-        this.columns.add(ColumnDefinition.of<T>(name, generated, maxLength, precision, scale));
+    public void column<T>(
+        string name,
+        bool generated = false,
+        int? maxLength = null,
+        int precision = 18,
+        int scale = 2,
+        string? computedSql = null,
+    ) {
+        this.columns.add(ColumnDefinition.of<T>(name, generated, maxLength, precision, scale, computedSql));
     }
 
     public void primaryKey(List<string> columns)

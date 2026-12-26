@@ -8,5 +8,6 @@ internal final class ShapeColumn
         internal bool notNull { get; set; },
         internal string? defaultSql { get; },
         internal int key { get; },
+        internal string? computedSql { get; },
     ) {}
 }

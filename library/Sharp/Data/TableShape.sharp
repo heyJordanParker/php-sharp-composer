@@ -29,9 +29,13 @@ internal final class TableShape
     {
         const keyed = this.columns.filter((ShapeColumn column) => column.key > 0);
         const inline = this.autoIncrement && keyed.count() == 1;
-        List<string> parts = this.columns.map((ShapeColumn column) => inline && column.key > 0
-                ? `${quote(column.name)} INTEGER PRIMARY KEY AUTOINCREMENT`
-                : `${quote(column.name)} ${column.type}${column.notNull
+        List<string> parts = this.columns.map((ShapeColumn column) => column.computedSql is string computed
+                ? `${quote(column.name)} ${column.type} GENERATED ALWAYS AS (${computed}) STORED${column.notNull
+                    ? " NOT NULL"
+                    : ""}`
+                : inline && column.key > 0
+                    ? `${quote(column.name)} INTEGER PRIMARY KEY AUTOINCREMENT`
+                    : `${quote(column.name)} ${column.type}${column.notNull
      ? " NOT NULL"
      : ""}${column.defaultSql is string value ? ` DEFAULT ${value}` : ""}`);
         if (!inline && keyed.count() > 0) {

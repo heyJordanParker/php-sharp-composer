@@ -230,6 +230,29 @@ internal final class EntityModel
     private static Class<Any?> typeOf(Any? value) =>
         value as Class<Any?> ?? throw new InvalidOperationException("An entity's mapping holds no type here.");
 
+    internal int positionOf(EntityColumn column)
+    {
+        int position = 0;
+        while (this.columns[position].name != column.name) {
+            position++;
+        }
+
+        return position;
+    }
+
+    /// The places of the columns the database computes.
+    internal List<int> computedPositions()
+    {
+        List<int> positions = [];
+        for (let position = 0; position < this.columns.count(); position++) {
+            if (this.columns[position].computedSql != null) {
+                positions.add(position);
+            }
+        }
+
+        return positions;
+    }
+
     internal List<string> columnNames()
     {
         const names = this.columns.flatMap(column => column.columnNames());
