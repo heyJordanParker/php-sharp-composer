@@ -84,6 +84,8 @@ public class Worker
 
     private List<string> pluginsWithProviders;
 
+    private Object? runningHook = null;
+
     private List<int> activeRuleIndices = [];
 
     private Map<string, List<RegisteredRule>> activeRulesByNodeKind = [:];
@@ -920,6 +922,17 @@ public class Worker
             `A callback registered by \`${registered.plugin}\` is not the hook it was registered as.`,
         );
 
+    private ProtocolViolationException hookFailed(string plugin, string? file, Exception exception)
+    {
+        const hook = this.runningHook is Object running ? ` \`${global.get_class(running)}\`` : "";
+        const on = file == null ? "" : ` on ${file}`;
+
+        return new ProtocolViolationException(
+            `Analyzer lifecycle hook${hook} in \`${plugin}\` failed${on}: ${exception.getMessage()}`,
+            exception,
+        );
+    }
+
     private static ProtocolViolationException failed(string what, string plugin, Exception exception) =>
         new ProtocolViolationException(`${what} in \`${plugin}\` failed: ${exception.getMessage()}`, exception);
 
@@ -1046,6 +1059,7 @@ public class Worker
                             new BeforeAnalysisContext(this.phpVersion, fileCodebase, fileTypes, report, references);
                         for (const hook of registered.beforeAnalysisHooks) {
                             ruleTimes?.start();
+                            this.runningHook = hook;
                             hook.beforeAnalysis(context);
                             ruleTimes?.stop(hook, "beforeAnalysis", null);
                         }
@@ -1062,6 +1076,7 @@ public class Worker
                             );
                         for (const hook of registered.afterAnalysisHooks) {
                             ruleTimes?.start();
+                            this.runningHook = hook;
                             hook.afterAnalysis(context);
                             ruleTimes?.stop(hook, "afterAnalysis", null);
                         }
@@ -1081,6 +1096,7 @@ public class Worker
                             );
                         for (const hook of registered.afterFileAnalysisHooks) {
                             ruleTimes?.start();
+                            this.runningHook = hook;
                             hook.afterFileAnalysis(context);
                             ruleTimes?.stop(hook, "afterFileAnalysis", fileAnalysis.file);
                         }
@@ -1090,7 +1106,7 @@ public class Worker
                         }
                     }
                 } catch (Exception exception) {
-                    throw Worker.failed("Analyzer lifecycle hook", identifier, exception);
+                    throw this.hookFailed(identifier, file, exception);
                 }
             }
             recordedReads.add([file, issueReads, codeReads, Hosts.classLoads().end()]);
@@ -1149,6 +1165,7 @@ public class Worker
             for (const hook of hooks) {
                 const analysisHook = hook.callback as NodeAnalysisHook ?? throw Worker.misregistered(hook);
                 ruleTimes?.start();
+                this.runningHook = analysisHook;
                 analysisHook.analyze(nodeContext);
                 ruleTimes?.stop(analysisHook, "analyze", file);
             }
@@ -1171,6 +1188,7 @@ public class Worker
                 }
                 const callback = hook.callback;
                 ruleTimes?.start();
+                this.runningHook = callback;
                 if (callback is ClassLikeAnalysisHook classLikeHook) {
                     classLikeHook.analyze(nodeContext);
                 } else {
