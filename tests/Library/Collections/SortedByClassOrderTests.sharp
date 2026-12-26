@@ -1,0 +1,39 @@
+namespace Sharp.Tests.Collections;
+
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+public final class SortedByClassOrderTests
+{
+    private static Price usd() => new Price(200, "USD");
+
+    private static Price eur() => new Price(900, "EUR");
+
+    [Test]
+    public void sortedByOrdersKeysByTheirClassOperator()
+    {
+        const prices = [SortedByClassOrderTests.usd(), SortedByClassOrderTests.eur()];
+
+        Expect.that(prices.sortedBy(p => p).map(p => p.cents) == [900, 200]);
+        Expect.that(prices.sortedBy(p => [p, 1]).map(p => p.cents) == [900, 200]);
+        Expect.that(prices.sortedByDescending(p => p).map(p => p.cents) == [200, 900]);
+    }
+
+    [Test]
+    public void minByAndMaxByOrderKeysByTheirClassOperator()
+    {
+        const prices = [SortedByClassOrderTests.usd(), SortedByClassOrderTests.eur()];
+
+        Expect.that(prices.minBy(p => p).cents == 900);
+        Expect.that(prices.maxBy(p => [p, 1]).cents == 200);
+    }
+
+    [Test]
+    public void aMemberReadAsAValueOrdersKeysByTheirClassOperator()
+    {
+        const prices = [SortedByClassOrderTests.usd(), SortedByClassOrderTests.eur()];
+        Function<List<Price>(Function<Price(Price)>)> sort = prices.sortedBy;
+
+        Expect.that(sort(p => p).map(p => p.cents) == [900, 200]);
+    }
+}

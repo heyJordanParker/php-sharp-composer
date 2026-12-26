@@ -1,0 +1,22 @@
+namespace Sharp.Tests.Collections;
+
+// A price whose order is by currency first, so it differs from the order of its properties.
+public final class Price
+{
+    internal int cents { get; }
+    private string currency { get; }
+
+    public Price(int cents, string currency)
+    {
+        this.cents = cents;
+        this.currency = currency;
+    }
+
+    public static int operator <=>(Price a, Price b)
+    {
+        if (a.currency != b.currency) {
+            return a.currency <=> b.currency;
+        }
+        return a.cents <=> b.cents;
+    }
+}
