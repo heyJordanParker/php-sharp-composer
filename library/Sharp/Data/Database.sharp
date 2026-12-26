@@ -9,11 +9,13 @@ extern Internal.dropEmits uses none;
 extern Internal.scoped uses none;
 extern Internal.scopeValue uses none;
 
-public effect abstract class Database
+public effect abstract class Database : Disposable
 {
     public const int ATTEMPTS = 5;
 
     private DatabaseTurn? held = null;
+
+    public virtual void dispose() {}
 
     public abstract async List<Map<string, Any?>> query(string sql, List<Any?> parameters = []);
 

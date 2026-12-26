@@ -11,6 +11,11 @@ public effect class SystemSqliteDatabase : Database
         this.database = new DriverConnection("sqlite", path, null, null);
     }
 
+    public override void dispose()
+    {
+        this.database.close();
+    }
+
     public override async List<Map<string, Any?>> query(string sql, List<Any?> parameters = []) =>
         await this.inTurn(this.database.query(sql, parameters));
 

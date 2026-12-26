@@ -14,6 +14,14 @@ internal class DriverConnection
         private string? password,
     ) {}
 
+    public void close()
+    {
+        if (this.opened is int id) {
+            Internal.request(`${this.driver}\nclose\n${id}\n`);
+            this.opened = null;
+        }
+    }
+
     public async List<Map<string, Any?>> query(string sql, List<Any?> parameters) =>
         await this.statement("query", sql, parameters) as List<Map<string, Any?>> ?? [];
 

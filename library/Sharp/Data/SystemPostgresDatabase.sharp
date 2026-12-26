@@ -12,6 +12,11 @@ public effect class SystemPostgresDatabase : PostgresDatabase
         this.database = new DriverConnection("postgres", connection, user, password);
     }
 
+    public override void dispose()
+    {
+        this.database.close();
+    }
+
     public override async List<Map<string, Any?>> query(string sql, List<Any?> parameters = []) =>
         await this.inTurn(this.database.query(sql, parameters));
 
