@@ -222,9 +222,8 @@ public static class ClassMembers
             ClassMembers.declared(type) == null ? [] : Internal.enumCases(type, typeof(EnumCase));
 
         [CreatesAttributes]
-        public List<TAttribute> attributes<
-            TAttribute : Object
-        >() => ClassMembers.declared(type) == null ? [] : Internal.attributes(type, "class", "", 0, typeof(TAttribute));
+        public List<TAttribute> attributes<TAttribute : Object>() =>
+            ClassMembers.declared(type) == null ? [] : Internal.attributes(type, "class", "", 0, typeof(TAttribute));
 
         public List<AttributeData> attributeData<TAttribute : Object>() =>
             ClassMembers.declared(type) == null

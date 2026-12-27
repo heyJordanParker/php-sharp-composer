@@ -35,9 +35,8 @@ public class Field
     public Any? defaultValue() => ClassMembers.defaultValue(this.declaringClass, this.name);
 
     [CreatesAttributes]
-    public List<TAttribute> attributes<
-        TAttribute : Object
-    >() => ClassMembers.memberAttributes<TAttribute>(this.declaringClass, this.name);
+    public List<TAttribute> attributes<TAttribute : Object>() =>
+        ClassMembers.memberAttributes<TAttribute>(this.declaringClass, this.name);
 
     public List<AttributeData> attributeData<TAttribute : Object>() =>
         ClassMembers.memberAttributeData<TAttribute>(this.declaringClass, this.name);

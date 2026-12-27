@@ -26,9 +26,8 @@ public class Parameter
     public Any? defaultValue() => Internal.defaultValue(this.declaringClass, this.method, this.position);
 
     [CreatesAttributes]
-    public List<TAttribute> attributes<
-        TAttribute : Object
-    >() => Internal.attributes(this.declaringClass, "parameter", this.method, this.position, typeof(TAttribute));
+    public List<TAttribute> attributes<TAttribute : Object>() =>
+        Internal.attributes(this.declaringClass, "parameter", this.method, this.position, typeof(TAttribute));
 
     public List<AttributeData> attributeData<TAttribute : Object>() =>
         Internal.attributeData(

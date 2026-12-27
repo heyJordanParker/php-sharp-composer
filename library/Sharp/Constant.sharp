@@ -20,9 +20,8 @@ public class Constant
     public Any? value() => Internal.constant(this.declaringClass, this.name);
 
     [CreatesAttributes]
-    public List<TAttribute> attributes<
-        TAttribute : Object
-    >() => Internal.attributes(this.declaringClass, "constant", this.name, 0, typeof(TAttribute));
+    public List<TAttribute> attributes<TAttribute : Object>() =>
+        Internal.attributes(this.declaringClass, "constant", this.name, 0, typeof(TAttribute));
 
     public List<AttributeData> attributeData<TAttribute : Object>() =>
         Internal.attributeData(

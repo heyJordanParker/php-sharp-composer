@@ -6,9 +6,8 @@ import Sharp.Internal.ParsesTypeArgument;
 public static class Query
 {
     [ParsesTypeArgument]
-    public static Result<T, ParseError> parse<
-        T
-    >(string query) => Internal.parseAs(typeof(T), Query.values(query), true);
+    public static Result<T, ParseError> parse<T>(string query) =>
+        Internal.parseAs(typeof(T), Query.values(query), true);
 
     public static Map<int|string, Any?> values(string text)
     {

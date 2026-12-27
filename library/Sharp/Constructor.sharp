@@ -17,9 +17,8 @@ public class Constructor
     public List<Parameter> parameters() => this.declared;
 
     [CreatesAttributes]
-    public List<TAttribute> attributes<
-        TAttribute : Object
-    >() => Internal.attributes(this.declaringClass, "method", "__construct", 0, typeof(TAttribute));
+    public List<TAttribute> attributes<TAttribute : Object>() =>
+        Internal.attributes(this.declaringClass, "method", "__construct", 0, typeof(TAttribute));
 
     public List<AttributeData> attributeData<TAttribute : Object>() =>
         Internal.attributeData(

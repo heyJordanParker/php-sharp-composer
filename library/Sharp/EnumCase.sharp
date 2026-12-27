@@ -18,9 +18,8 @@ public class EnumCase
     public int hash() => global.crc32(Class.of(this.value).name() + "::" + this.name);
 
     [CreatesAttributes]
-    public List<TAttribute> attributes<
-        TAttribute : Object
-    >() => Internal.attributes(Class.of(this.value), "constant", this.name, 0, typeof(TAttribute));
+    public List<TAttribute> attributes<TAttribute : Object>() =>
+        Internal.attributes(Class.of(this.value), "constant", this.name, 0, typeof(TAttribute));
 
     public List<AttributeData> attributeData<TAttribute : Object>() =>
         Internal.attributeData(

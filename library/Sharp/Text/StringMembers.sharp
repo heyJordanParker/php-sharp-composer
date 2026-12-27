@@ -89,10 +89,8 @@ public static class StringMembers
             StringMembers.folded(text, ignoreCase) <=> StringMembers.folded(other, ignoreCase);
 
         [TestsEquality]
-        public bool equals(
-            string other,
-            bool ignoreCase = false,
-        ) => StringMembers.folded(text, ignoreCase) == StringMembers.folded(other, ignoreCase);
+        public bool equals(string other, bool ignoreCase = false) =>
+            StringMembers.folded(text, ignoreCase) == StringMembers.folded(other, ignoreCase);
 
         public string titlecase() => global.mb_convert_case(text, global.MB_CASE_TITLE, "UTF-8");
 

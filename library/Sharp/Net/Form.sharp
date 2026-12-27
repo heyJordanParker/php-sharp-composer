@@ -6,7 +6,6 @@ import Sharp.Internal.ParsesTypeArgument;
 public static class Form
 {
     [ParsesTypeArgument]
-    public static Result<T, ParseError> parse<
-        T
-    >(HttpRequest request) => Internal.parseAs(typeof(T), request.form, true);
+    public static Result<T, ParseError> parse<T>(HttpRequest request) =>
+        Internal.parseAs(typeof(T), request.form, true);
 }
