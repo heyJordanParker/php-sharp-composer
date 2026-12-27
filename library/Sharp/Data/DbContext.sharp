@@ -5,7 +5,6 @@ import Sharp.Internal;
 import Sharp.Internal.EntityType;
 
 extern Internal.fill uses none;
-extern Internal.jsonDecode uses none;
 extern Internal.readProperty uses none;
 
 import Sharp.Time.Date;
