@@ -17,7 +17,7 @@ extern Internal.serversUsed uses none;
 public class Steps
 {
     private List<Step> steps = [];
-    private Count total = new Count(0, 0, 0);
+    private Count whole = new Count(0, 0, 0);
 
     // What the database servers had done, in all, when they were last asked.
     private int serversWork = 0;
@@ -59,6 +59,12 @@ public class Steps
         }
         this.isBusy = true;
         this.count();
+        // A query that still runs may have stood in line, so its server is asked before a step is ended.
+        if (this.isPastItsLimit()) {
+            this.countServers(asksRunning: true);
+            // The answer queues for a processor like the query does, so the time asking took counts nowhere.
+            this.last = Usage.now();
+        }
         this.isBusy = false;
         for (let at = Internal.activity() - 1; at >= 0; at = this.steps[at].parent) {
             const step = this.steps[at];
@@ -75,6 +81,24 @@ public class Steps
                 );
             }
         }
+    }
+
+    // Whether a step the running code stands in is past its limit, and not yet ended for it.
+    private bool isPastItsLimit()
+    {
+        for (let at = Internal.activity() - 1; at >= 0; at = this.steps[at].parent) {
+            const step = this.steps[at];
+            if (
+                step.isRunning
+                && !step.wasEnded
+                && step.limit is Duration limit
+                && step.slowest + step.waits >= limit.nanoseconds
+            ) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // Ends each program a step, or a step under it, started and nothing waits for.
@@ -167,7 +191,11 @@ public class Steps
     private void record()
     {
         this.takeHandedBack();
-        Internal.recordSteps(this.lines());
+        let lines = this.lines();
+        for (const why of this.byTheClock) {
+            lines += `by the clock\u{1f}${why}\n`;
+        }
+        Internal.recordSteps(lines);
         this.steps = [];
     }
 
@@ -218,7 +246,7 @@ public class Steps
             return;
         }
         const name = global.getenv("SHARP_COMMAND") is string command ? command : "program";
-        let table = new Table(this.steps).print(name, this.total);
+        let table = new Table(this.steps).print(name, this.whole);
         for (const why of this.byTheClock) {
             table += `by the clock: ${why}\n`;
         }
@@ -230,7 +258,7 @@ public class Steps
         const now = Usage.now();
         const running = this.innermost();
         if (running.count() == 0) {
-            this.total = this.total.plus(Count.between(this.last, now, 1));
+            this.whole = this.whole.plus(Count.between(this.last, now, 1));
         }
         for (const step of running) {
             this.share(step, Count.between(this.last, now, this.steps[step].cores).dividedBy(running.count()));
@@ -252,14 +280,11 @@ public class Steps
     }
 
     // Adds what the database servers did since they were last asked to the running steps, which waited for it. The time
-    // a server stood in line for a processor leaves the waits, and counts nowhere. A server's process has one count for
-    // every request, so none is asked there.
-    private void countServers()
+    // a server stood in line for a processor leaves the waits, and counts nowhere. With `asksRunning`, a query that still
+    // runs is asked too.
+    private void countServers(bool asksRunning = false)
     {
-        if (Usage.served() != null) {
-            return;
-        }
-        const used = Internal.serversUsed(global.getenv("SHARP_STARTED") is string).split("\n");
+        const used = Internal.serversUsed(global.getenv("SHARP_STARTED") is string, asksRunning).split("\n");
         this.byTheClock = [];
         for (let at = 1; at < used.count(); at++) {
             this.byTheClock.add(used[at]);
@@ -274,8 +299,8 @@ public class Steps
         this.serversWork = work;
         this.serversInLine = inLine;
         if (running.count() == 0) {
-            const waited = Math.min(this.total.waits, did + stood);
-            this.total = this.total.plus(new Count(did, did, -waited));
+            const waited = Math.min(this.whole.waits, did + stood);
+            this.whole = this.whole.plus(new Count(did, did, -waited));
         }
         for (const step of running) {
             const waited = Math.min(this.steps[step].waits, did + stood);
@@ -299,6 +324,6 @@ public class Steps
         for (let at = step; at >= 0; at = this.steps[at].parent) {
             this.steps[at].add(counted);
         }
-        this.total = this.total.plus(counted);
+        this.whole = this.whole.plus(counted);
     }
 }
