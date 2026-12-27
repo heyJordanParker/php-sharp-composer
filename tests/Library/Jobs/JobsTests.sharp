@@ -99,8 +99,8 @@ public synchronized final class JobsTests
         List<int> short = [];
         for (int attempt = 1; attempt < 10; attempt++) {
             await this.work(jobs, Duration.ofMilliseconds(500));
-            const delay =
-                await this.database.scalar("SELECT run_at FROM sharp_jobs") as int - this.clock.now().epochSeconds;
+            const runAt = Expect.require(await this.database.scalar("SELECT run_at FROM sharp_jobs") as int);
+            const delay = runAt - this.clock.now().epochSeconds;
             if (delay < attempt * attempt * attempt * attempt + 14) {
                 short.add(attempt);
             }

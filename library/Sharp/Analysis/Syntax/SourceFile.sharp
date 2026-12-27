@@ -81,7 +81,7 @@ public class SourceFile
 
     public string text(Node|Span selection)
     {
-        const span = selection is Node node ? node.span : selection as Span;
+        const span = selection is Node node ? node.span : selection;
         if (span.end > global.strlen(this.contents)) {
             throw new ArgumentOutOfRangeException("selection", "The requested span lies outside the source file.");
         }
@@ -91,7 +91,7 @@ public class SourceFile
 
     public ResolvedName? resolvedName(Node|Span selection)
     {
-        const span = selection is Node node ? node.span : selection as Span;
+        const span = selection is Node node ? node.span : selection;
 
         return this.readResolvedName(span.start);
     }

@@ -44,7 +44,7 @@ public class FileAnalysis
 
     public List<Type?> multipleExpressionTypes(List<Node|Span> selections)
     {
-        const spans = selections.map(selection => selection is Node node ? node.span : selection as Span);
+        const spans = selections.map(selection => selection is Node node ? node.span : selection);
         Map<string, Span> missing = [:];
         for (const span of spans) {
             const key = `${span.start}:${span.end}`;

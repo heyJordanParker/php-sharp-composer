@@ -18,12 +18,12 @@ public static class Expect
         return value;
     }
 
-    public static E throws<E>(Function<void()> body)
+    public static TError throws<TError>(Function<void()> body)
     {
         try {
             body();
         } catch (Throwable thrown) {
-            if (thrown is E expected) {
+            if (thrown is TError expected) {
                 return expected;
             }
 

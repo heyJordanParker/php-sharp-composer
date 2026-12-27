@@ -45,9 +45,9 @@ internal class ClassLoads
         this.classCount = classCount;
         const declared =
             [
-                global.get_declared_classes() as List<string> ?? [],
-                global.get_declared_interfaces() as List<string> ?? [],
-                global.get_declared_traits() as List<string> ?? [],
+                global.get_declared_classes(),
+                global.get_declared_interfaces(),
+                global.get_declared_traits(),
             ];
         List<string> added = [];
         for (let index = 0; index < 3; index++) {

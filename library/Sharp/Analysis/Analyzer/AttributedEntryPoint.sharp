@@ -11,6 +11,6 @@ public struct AttributedEntryPoint
         if (attribute.isEmpty()) {
             throw new ArgumentException("An attributed entry point requires an attribute class name.", "attribute");
         }
-        this.target = target is ClassTarget given ? given : ClassTarget.exact(target as string);
+        this.target = target is ClassTarget given ? given : ClassTarget.exact(target);
     }
 }

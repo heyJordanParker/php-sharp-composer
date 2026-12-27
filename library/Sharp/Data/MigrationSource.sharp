@@ -159,7 +159,7 @@ internal static class MigrationSource
         }
         const computed = column.computedSql;
         if (computed != null) {
-            const escaped = global.str_replace(["\\", "\""], ["\\\\", "\\\""], computed) as string;
+            const escaped = global.str_replace(["\\", "\""], ["\\\\", "\\\""], computed);
             text = `${text}, computedSql: "${escaped}"`;
         }
 

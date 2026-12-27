@@ -227,7 +227,7 @@ public class Type
         if (!this.payload.isEmpty()) {
             return this.payload;
         }
-        List<Any?> encoded = TypeCodec.encode(this as Type);
+        List<Any?> encoded = TypeCodec.encode(this);
 
         return [Type.COMPLETE, ...encoded];
     }

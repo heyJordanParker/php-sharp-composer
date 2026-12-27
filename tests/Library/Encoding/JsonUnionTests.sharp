@@ -35,7 +35,9 @@ public final class JsonUnionTests
         (int|float)? number = 3006;
         List<(int|float)?> numbers = [number];
 
-        Expect.that(numbers is List<(float|int)?>);
+        Any? held = numbers;
+
+        Expect.that(held is List<(float|int)?>);
     }
 
     private static List<T> all<T>(string json) => Json.parse<List<T>>(json).unwrap();
