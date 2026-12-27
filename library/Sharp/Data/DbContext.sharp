@@ -246,25 +246,40 @@ public class DbContext
         }
         const sql = query.selectJoined(model, joins, writer);
 
-        return this.included(model, type, joins, await this.database.query(sql, writer.values()), writer.dialect);
+        return this.included(model, type, joins, await this.database.rows(sql, writer.values()), writer.dialect);
     }
 
     private List<T> included<T : Object>(
         EntityModel model,
         Class<T> type,
         List<IncludeJoin> joins,
-        List<Map<string, Any?>> rows,
+        List<List<Any?>> rows,
         Dialect dialect,
     ) {
+        // A row holds the parent's columns, then each join's, each in the order of its model's `columnNames()`.
+        const names = model.columnNames();
+        const keyedAt =
+            model.keys.flatMap(column => column.columnNames()).map(name => DbContext.placeOf(model, names, name));
+        List<int> starts = [];
+        List<int> widths = [];
+        List<int> present = [];
+        int start = names.count();
+        for (const join of joins) {
+            const own = join.target.columnNames();
+            starts.add(start);
+            widths.add(own.count());
+            present.add(start + DbContext.placeOf(join.target, own, join.target.key.name));
+            start += own.count();
+        }
         List<T> loaded = [];
         List<string> identities = [];
         Map<string, T> parents = [:];
         Map<string, List<Object>> lists = [:];
         for (const row of rows) {
-            const identity =
-                DbContext.identityKey(model, model.keys.map(column => this.readColumn(column, row, dialect)));
+            // The cells as the database gave them name the parent within this result, and serialize takes any bytes.
+            const identity = global.serialize(keyedAt.map(at => row[at]));
             const seen = parents.get(identity);
-            const parent = seen ?? this.entityOf(model, type, row.values(), dialect);
+            const parent = seen ?? this.entityOf(model, type, row, dialect);
             if (seen == null) {
                 parents.set(identity, parent);
                 identities.add(identity);
@@ -272,9 +287,15 @@ public class DbContext
             }
             for (let position = 0; position < joins.count(); position++) {
                 const join = joins[position];
-                const own = join.rowOf(row);
-                const present = own.get(join.target.key.name) != null;
-                const child = present ? this.entityOf(join.target, join.target.type, own.values(), dialect) : null;
+                const child =
+                    row[present[position]] == null
+                        ? null
+                        : this.entityOf(
+                            join.target,
+                            join.target.type,
+                            row.slice(starts[position], starts[position] + widths[position]),
+                            dialect,
+                        );
                 if (join.isList) {
                     const known = lists.get(`${position}#${identity}`) ?? [];
                     lists.set(`${position}#${identity}`, child == null ? known : [...known, child]);
@@ -1222,6 +1243,11 @@ public class DbContext
     }
 
     private static string shownKey(Any? key) => global.json_encode(key) as string ?? "";
+
+    private static int placeOf(EntityModel model, List<string> names, string name) =>
+        names.indexOf(name) ?? throw new InvalidOperationException(
+            `${DbContext.shortName(model.type)}: the table ${model.table} has no column ${name}.`,
+        );
 
     private static string identityKey(EntityModel model, List<Any?> key) =>
         model.table + "#" + (global.json_encode(key) as string ?? "");

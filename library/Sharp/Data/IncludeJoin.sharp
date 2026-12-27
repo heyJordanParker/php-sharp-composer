@@ -27,14 +27,4 @@ internal final class IncludeJoin
 
         return ` LEFT JOIN (SELECT ${columns} FROM ${this.target.table}${where}) AS ${this.alias} ON ${this.on}`;
     }
-
-    internal Map<string, Any?> rowOf(Map<string, Any?> row)
-    {
-        Map<string, Any?> own = [:];
-        for (const name of this.target.columnNames()) {
-            own.set(name, row.get(`${this.prefix}${name}`));
-        }
-
-        return own;
-    }
 }
