@@ -9,7 +9,9 @@ public effect class SystemActivitySource : ActivitySource
     public override Activity startActivity(string name, int cores = 1, Duration? limit = null)
     {
         if (cores < 1) {
-            throw new ArgumentException(`ActivitySource.startActivity: a step is meant for 1 core or more, not ${cores}`);
+            throw new ArgumentException(
+                `ActivitySource.startActivity: a step is meant for 1 core or more, not ${cores}`,
+            );
         }
         let steps = this.steps;
         if (steps == null) {
@@ -18,6 +20,6 @@ public effect class SystemActivitySource : ActivitySource
             global.register_shutdown_function(steps.print);
         }
 
-        return new Activity(steps, steps.start(name, cores));
+        return new Activity(steps, steps.start(name, cores, limit));
     }
 }

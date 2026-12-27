@@ -15,10 +15,15 @@ public class Count
         const started = to.started - from.started;
         const slowest = own + started / cores;
 
-        return new Count(own + started, slowest, Math.max(0, to.clock - from.clock - (to.inLine - from.inLine) - slowest));
+        return new Count(
+            own + started,
+            slowest,
+            Math.max(0, to.clock - from.clock - (to.inLine - from.inLine) - slowest),
+        );
     }
 
     public Count dividedBy(int shares) => new Count(this.all / shares, this.slowest / shares, this.waits / shares);
 
-    public Count plus(Count other) => new Count(this.all + other.all, this.slowest + other.slowest, this.waits + other.waits);
+    public Count plus(Count other) =>
+        new Count(this.all + other.all, this.slowest + other.slowest, this.waits + other.waits);
 }

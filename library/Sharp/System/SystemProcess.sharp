@@ -1,5 +1,6 @@
 namespace Sharp.System;
 
+import Sharp.TimeoutException;
 import Sharp.Internal;
 import Sharp.Time.Duration;
 
@@ -111,9 +112,16 @@ public effect class SystemProcess : Process
                 global.proc_close(process);
                 return null;
             }
-            child?.drain();
-            global.usleep(1_000);
-            status = global.proc_get_status(process);
+            try {
+                child?.drain();
+                global.usleep(1_000);
+                status = global.proc_get_status(process);
+            } catch (TimeoutException ended) {
+                if (status.get("pid") is int pid) {
+                    global.posix_kill(-pid, 9);
+                }
+                throw ended;
+            }
         }
         child?.readRest();
         global.proc_close(process);

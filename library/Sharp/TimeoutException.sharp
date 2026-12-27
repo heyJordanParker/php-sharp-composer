@@ -1,0 +1,9 @@
+namespace Sharp;
+
+import RuntimeException;
+import Throwable;
+
+public class TimeoutException : RuntimeException
+{
+    public TimeoutException(string message, Throwable? previous = null) : super(message, 0, previous) {}
+}

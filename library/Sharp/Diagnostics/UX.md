@@ -11,4 +11,5 @@ sharp run, on 1 core         1.2s           1.2s    3.0s    4.2s
 ```
 
 Sees: where a server runs the program without `sharp`, the first line names the project, as `shop, on 1 core`, and one table prints when the server stops. (not built)
+Sees: a step past its limit throws where the program is, at its next loop turn, call or wait, and each program and query it waits for is ended. Its line shows `of 1.0s, ended`. A program that doesn't catch it prints `error: TimeoutException: The step "restore" was ended at its limit of 1.0s.`
 Goes to: the shell.

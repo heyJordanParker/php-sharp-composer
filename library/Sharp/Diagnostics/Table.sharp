@@ -1,11 +1,14 @@
 namespace Sharp.Diagnostics;
 
+import Sharp.Time.Duration;
+
 // The table of a program's steps, as each `sharp` command prints its own: a step's own steps stand under it, steps of
 // one name are one line, and a line of 0 is left out.
 public class Table
 {
     private List<string> names = [];
     private List<Count> counts = [];
+    private List<string> limits = [];
     private int cores = 1;
 
     public Table(
@@ -15,12 +18,13 @@ public class Table
     public string print(string name, Count total)
     {
         const inSteps = this.under([-1], "  ");
-        const rest = new Count(
-            Math.max(0, total.all - inSteps.all),
-            Math.max(0, total.slowest - inSteps.slowest),
-            Math.max(0, total.waits - inSteps.waits),
-        );
-        this.row("  other", rest);
+        const rest =
+            new Count(
+                Math.max(0, total.all - inSteps.all),
+                Math.max(0, total.slowest - inSteps.slowest),
+                Math.max(0, total.waits - inSteps.waits),
+            );
+        this.row("  other", rest, "");
 
         const tick = total.slowest + total.waits < 1_000_000_000 ? 1_000_000 : 100_000_000;
         const unit = this.cores == 1 ? "core" : "cores";
@@ -32,10 +36,10 @@ public class Table
         width += 3;
 
         let table = Table.line("", width, "all cores", "slowest core", "waits", "time");
-        table += Table.counted(first, width, total, tick);
+        table += Table.counted(first, width, total, tick, "");
         for (let row = 0; row < this.names.count(); row++) {
-            if (this.counts[row].all + this.counts[row].waits >= tick / 2) {
-                table += Table.counted(this.names[row], width, this.counts[row], tick);
+            if (this.counts[row].all + this.counts[row].waits >= tick / 2 || this.limits[row] != "") {
+                table += Table.counted(this.names[row], width, this.counts[row], tick, this.limits[row]);
             }
         }
 
@@ -58,11 +62,17 @@ public class Table
         let together = new Count(0, 0, 0);
         for (const [name, same] of named) {
             let counted = new Count(0, 0, 0);
+            let limit = "";
             for (const step of same) {
-                counted = counted.plus(new Count(this.steps[step].all, this.steps[step].slowest, this.steps[step].waits));
+                if (this.steps[step].limit is Duration after) {
+                    limit = `   of ${Table.duration(after)}${this.steps[step].wasEnded ? ", ended" : ""}`;
+                }
+                counted = counted.plus(
+                    new Count(this.steps[step].all, this.steps[step].slowest, this.steps[step].waits),
+                );
                 this.cores = Math.max(this.cores, this.steps[step].cores);
             }
-            this.row(indent + (same.count() > 1 ? `${name}, ${same.count()} times` : name), counted);
+            this.row(indent + (same.count() > 1 ? `${name}, ${same.count()} times` : name), counted, limit);
             this.under(same, indent + "  ");
             together = together.plus(counted);
         }
@@ -70,14 +80,23 @@ public class Table
         return together;
     }
 
-    private void row(string name, Count counted)
+    private void row(string name, Count counted, string limit)
     {
         this.names.add(name);
         this.counts.add(counted);
+        this.limits.add(limit);
+    }
+
+    // A limit as the table and its error print it.
+    public static string duration(Duration duration)
+    {
+        const tick = duration.nanoseconds < 1_000_000_000 ? 1_000_000 : 100_000_000;
+
+        return Table.shown((duration.nanoseconds + tick / 2) / tick, tick);
     }
 
     // Each column is rounded to ticks of `tick` nanoseconds, and `time` adds up the two it is made of as they print.
-    private static string counted(string name, int width, Count counted, int tick)
+    private static string counted(string name, int width, Count counted, int tick, string limit)
     {
         const slowest = (counted.slowest + tick / 2) / tick;
         const waits = (counted.waits + tick / 2) / tick;
@@ -89,17 +108,27 @@ public class Table
             Table.shown(slowest, tick),
             Table.shown(waits, tick),
             Table.shown(slowest + waits, tick),
+            limit,
         );
     }
 
     private static string shown(int ticks, int tick) =>
         tick < 100_000_000 ? `${ticks}ms` : `${ticks / 10}.${ticks % 10}s`;
 
-    private static string line(string name, int width, string all, string slowest, string waits, string time) =>
+    private static string line(
+        string name,
+        int width,
+        string all,
+        string slowest,
+        string waits,
+        string time,
+        string limit = "",
+    ) =>
         global.str_pad(name, width)
             + global.str_pad(all, 9, " ", global.STR_PAD_LEFT)
             + global.str_pad(slowest, 15, " ", global.STR_PAD_LEFT)
             + global.str_pad(waits, 8, " ", global.STR_PAD_LEFT)
             + global.str_pad(time, 8, " ", global.STR_PAD_LEFT)
+            + limit
             + "\n";
 }

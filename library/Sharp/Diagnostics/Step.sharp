@@ -1,17 +1,30 @@
 namespace Sharp.Diagnostics;
 
+import Sharp.Time.Duration;
+
 // One step a program started, and what it used up to the last count.
 public class Step
 {
     public bool isRunning { get; set; } = true;
-    public int all { get; private set; } = 0;
-    public int slowest { get; private set; } = 0;
-    public int waits { get; private set; } = 0;
+    public bool wasEnded { get; set; } = false;
+    public int all {
+        get;
+        private set;
+    } = 0;
+    public int slowest {
+        get;
+        private set;
+    } = 0;
+    public int waits {
+        get;
+        private set;
+    } = 0;
 
     public Step(
         public string name { get; },
         public int parent { get; },
         public int cores { get; },
+        public Duration? limit { get; },
     ) {}
 
     public void add(Count counted)

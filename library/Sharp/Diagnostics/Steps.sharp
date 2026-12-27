@@ -1,10 +1,13 @@
 namespace Sharp.Diagnostics;
 
+import Sharp.TimeoutException;
 import Sharp.Internal;
+import Sharp.Time.Duration;
 import SplFileObject;
 
 extern Internal.activity uses none;
 extern Internal.setActivity uses none;
+extern Internal.watchActivities uses none;
 
 // The steps of a program, and the table that says what each used. What the program used since the last count is shared
 // evenly by the steps that run now with no step of their own running, so the columns of the table add up.
@@ -12,27 +15,61 @@ public class Steps
 {
     private List<Step> steps = [];
     private Count total = new Count(0, 0, 0);
+    // Whether a count or a change of the steps runs, which a check of the limits waits for.
+    private bool isBusy = false;
 
     public Steps(
         private Usage last,
     ) {}
 
-    public int start(string name, int cores)
+    public int start(string name, int cores, Duration? limit)
     {
+        this.isBusy = true;
         this.count();
-        this.steps.add(new Step(name, Internal.activity() - 1, cores));
+        this.steps.add(new Step(name, Internal.activity() - 1, cores, limit));
         Internal.setActivity(this.steps.count());
+        this.isBusy = false;
+        if (limit != null) {
+            Internal.watchActivities(this.check);
+        }
 
         return this.steps.count() - 1;
+    }
+
+    // Ends the running code once, when the step it runs in, or one that step stands under, is past its limit.
+    public void check()
+    {
+        if (this.isBusy) {
+            return;
+        }
+        this.isBusy = true;
+        this.count();
+        this.isBusy = false;
+        for (let at = Internal.activity() - 1; at >= 0; at = this.steps[at].parent) {
+            const step = this.steps[at];
+            if (
+                step.isRunning
+                && !step.wasEnded
+                && step.limit is Duration limit
+                && step.slowest + step.waits >= limit.nanoseconds
+            ) {
+                step.wasEnded = true;
+                throw new TimeoutException(
+                    `The step "${step.name}" was ended at its limit of ${Table.duration(limit)}.`,
+                );
+            }
+        }
     }
 
     // Adds work another program counted to a step and to the steps it stands under. The step waited for that work, so it
     // leaves the waits.
     public void add(int step, int all, int slowest)
     {
+        this.isBusy = true;
         this.count();
         const waited = Math.min(this.steps[step].waits, slowest);
         this.share(step, new Count(all, slowest, -waited));
+        this.isBusy = false;
     }
 
     public void end(int step)
@@ -40,16 +77,19 @@ public class Steps
         if (!this.steps[step].isRunning) {
             return;
         }
+        this.isBusy = true;
         this.count();
         this.steps[step].isRunning = false;
         if (Internal.activity() == step + 1) {
             Internal.setActivity(this.steps[step].parent + 1);
         }
+        this.isBusy = false;
     }
 
     // Prints the table of the program to standard error, once it ends.
     public void print()
     {
+        this.isBusy = true;
         this.count();
         const name = global.getenv("SHARP_COMMAND") is string command ? command : "program";
         new SplFileObject("php://stderr", "w").fwrite(new Table(this.steps).print(name, this.total));
