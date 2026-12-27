@@ -1,6 +1,7 @@
 namespace Sharp.System;
 
 import Sharp.TimeoutException;
+import Sharp.StepPrograms;
 import Sharp.Internal;
 import Sharp.Time.Duration;
 
@@ -64,6 +65,11 @@ public effect class SystemProcess : Process
             throw new IOException(`Process.start: ${program} cannot start`);
         }
 
+        const step = Internal.activity();
+        if (step != 0 && global.proc_get_status(process).get("pid") is int pid) {
+            StepPrograms.running[pid] = step;
+        }
+
         return new ChildProcess(this, process, pipes.get(0), pipes.get(1), errorOutput);
     }
 
@@ -125,6 +131,9 @@ public effect class SystemProcess : Process
         }
         child?.readRest();
         global.proc_close(process);
+        if (status.get("pid") is int ended) {
+            StepPrograms.running.remove(ended);
+        }
 
         return status.get("exitcode") is int code ? code : -1;
     }

@@ -2,6 +2,7 @@ namespace Sharp.Diagnostics;
 
 import Sharp.TimeoutException;
 import Sharp.Internal;
+import Sharp.StepPrograms;
 import Sharp.Time.Duration;
 import SplFileObject;
 
@@ -54,9 +55,22 @@ public class Steps
                 && step.slowest + step.waits >= limit.nanoseconds
             ) {
                 step.wasEnded = true;
+                this.endPrograms(at);
                 throw new TimeoutException(
                     `The step "${step.name}" was ended at its limit of ${Table.duration(limit)}.`,
                 );
+            }
+        }
+    }
+
+    // Ends each program a step, or a step under it, started and nothing waits for.
+    private void endPrograms(int ended)
+    {
+        for (const [pid, activity] of StepPrograms.running) {
+            for (let at = activity - 1; at >= 0; at = this.steps[at].parent) {
+                if (at == ended) {
+                    global.posix_kill(-pid, 9);
+                }
             }
         }
     }

@@ -1,0 +1,8 @@
+namespace Sharp;
+
+// Each program `Process.start` started inside a step of `Sharp.Diagnostics` and nothing waited for yet, its process group
+// to that step, whose limit ends it.
+internal class StepPrograms
+{
+    internal static Map<int, int> running { get; set; } = [:];
+}
