@@ -1,0 +1,23 @@
+namespace Sharp.Diagnostics;
+
+// One step a program started, and what it used up to the last count.
+public class Step
+{
+    public bool isRunning { get; set; } = true;
+    public int all { get; private set; } = 0;
+    public int slowest { get; private set; } = 0;
+    public int waits { get; private set; } = 0;
+
+    public Step(
+        public string name { get; },
+        public int parent { get; },
+        public int cores { get; },
+    ) {}
+
+    public void add(Count counted)
+    {
+        this.all += counted.all;
+        this.slowest += counted.slowest;
+        this.waits += counted.waits;
+    }
+}

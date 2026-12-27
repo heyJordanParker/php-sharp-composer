@@ -1,0 +1,21 @@
+namespace Sharp.Diagnostics;
+
+import Sharp.Time.Duration;
+
+public class Activity : Disposable
+{
+    public Activity(
+        private Steps steps,
+        private int step,
+    ) {}
+
+    public void addWork(Duration allCores, Duration slowestCore)
+    {
+        this.steps.add(this.step, allCores.nanoseconds, slowestCore.nanoseconds);
+    }
+
+    public void dispose()
+    {
+        this.steps.end(this.step);
+    }
+}

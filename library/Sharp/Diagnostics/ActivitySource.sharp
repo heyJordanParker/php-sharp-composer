@@ -1,0 +1,8 @@
+namespace Sharp.Diagnostics;
+
+import Sharp.Time.Duration;
+
+public effect abstract class ActivitySource
+{
+    public abstract Activity startActivity(string name, int cores = 1, Duration? limit = null);
+}

@@ -1,0 +1,94 @@
+namespace Sharp.Diagnostics;
+
+import Sharp.Internal;
+import SplFileObject;
+
+extern Internal.activity uses none;
+extern Internal.setActivity uses none;
+
+// The steps of a program, and the table that says what each used. What the program used since the last count is shared
+// evenly by the steps that run now with no step of their own running, so the columns of the table add up.
+public class Steps
+{
+    private List<Step> steps = [];
+    private Count total = new Count(0, 0, 0);
+
+    public Steps(
+        private Usage last,
+    ) {}
+
+    public int start(string name, int cores)
+    {
+        this.count();
+        this.steps.add(new Step(name, Internal.activity() - 1, cores));
+        Internal.setActivity(this.steps.count());
+
+        return this.steps.count() - 1;
+    }
+
+    // Adds work another program counted to a step and to the steps it stands under. The step waited for that work, so it
+    // leaves the waits.
+    public void add(int step, int all, int slowest)
+    {
+        this.count();
+        const waited = Math.min(this.steps[step].waits, slowest);
+        this.share(step, new Count(all, slowest, -waited));
+    }
+
+    public void end(int step)
+    {
+        if (!this.steps[step].isRunning) {
+            return;
+        }
+        this.count();
+        this.steps[step].isRunning = false;
+        if (Internal.activity() == step + 1) {
+            Internal.setActivity(this.steps[step].parent + 1);
+        }
+    }
+
+    // Prints the table of the program to standard error, once it ends.
+    public void print()
+    {
+        this.count();
+        const name = global.getenv("SHARP_COMMAND") is string command ? command : "program";
+        new SplFileObject("php://stderr", "w").fwrite(new Table(this.steps).print(name, this.total));
+    }
+
+    private void count()
+    {
+        const now = Usage.now();
+        List<int> running = [];
+        for (let step = 0; step < this.steps.count(); step++) {
+            if (this.steps[step].isRunning && !this.hasRunningStep(step)) {
+                running.add(step);
+            }
+        }
+        if (running.count() == 0) {
+            this.total = this.total.plus(Count.between(this.last, now, 1));
+        }
+        for (const step of running) {
+            this.share(step, Count.between(this.last, now, this.steps[step].cores).dividedBy(running.count()));
+        }
+        this.last = now;
+    }
+
+    private bool hasRunningStep(int parent)
+    {
+        for (const step of this.steps) {
+            if (step.isRunning && step.parent == parent) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void share(int step, Count counted)
+    {
+        for (let at = step; at >= 0; at = this.steps[at].parent) {
+            this.steps[at].add(counted);
+        }
+        this.total = this.total.plus(counted);
+    }
+}

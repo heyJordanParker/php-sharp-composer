@@ -1,0 +1,31 @@
+namespace Sharp.Diagnostics;
+
+import Sharp.Internal;
+
+extern Internal.timeInLine uses none;
+
+// What the program used since it started, or between two such counts, in nanoseconds.
+public class Usage
+{
+    public Usage(
+        public int clock { get; },
+        public int own { get; },
+        public int started { get; },
+        public int inLine { get; },
+    ) {}
+
+    public static Usage now() =>
+        new Usage(
+            global.hrtime(true) as int ?? 0,
+            Usage.work(global.getrusage()),
+            Usage.work(global.getrusage(1)),
+            Internal.timeInLine(),
+        );
+
+    // What getrusage gave, which is false only for a `who` the system doesn't know.
+    private static int work(Map<string, int>|bool used) =>
+        used is Map<string, int> times
+            ? ((times["ru_utime.tv_sec"] ?? 0) + (times["ru_stime.tv_sec"] ?? 0)) * 1_000_000_000
+                + ((times["ru_utime.tv_usec"] ?? 0) + (times["ru_stime.tv_usec"] ?? 0)) * 1_000
+            : 0;
+}

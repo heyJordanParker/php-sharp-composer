@@ -1,0 +1,24 @@
+namespace Sharp.Diagnostics;
+
+// The work of every core, that of the busiest one, and the waits, in nanoseconds.
+public class Count
+{
+    public Count(
+        public int all { get; },
+        public int slowest { get; },
+        public int waits { get; },
+    ) {}
+
+    public static Count between(Usage from, Usage to, int cores)
+    {
+        const own = to.own - from.own;
+        const started = to.started - from.started;
+        const slowest = own + started / cores;
+
+        return new Count(own + started, slowest, Math.max(0, to.clock - from.clock - (to.inLine - from.inLine) - slowest));
+    }
+
+    public Count dividedBy(int shares) => new Count(this.all / shares, this.slowest / shares, this.waits / shares);
+
+    public Count plus(Count other) => new Count(this.all + other.all, this.slowest + other.slowest, this.waits + other.waits);
+}

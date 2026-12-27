@@ -1,0 +1,23 @@
+namespace Sharp.Diagnostics;
+
+import Sharp.Time.Duration;
+
+public effect class SystemActivitySource : ActivitySource
+{
+    private Steps? steps = null;
+
+    public override Activity startActivity(string name, int cores = 1, Duration? limit = null)
+    {
+        if (cores < 1) {
+            throw new ArgumentException(`ActivitySource.startActivity: a step is meant for 1 core or more, not ${cores}`);
+        }
+        let steps = this.steps;
+        if (steps == null) {
+            steps = new Steps(Usage.now());
+            this.steps = steps;
+            global.register_shutdown_function(steps.print);
+        }
+
+        return new Activity(steps, steps.start(name, cores));
+    }
+}

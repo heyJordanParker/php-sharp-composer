@@ -1,0 +1,105 @@
+namespace Sharp.Diagnostics;
+
+// The table of a program's steps, as each `sharp` command prints its own: a step's own steps stand under it, steps of
+// one name are one line, and a line of 0 is left out.
+public class Table
+{
+    private List<string> names = [];
+    private List<Count> counts = [];
+    private int cores = 1;
+
+    public Table(
+        private List<Step> steps,
+    ) {}
+
+    public string print(string name, Count total)
+    {
+        const inSteps = this.under([-1], "  ");
+        const rest = new Count(
+            Math.max(0, total.all - inSteps.all),
+            Math.max(0, total.slowest - inSteps.slowest),
+            Math.max(0, total.waits - inSteps.waits),
+        );
+        this.row("  other", rest);
+
+        const tick = total.slowest + total.waits < 1_000_000_000 ? 1_000_000 : 100_000_000;
+        const unit = this.cores == 1 ? "core" : "cores";
+        const first = `${name}, on ${this.cores} ${unit}`;
+        let width = global.strlen(first);
+        for (const step of this.names) {
+            width = Math.max(width, global.strlen(step));
+        }
+        width += 3;
+
+        let table = Table.line("", width, "all cores", "slowest core", "waits", "time");
+        table += Table.counted(first, width, total, tick);
+        for (let row = 0; row < this.names.count(); row++) {
+            if (this.counts[row].all + this.counts[row].waits >= tick / 2) {
+                table += Table.counted(this.names[row], width, this.counts[row], tick);
+            }
+        }
+
+        return table;
+    }
+
+    // Adds a line for each name of the steps whose parent is one of `parents`, each followed by its own, and returns what
+    // those steps used together.
+    private Count under(List<int> parents, string indent)
+    {
+        Map<string, List<int>> named = [:];
+        for (let step = 0; step < this.steps.count(); step++) {
+            if (parents.contains(this.steps[step].parent)) {
+                List<int> same = named[this.steps[step].name] ?? [];
+                same.add(step);
+                named[this.steps[step].name] = same;
+            }
+        }
+
+        let together = new Count(0, 0, 0);
+        for (const [name, same] of named) {
+            let counted = new Count(0, 0, 0);
+            for (const step of same) {
+                counted = counted.plus(new Count(this.steps[step].all, this.steps[step].slowest, this.steps[step].waits));
+                this.cores = Math.max(this.cores, this.steps[step].cores);
+            }
+            this.row(indent + (same.count() > 1 ? `${name}, ${same.count()} times` : name), counted);
+            this.under(same, indent + "  ");
+            together = together.plus(counted);
+        }
+
+        return together;
+    }
+
+    private void row(string name, Count counted)
+    {
+        this.names.add(name);
+        this.counts.add(counted);
+    }
+
+    // Each column is rounded to ticks of `tick` nanoseconds, and `time` adds up the two it is made of as they print.
+    private static string counted(string name, int width, Count counted, int tick)
+    {
+        const slowest = (counted.slowest + tick / 2) / tick;
+        const waits = (counted.waits + tick / 2) / tick;
+
+        return Table.line(
+            name,
+            width,
+            Table.shown((counted.all + tick / 2) / tick, tick),
+            Table.shown(slowest, tick),
+            Table.shown(waits, tick),
+            Table.shown(slowest + waits, tick),
+        );
+    }
+
+    private static string shown(int ticks, int tick) =>
+        tick < 100_000_000 ? `${ticks}ms` : `${ticks / 10}.${ticks % 10}s`;
+
+    private static string line(string name, int width, string all, string slowest, string waits, string time) =>
+        global.str_pad(name, width)
+            + global.str_pad(all, 9, " ", global.STR_PAD_LEFT)
+            + global.str_pad(slowest, 15, " ", global.STR_PAD_LEFT)
+            + global.str_pad(waits, 8, " ", global.STR_PAD_LEFT)
+            + global.str_pad(time, 8, " ", global.STR_PAD_LEFT)
+            + "\n";
+}
