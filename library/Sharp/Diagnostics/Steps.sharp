@@ -10,6 +10,7 @@ extern Internal.activity uses none;
 extern Internal.setActivity uses none;
 extern Internal.watchActivities uses none;
 extern Internal.recordSteps uses none;
+extern Internal.serversUsed uses none;
 
 // The steps of a program, and the table that says what each used. What the program used since the last count is shared
 // evenly by the steps that run now with no step of their own running, so the columns of the table add up.
@@ -17,6 +18,10 @@ public class Steps
 {
     private List<Step> steps = [];
     private Count total = new Count(0, 0, 0);
+
+    // What the database servers had done, in all, when they were last asked.
+    private int serversWork = 0;
+    private int serversInLine = 0;
     // Whether a count or a change of the steps runs, which a check of the limits waits for.
     private bool isBusy = false;
 
@@ -32,6 +37,7 @@ public class Steps
             this.last = Usage.now();
         }
         this.count();
+        this.countServers();
         this.steps.add(new Step(name, Internal.activity() - 1, cores, limit));
         Internal.setActivity(this.steps.count());
         this.isBusy = false;
@@ -168,6 +174,7 @@ public class Steps
     {
         this.isBusy = true;
         this.count();
+        this.countServers();
         const waited = Math.min(this.steps[step].waits, slowest);
         this.share(step, new Count(all, slowest, -waited));
         for (let at = step; at >= 0; at = this.steps[at].parent) {
@@ -184,6 +191,7 @@ public class Steps
         }
         this.isBusy = true;
         this.count();
+        this.countServers();
         this.steps[step].isRunning = false;
         if (Internal.activity() == step + 1) {
             Internal.setActivity(this.steps[step].parent + 1);
@@ -199,6 +207,7 @@ public class Steps
     {
         this.isBusy = true;
         this.count();
+        this.countServers();
         this.takeHandedBack();
         const handsBack = global.getenv("SHARP_STEPS");
         if (handsBack is string file) {
@@ -212,12 +221,7 @@ public class Steps
     private void count()
     {
         const now = Usage.now();
-        List<int> running = [];
-        for (let step = 0; step < this.steps.count(); step++) {
-            if (this.steps[step].isRunning && !this.hasRunningStep(step)) {
-                running.add(step);
-            }
-        }
+        const running = this.innermost();
         if (running.count() == 0) {
             this.total = this.total.plus(Count.between(this.last, now, 1));
         }
@@ -225,6 +229,46 @@ public class Steps
             this.share(step, Count.between(this.last, now, this.steps[step].cores).dividedBy(running.count()));
         }
         this.last = now;
+    }
+
+    // The running steps with no running step under them, which share what the program used.
+    private List<int> innermost()
+    {
+        List<int> running = [];
+        for (let step = 0; step < this.steps.count(); step++) {
+            if (this.steps[step].isRunning && !this.hasRunningStep(step)) {
+                running.add(step);
+            }
+        }
+
+        return running;
+    }
+
+    // Adds what the database servers did since they were last asked to the running steps, which waited for it. The time
+    // a server stood in line for a processor leaves the waits, and counts nowhere. A server's process has one count for
+    // every request, so none is asked there.
+    private void countServers()
+    {
+        if (Usage.served() != null) {
+            return;
+        }
+        const numbers = Internal.serversUsed(global.getenv("SHARP_STARTED") is string).split("\n")[0].split(" ");
+        const work = global.intval(numbers[0]);
+        const inLine = global.intval(numbers[1]);
+        const running = this.innermost();
+        const shares = Math.max(1, running.count());
+        const did = (work - this.serversWork) / shares;
+        const stood = (inLine - this.serversInLine) / shares;
+        this.serversWork = work;
+        this.serversInLine = inLine;
+        if (running.count() == 0) {
+            const waited = Math.min(this.total.waits, did + stood);
+            this.total = this.total.plus(new Count(did, did, -waited));
+        }
+        for (const step of running) {
+            const waited = Math.min(this.steps[step].waits, did + stood);
+            this.share(step, new Count(did, did, -waited));
+        }
     }
 
     private bool hasRunningStep(int parent)
