@@ -1050,8 +1050,12 @@ public class DbContext
         if (tag != null) {
             names.add(tag);
         }
-        const sql =
-            `INSERT INTO ${entry.model.table} (${names.join(", ")}) VALUES (${names.map(name => "?").join(", ")})`;
+        // With no column to set, MySQL takes the empty lists and the others take `DEFAULT VALUES`.
+        const row =
+            names.isEmpty() && dialect != Dialect.MySql
+                ? "DEFAULT VALUES"
+                : `(${names.join(", ")}) VALUES (${names.map(name => "?").join(", ")})`;
+        const sql = `INSERT INTO ${entry.model.table} ${row}`;
         const step =
             this.step(
                 entry,
