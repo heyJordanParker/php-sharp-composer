@@ -19,8 +19,11 @@ public effect class SystemSqliteDatabase : Database, Disposable
     public override async List<Map<string, Any?>> query(string sql, List<Any?> parameters = []) =>
         await this.inTurn(this.database.query(sql, parameters));
 
+    // A subclass may override `query` to see each statement, so only this class itself reads past it.
     internal override async List<List<Any?>> rows(string sql, List<Any?> parameters) =>
-        await this.inTurn(this.database.rows(sql, parameters));
+        Class.of(this) == typeof(SystemSqliteDatabase)
+            ? await this.inTurn(this.database.rows(sql, parameters))
+            : (await this.query(sql, parameters)).map(row => row.values());
 
     public override async Map<string, Any?>? queryFirst(string sql, List<Any?> parameters = []) =>
         await this.inTurn(this.database.queryFirst(sql, parameters));
