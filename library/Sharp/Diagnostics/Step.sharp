@@ -27,6 +27,10 @@ public class Step
         public Duration? limit { get; },
     ) {}
 
+    // The part of its work that `addWork` added, which the program that started this one counted in no step.
+    public int addedAll { get; set; } = 0;
+    public int addedSlowest { get; set; } = 0;
+
     public void add(Count counted)
     {
         this.all += counted.all;

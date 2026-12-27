@@ -1,8 +1,31 @@
 namespace Sharp;
 
-// Each program `Process.start` started inside a step of `Sharp.Diagnostics` and nothing waited for yet, its process group
-// to that step, whose limit ends it.
+import Sharp.Internal;
+
+// The programs started inside a step of `Sharp.Diagnostics`: those `Process.start` started and nothing waited for yet,
+// whose step's limit ends them, and the files the PHP# ones hand their own steps back in.
 internal class StepPrograms
 {
+    // Each program's process group, to the step it started in.
     internal static Map<int, int> running { get; set; } = [:];
+
+    // Each file, to the step its program started in.
+    internal static Map<string, int> handedBack { get; set; } = [:];
+
+    private static int files = 0;
+
+    // The file a program started now hands its steps back in, or null outside every step, where it inherits this
+    // program's own.
+    internal static string? file()
+    {
+        const step = Internal.activity();
+        if (step == 0) {
+            return null;
+        }
+        StepPrograms.files++;
+        const file = `${global.sys_get_temp_dir()}/sharp-steps-${global.getmypid()}-${StepPrograms.files}`;
+        StepPrograms.handedBack[file] = step;
+
+        return file;
+    }
 }

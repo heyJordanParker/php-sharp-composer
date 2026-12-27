@@ -91,8 +91,8 @@ public class Steps
         return false;
     }
 
-    // Hands the server the steps of the request that ran, each with the names of the steps it stands under.
-    private void record()
+    // Each step as one line, which the server adds up, and which the program that started this one takes back.
+    private string lines()
     {
         let lines = "";
         for (const step of this.steps) {
@@ -102,9 +102,63 @@ public class Steps
             }
             const limit =
                 step.limit is Duration after ? `   of ${Table.duration(after)}${step.wasEnded ? ", ended" : ""}` : "";
-            lines += `${path}\u{1f}${step.cores}\u{1f}${step.all}\u{1f}${step.slowest}\u{1f}${step.waits}\u{1f}${limit}\n`;
+            const nanoseconds = step.limit?.nanoseconds ?? 0;
+            const counted = `${step.cores}\u{1f}${step.all}\u{1f}${step.slowest}\u{1f}${step.waits}`;
+            const ended = step.wasEnded ? 1 : 0;
+            const limited = `${limit}\u{1f}${nanoseconds}\u{1f}${ended}`;
+            const added = `${step.addedAll}\u{1f}${step.addedSlowest}`;
+            lines += `${path}\u{1f}${counted}\u{1f}${limited}\u{1f}${added}\n`;
         }
-        Internal.recordSteps(lines);
+
+        return lines;
+    }
+
+    // Puts the steps each PHP# program handed back under the step it started in. What they used, that step counted as the
+    // program's, all but the work they added.
+    private void takeHandedBack()
+    {
+        for (const [file, activity] of StepPrograms.handedBack) {
+            if (!global.is_file(file)) {
+                continue;
+            }
+            Map<string, int> taken = [:];
+            const written = global.file_get_contents(file);
+            if (written is string lines) {
+                for (const line of lines.split("\n")) {
+                    const fields = line.split("\u{1f}");
+                    if (fields.count() != 10) {
+                        continue;
+                    }
+                    const path = fields[0];
+                    const above = global.strrpos(path, "\u{1d}");
+                    const name = above is int at ? global.substr(path, at + 1) : path;
+                    const parent = above is int end ? taken[global.substr(path, 0, end)] ?? activity - 1 : activity - 1;
+                    const limit = global.intval(fields[6]);
+                    const step =
+                        new Step(name, parent, global.intval(fields[1]), limit == 0 ? null : new Duration(limit));
+                    step.isRunning = false;
+                    step.wasEnded = fields[7] == "1";
+                    step.add(new Count(global.intval(fields[2]), global.intval(fields[3]), global.intval(fields[4])));
+                    this.steps.add(step);
+                    taken[path] = this.steps.count() - 1;
+                    // An outermost step holds what the steps under it added.
+                    const added = global.intval(fields[9]);
+                    if (above is not int && added + global.intval(fields[8]) != 0) {
+                        const waited = Math.min(this.steps[activity - 1].waits, added);
+                        this.share(activity - 1, new Count(global.intval(fields[8]), added, -waited));
+                    }
+                }
+            }
+            global.unlink(file);
+        }
+        StepPrograms.handedBack = [:];
+    }
+
+    // Hands the server the steps of the request that ran.
+    private void record()
+    {
+        this.takeHandedBack();
+        Internal.recordSteps(this.lines());
         this.steps = [];
     }
 
@@ -116,6 +170,10 @@ public class Steps
         this.count();
         const waited = Math.min(this.steps[step].waits, slowest);
         this.share(step, new Count(all, slowest, -waited));
+        for (let at = step; at >= 0; at = this.steps[at].parent) {
+            this.steps[at].addedAll += all;
+            this.steps[at].addedSlowest += slowest;
+        }
         this.isBusy = false;
     }
 
@@ -141,6 +199,12 @@ public class Steps
     {
         this.isBusy = true;
         this.count();
+        this.takeHandedBack();
+        const handsBack = global.getenv("SHARP_STEPS");
+        if (handsBack is string file) {
+            new SplFileObject(file, "a").fwrite(this.lines());
+            return;
+        }
         const name = global.getenv("SHARP_COMMAND") is string command ? command : "program";
         new SplFileObject("php://stderr", "w").fwrite(new Table(this.steps).print(name, this.total));
     }

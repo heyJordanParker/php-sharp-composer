@@ -20,7 +20,7 @@ public effect class SystemProcess : Process
         const limit = timeout is Duration after ? `${global.intdiv(after.nanoseconds + 999_999, 1_000_000)}` : "";
         const answer =
             Internal.suspend(
-                `process\n${limit}\n`
+                `process\n${limit}\n${StepPrograms.file() ?? ""}\n`
                 + [program, ...arguments].map(field => `${global.strlen(field)}:${field}`).join(""),
             );
         if (answer == "-") {
@@ -52,13 +52,20 @@ public effect class SystemProcess : Process
             throw new IOException("Process.start: no temporary file can be created");
         }
         Map<int, Any> pipes = [:];
+        const steps = StepPrograms.file();
+        Map<string, string>? variables = null;
+        if (steps != null) {
+            Map<string, string> inherited = global.getenv();
+            inherited["SHARP_STEPS"] = steps;
+            variables = inherited;
+        }
         const process =
             global.proc_open(
                 [program, ...arguments],
                 [0: ["pipe", "r"], 1: ["pipe", "w"], 2: errorOutput],
                 pipes,
                 null,
-                null,
+                variables,
                 ["create_process_group": true],
             );
         if (process is bool) {
