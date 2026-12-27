@@ -40,4 +40,35 @@ internal final class EntityColumn
 
         return this.fields.isEmpty() ? [this.name] : this.fields.map(field => field.name);
     }
+
+    /// The columns a row of these cells holds: each of them, but for a family its tag's and those of the row's case.
+    internal List<string> heldNames(List<Any?> cells)
+    {
+        if (this.cases.isEmpty()) {
+            return this.columnNames();
+        }
+        const variant = this.cases.firstOrNull(candidate => candidate.key == cells[0]);
+
+        return this.columnNames().filter(
+            name => name == this.name || (variant != null && variant.fields.any(field => field.name == name)),
+        );
+    }
+
+    /// The cells of the columns `heldNames` gives, in their order.
+    internal List<Any?> heldCells(List<Any?> cells)
+    {
+        if (this.cases.isEmpty()) {
+            return cells;
+        }
+        const held = this.heldNames(cells);
+        const names = this.columnNames();
+        List<Any?> kept = [];
+        for (let position = 0; position < names.count(); position++) {
+            if (held.contains(names[position])) {
+                kept.add(cells[position]);
+            }
+        }
+
+        return kept;
+    }
 }

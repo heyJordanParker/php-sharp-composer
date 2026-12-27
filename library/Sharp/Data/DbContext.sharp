@@ -500,7 +500,18 @@ public class DbContext
                 } else if (column != null && column.columnNames().count() > 1) {
                     const names = column.columnNames();
                     const cells = this.cellsOfColumn(column, DbContext.captured(call, value, writer), writer.dialect);
+                    const held = column.heldNames(cells);
                     for (let position = 0; position < names.count(); position++) {
+                        if (!held.contains(names[position])) {
+                            const bound = writer.values().count();
+                            const unheld =
+                                writer.dialect == Dialect.Sqlite
+                                    ? DbContext.keptInCase(name, writer.mark(cells[0]), names[position])
+                                    : "DEFAULT";
+                            assignments.set(names[position], new Clause(unheld, writer.values().slice(bound)));
+
+                            continue;
+                        }
                         const bound = writer.values().count();
                         const mark = writer.mark(cells[position]);
                         assignments.set(names[position], new Clause(mark, writer.values().slice(bound)));
@@ -538,10 +549,11 @@ public class DbContext
         this.participate();
         const model = this.modelOf(type);
         const dialect = this.dialect();
-        List<[string, List<string>, List<Any?>]> shaped = [];
+        List<[string, List<string>, List<Any?>, List<[string, string]>]> shaped = [];
         for (const row of rows) {
             List<string> names = [];
             List<Any?> given = [];
+            List<[string, string]> unheld = [];
             const own = this.modelFor(row, type);
             const stored = this.cellsOf(own, row, dialect);
             for (let position = 0; position < own.columns.count(); position++) {
@@ -551,15 +563,21 @@ public class DbContext
                 if (unwritten || column.computedSql != null) {
                     continue;
                 }
-                names = [...names, ...column.columnNames()];
-                given = [...given, ...stored[position]];
+                const held = column.heldNames(stored[position]);
+                names = [...names, ...held];
+                given = [...given, ...column.heldCells(stored[position])];
+                for (const name of column.columnNames()) {
+                    if (!held.contains(name)) {
+                        unheld.add([column.name, name]);
+                    }
+                }
             }
             const tag = own.tagColumn;
             if (tag != null) {
                 names = [...names, tag];
                 given = [...given, own.tagName];
             }
-            shaped.add([names.join(", "), names, given]);
+            shaped.add([names.join(", "), names, given, unheld]);
         }
         List<Upsert> statements = [];
         const limit = dialect == Dialect.Sqlite ? 32766 : 65535;
@@ -567,7 +585,8 @@ public class DbContext
             const names = entries[0][1];
             const given = entries.map(entry => entry[2]);
             const writer = this.writer(query, qualifyRows: true);
-            const conflict = this.conflict(query, model, writer, names, matched, targets, values, isDoNothing);
+            const unheld = entries[0][3];
+            const conflict = this.conflict(query, model, writer, names, unheld, matched, targets, values, isDoNothing);
             const tail = conflict.clause;
             const counted = dialect == Dialect.MySql && conflict.changes;
             const keys = this.upsertKeys(model, dialect, matched);
@@ -631,6 +650,7 @@ public class DbContext
         EntityModel model,
         QueryWriter writer,
         List<string> names,
+        List<[string, string]> unheld,
         List<QueryText> matched,
         List<QueryText> targets,
         List<QueryText> values,
@@ -647,6 +667,11 @@ public class DbContext
                 if (!keys.contains(name) && !primary.contains(name)) {
                     assignments.set(name, new Clause(`excluded.${name}`));
                 }
+            }
+            for (const [tag, name] of unheld) {
+                const value =
+                    writer.dialect == Dialect.Sqlite ? DbContext.keptInCase(tag, `excluded.${tag}`, name) : "DEFAULT";
+                assignments.set(name, new Clause(value));
             }
         }
         const filtered = this.writer(query, qualifyRows: true);
@@ -681,7 +706,9 @@ public class DbContext
                 bound = [...bound, ...value.values];
                 continue;
             }
-            written.add(`${name} = IF(${condition}, ${value.sql}, ${model.table}.${name})`);
+            // MySQL takes `DEFAULT` alone in an assignment, and names the column inside an expression.
+            const given = value.sql == "DEFAULT" ? `DEFAULT(${name})` : value.sql;
+            written.add(`${name} = IF(${condition}, ${given}, ${model.table}.${name})`);
             bound = [...bound, ...filtered.values(), ...value.values];
         }
 
@@ -982,10 +1009,21 @@ public class DbContext
                 }
                 continue;
             }
-            const sets =
-                changed.flatMap(position => entry.model.columns[position].columnNames()).map(
-                    name => `${name} = ?`,
-                ).join(", ");
+            List<string> writes = [];
+            for (const position of changed) {
+                const column = entry.model.columns[position];
+                const held = column.heldNames(entry.current[position]);
+                writes = [...writes, ...held.map(name => `${name} = ?`)];
+                if (!column.cases.isEmpty()) {
+                    // The columns of the case the row left.
+                    for (const name of column.heldNames(this.originalOf(entry)[position])) {
+                        if (!held.contains(name)) {
+                            writes.add(`${name} = ${DbContext.unheldValue(dialect)}`);
+                        }
+                    }
+                }
+            }
+            const sets = writes.join(", ");
             const step =
                 this.step(
                     entry,
@@ -1036,11 +1074,12 @@ public class DbContext
         }
         List<int> positions = [];
         List<string> names = [];
+        const cells = this.cellsOf(entry.model, entry.entity, dialect);
         for (let position = 0; position < entry.model.columns.count(); position++) {
             const column = entry.model.columns[position];
             if (!(entry.model.generated && column.isKey) && column.computedSql == null) {
                 positions.add(position);
-                for (const name of column.columnNames()) {
+                for (const name of column.heldNames(cells[position])) {
                     names.add(name);
                 }
             }
@@ -1061,7 +1100,7 @@ public class DbContext
                 StepKind.Insert,
                 entry.model.generated && dialect != Dialect.MySql ? `${sql} RETURNING ${entry.model.key.name}` : sql,
                 positions,
-                this.cellsOf(entry.model, entry.entity, dialect),
+                cells,
                 plan,
             );
         if (tag != null) {
@@ -1070,6 +1109,14 @@ public class DbContext
         plan.inserts.set(entry.id, step);
         plan.steps.add(step);
     }
+
+    /// SQLite's value for a column the written case doesn't hold, where the stored row's case is unknown: the column
+    /// keeps its value while the case stays, and is null when the case changes.
+    private static string keptInCase(string tag, string written, string name) =>
+        `CASE WHEN ${tag} = ${written} THEN ${name} ELSE NULL END`;
+
+    /// What an update writes into a column of the case the row left. SQLite has no `DEFAULT` there.
+    private static string unheldValue(Dialect dialect) => dialect == Dialect.Sqlite ? "NULL" : "DEFAULT";
 
     private Step step(
         TrackedEntry entry,
@@ -1091,7 +1138,7 @@ public class DbContext
 
                 continue;
             }
-            for (const cell of cells[position]) {
+            for (const cell of entry.model.columns[position].heldCells(cells[position])) {
                 values.add(cell);
             }
         }
