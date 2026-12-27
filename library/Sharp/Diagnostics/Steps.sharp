@@ -9,6 +9,7 @@ import SplFileObject;
 extern Internal.activity uses none;
 extern Internal.setActivity uses none;
 extern Internal.watchActivities uses none;
+extern Internal.recordSteps uses none;
 
 // The steps of a program, and the table that says what each used. What the program used since the last count is shared
 // evenly by the steps that run now with no step of their own running, so the columns of the table add up.
@@ -26,6 +27,10 @@ public class Steps
     public int start(string name, int cores, Duration? limit)
     {
         this.isBusy = true;
+        if (this.steps.count() == 0) {
+            // A server's steps start anew with each request, so the time between them counts nowhere.
+            this.last = Usage.now();
+        }
         this.count();
         this.steps.add(new Step(name, Internal.activity() - 1, cores, limit));
         Internal.setActivity(this.steps.count());
@@ -75,6 +80,34 @@ public class Steps
         }
     }
 
+    private bool isRunning()
+    {
+        for (const step of this.steps) {
+            if (step.isRunning) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Hands the server the steps of the request that ran, each with the names of the steps it stands under.
+    private void record()
+    {
+        let lines = "";
+        for (const step of this.steps) {
+            let path = step.name;
+            for (let at = step.parent; at >= 0; at = this.steps[at].parent) {
+                path = this.steps[at].name + "\u{1d}" + path;
+            }
+            const limit =
+                step.limit is Duration after ? `   of ${Table.duration(after)}${step.wasEnded ? ", ended" : ""}` : "";
+            lines += `${path}\u{1f}${step.cores}\u{1f}${step.all}\u{1f}${step.slowest}\u{1f}${step.waits}\u{1f}${limit}\n`;
+        }
+        Internal.recordSteps(lines);
+        this.steps = [];
+    }
+
     // Adds work another program counted to a step and to the steps it stands under. The step waited for that work, so it
     // leaves the waits.
     public void add(int step, int all, int slowest)
@@ -96,6 +129,9 @@ public class Steps
         this.steps[step].isRunning = false;
         if (Internal.activity() == step + 1) {
             Internal.setActivity(this.steps[step].parent + 1);
+        }
+        if (Usage.served() != null && !this.isRunning()) {
+            this.record();
         }
         this.isBusy = false;
     }

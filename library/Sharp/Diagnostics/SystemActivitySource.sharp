@@ -17,7 +17,9 @@ public effect class SystemActivitySource : ActivitySource
         if (steps == null) {
             steps = new Steps(Usage.now());
             this.steps = steps;
-            global.register_shutdown_function(steps.print);
+            if (Usage.served() == null) {
+                global.register_shutdown_function(steps.print);
+            }
         }
 
         return new Activity(steps, steps.start(name, cores, limit));

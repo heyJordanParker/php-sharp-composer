@@ -3,6 +3,7 @@ namespace Sharp.Diagnostics;
 import Sharp.Internal;
 
 extern Internal.timeInLine uses none;
+extern Internal.servedWork uses none;
 
 // What the program used since it started, or between two such counts, in nanoseconds.
 public class Usage
@@ -14,13 +15,22 @@ public class Usage
         public int inLine { get; },
     ) {}
 
-    public static Usage now() =>
-        new Usage(
+    // A program counts its whole process. A server's other threads run other requests, so there a request counts its own
+    // thread, and a program it started is a wait.
+    public static Usage now()
+    {
+        const served = Usage.served();
+
+        return new Usage(
             global.hrtime(true) as int ?? 0,
-            Usage.work(global.getrusage()),
-            Usage.work(global.getrusage(1)),
+            served ?? Usage.work(global.getrusage()),
+            served == null ? Usage.work(global.getrusage(1)) : 0,
             Internal.timeInLine(),
         );
+    }
+
+    // This thread's work in a server, or null in a program.
+    public static int? served() => global.function_exists("Sharp\\Internal\\servedWork") ? Internal.servedWork() : null;
 
     // What getrusage gave, which is false only for a `who` the system doesn't know.
     private static int work(Map<string, int>|bool used) =>
