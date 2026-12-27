@@ -5,6 +5,7 @@ import Sharp.Internal;
 import Sharp.Internal.EntityType;
 
 extern Internal.fill uses none;
+extern Internal.jsonDecode uses none;
 extern Internal.readProperty uses none;
 
 import Sharp.Time.Date;
@@ -1351,7 +1352,7 @@ public class DbContext
         if (column.isJson) {
             const text = row.get(column.name);
 
-            return text == null ? null : bare.parse(global.json_decode(global.strval(text), true)).unwrap();
+            return text == null ? null : bare.parse(Internal.jsonDecode(global.strval(text))).unwrap();
         }
         if (!column.cases.isEmpty()) {
             const key = row.get(column.name);
