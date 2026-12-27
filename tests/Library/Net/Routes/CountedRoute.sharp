@@ -1,0 +1,6 @@
+namespace Sharp.Tests.Net.Routes;
+
+public struct CountedRoute
+{
+    public CountedRoute() {}
+}

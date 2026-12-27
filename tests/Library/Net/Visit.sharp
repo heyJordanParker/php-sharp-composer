@@ -1,0 +1,19 @@
+namespace Sharp.Tests.Net;
+
+public class Visit : Disposable
+{
+    public bool disposed {
+        get;
+        private set;
+    } = false;
+
+    public Visit(
+        private Journal journal,
+    ) {}
+
+    public void dispose()
+    {
+        this.disposed = true;
+        this.journal.add("visit disposed");
+    }
+}

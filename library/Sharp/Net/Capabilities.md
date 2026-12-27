@@ -8,6 +8,7 @@
 - A PHP# developer can put a group of addresses behind a filter, such as a sign-in.
 - A PHP# developer can answer every address that no route holds.
 - A PHP# developer can let the pages of another site call an address.
+- A PHP# developer can run work once the client has the whole response.
 
 ## Visitors
 - A PHP# developer can sign a visitor in and out, and remember them.

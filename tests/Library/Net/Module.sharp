@@ -1,0 +1,8 @@
+namespace Sharp.Tests.Net;
+
+// What AfterWeb and its test share.
+module
+{
+    singleton Journal = new Journal();
+    scoped Visit(Journal journal) = new Visit(journal);
+}

@@ -1,0 +1,30 @@
+namespace Sharp.Tests.Net;
+
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+import Sharp.Testing.TestServer;
+
+public final class WorkAfterResponseTests
+{
+    public WorkAfterResponseTests(
+        private Journal journal,
+    ) {}
+
+    [Test]
+    public void callbacksRunNewestFirstInTheRequestsScopeAndOneThatThrowsLetsTheNextRun()
+    {
+        const answered = new TestServer<AfterWeb>().get("/counted");
+
+        Expect.that(answered.status == 200);
+        Expect.that(answered.body.toText() == "counted");
+        Expect.that(
+            this.journal.lines == [
+                "handler",
+                "the newest, visit disposed: false",
+                "added by a callback",
+                "the oldest, visit disposed: false",
+                "visit disposed",
+            ],
+        );
+    }
+}

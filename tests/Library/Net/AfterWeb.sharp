@@ -1,0 +1,43 @@
+namespace Sharp.Tests.Net;
+
+import Sharp.Net.HttpContext;
+import Sharp.Net.HttpResponse;
+import Sharp.Net.RoutePath;
+import Sharp.Net.Routes;
+import Sharp.Tests.Net.Routes.CountedRoute;
+
+public class AfterWeb
+{
+    public AfterWeb(
+        private Journal journal,
+        private Visit visit,
+    ) {}
+
+    public void main(HttpContext context)
+    {
+        new Routes(context).group("/counted", this.count, (Routes routes) => {
+            routes.get(new RoutePath<CountedRoute>("/counted"), (HttpContext c, CountedRoute route) => {
+                this.journal.add("handler");
+
+                return HttpResponse.text("counted");
+            });
+        });
+    }
+
+    private async HttpResponse count(HttpContext context, Function<Async<HttpResponse>(HttpContext)> next)
+    {
+        context.response.onCompleted(async () => {
+            this.journal.add(`the oldest, visit disposed: ${this.visit.disposed ? "true" : "false"}`);
+        });
+        context.response.onCompleted(async () => {
+            this.journal.add(`the newest, visit disposed: ${this.visit.disposed ? "true" : "false"}`);
+            context.response.onCompleted(async () => {
+                this.journal.add("added by a callback");
+            });
+
+            throw new InvalidOperationException("a callback that throws");
+        });
+
+        return await next(context);
+    }
+}

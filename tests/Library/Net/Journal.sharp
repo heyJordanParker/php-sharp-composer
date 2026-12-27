@@ -1,0 +1,11 @@
+namespace Sharp.Tests.Net;
+
+public class Journal
+{
+    public List<string> lines {
+        get;
+        private set;
+    } = [];
+
+    public void add(string line) => this.lines.add(line);
+}
