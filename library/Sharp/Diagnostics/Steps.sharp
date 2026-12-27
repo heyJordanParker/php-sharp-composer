@@ -22,6 +22,9 @@ public class Steps
     // What the database servers had done, in all, when they were last asked.
     private int serversWork = 0;
     private int serversInLine = 0;
+
+    // Each database server that doesn't tell its work, and what ends that, so its time is counted by the clock.
+    private List<string> byTheClock = [];
     // Whether a count or a change of the steps runs, which a check of the limits waits for.
     private bool isBusy = false;
 
@@ -215,7 +218,11 @@ public class Steps
             return;
         }
         const name = global.getenv("SHARP_COMMAND") is string command ? command : "program";
-        new SplFileObject("php://stderr", "w").fwrite(new Table(this.steps).print(name, this.total));
+        let table = new Table(this.steps).print(name, this.total);
+        for (const why of this.byTheClock) {
+            table += `by the clock: ${why}\n`;
+        }
+        new SplFileObject("php://stderr", "w").fwrite(table);
     }
 
     private void count()
@@ -252,7 +259,12 @@ public class Steps
         if (Usage.served() != null) {
             return;
         }
-        const numbers = Internal.serversUsed(global.getenv("SHARP_STARTED") is string).split("\n")[0].split(" ");
+        const used = Internal.serversUsed(global.getenv("SHARP_STARTED") is string).split("\n");
+        this.byTheClock = [];
+        for (let at = 1; at < used.count(); at++) {
+            this.byTheClock.add(used[at]);
+        }
+        const numbers = used[0].split(" ");
         const work = global.intval(numbers[0]);
         const inLine = global.intval(numbers[1]);
         const running = this.innermost();
