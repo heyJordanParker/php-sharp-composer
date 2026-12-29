@@ -1,5 +1,6 @@
 namespace Sharp.Tests.Jobs;
 
+import Sharp.Async;
 import Sharp.Data.Database;
 import Sharp.Data.MigrateOptions;
 import Sharp.Data.Migrations;
@@ -24,12 +25,13 @@ module : Sharp.Tests.Jobs
     singleton Environment = SystemEnvironment;
     singleton FakeClock = new FakeClock(new Instant(1_000_000));
     singleton SystemSqliteDatabase = new SystemSqliteDatabase(":memory:");
-    singleton SystemPostgresDatabase(Environment environment) = new SystemPostgresDatabase(
+    transient SharedSqlite = new SharedSqlite(`${global.sys_get_temp_dir()}/sharp_jobs_${global.getmypid()}.sqlite`);
+    transient SystemPostgresDatabase(Environment environment) = new SystemPostgresDatabase(
         Servers.part(environment.variable("SHARP_TEST_POSTGRES"), 0),
         Servers.part(environment.variable("SHARP_TEST_POSTGRES"), 1),
         Servers.part(environment.variable("SHARP_TEST_POSTGRES"), 2),
     );
-    singleton SystemMySqlDatabase(Environment environment) = new SystemMySqlDatabase(
+    transient SystemMySqlDatabase(Environment environment) = new SystemMySqlDatabase(
         Servers.part(environment.variable("SHARP_TEST_MYSQL"), 0),
         Servers.part(environment.variable("SHARP_TEST_MYSQL"), 1),
         Servers.part(environment.variable("SHARP_TEST_MYSQL"), 2),
@@ -45,6 +47,13 @@ public synchronized final class ServerJobsTests
         private SystemSqliteDatabase sqlite,
         private SystemPostgresDatabase postgres,
         private SystemMySqlDatabase mysql,
+        private SharedSqlite firstSqlite,
+        private SharedSqlite secondSqlite,
+        private SharedSqlite watchingSqlite,
+        private SystemPostgresDatabase secondPostgres,
+        private SystemPostgresDatabase watchingPostgres,
+        private SystemMySqlDatabase secondMysql,
+        private SystemMySqlDatabase watchingMysql,
     ) {}
 
     [Test]
@@ -98,6 +107,176 @@ public synchronized final class ServerJobsTests
             Expect.that(Courier.steps == ["first", "third"]);
         }
     }
+
+    [Test]
+    public async void twoProducersOfOnePayloadStoreOneRow()
+    {
+        for (const trio of await this.connections("producers")) {
+            const first = trio[0];
+            const second = trio[1];
+            const watcher = trio[2];
+            await this.installed(first);
+            const race = new Race(watcher);
+            const run = this.run("producers");
+            const held =
+                first is SystemPostgresDatabase
+                    ? "LOCK TABLE sharp_jobs IN EXCLUSIVE MODE"
+                    : (first is SystemMySqlDatabase
+                        ? "SELECT id FROM sharp_jobs FOR UPDATE"
+                        : "DELETE FROM sharp_jobs WHERE id = 0");
+
+            await Async.parallel(
+                race.lock(held, [await Race.client(first), await Race.client(second)]),
+                race.produce(first, this.jobs(first), run),
+                race.produce(second, this.jobs(second), run),
+            );
+
+            const id = global.intval(await first.scalar("SELECT id FROM sharp_jobs"));
+            Expect.that(race.state.waited || first is SharedSqlite);
+            Expect.that(race.state.others == [id, id]);
+            Expect.that(await this.states(first) == ["queued"]);
+        }
+    }
+
+    [Test]
+    public async void aClaimedJobAndARetriedOneKeepTheirId()
+    {
+        for (const trio of await this.connections("claimed")) {
+            const database = trio[0];
+            const jobs = await this.installed(database);
+            const run = this.run("claimed");
+            const stored = await jobs.enqueue(new Reindexed(run));
+
+            await database.execute("UPDATE sharp_jobs SET state = 'running', attempts = 1, taken_at = 1000000");
+            const claimed = await jobs.enqueue(new Reindexed(run));
+            await database.execute("UPDATE sharp_jobs SET state = 'queued', run_at = 1000015");
+            const retried = await jobs.enqueue(new Reindexed(run));
+
+            Expect.that(claimed.value == stored.value);
+            Expect.that(retried.value == stored.value);
+            Expect.that(await this.states(database) == ["queued"]);
+        }
+    }
+
+    [Test]
+    public async void aJobOlderThanItsSecondsIsStoredAgain()
+    {
+        for (const trio of await this.connections("window")) {
+            const database = trio[0];
+            const jobs = await this.installed(database);
+            const run = this.run("window");
+            const stored = await jobs.enqueue(new Reindexed(run));
+
+            await database.execute("UPDATE sharp_jobs SET run_at = 999939");
+            const later = await jobs.enqueue(new Reindexed(run));
+
+            Expect.that(later.value != stored.value && later.value > 0);
+            Expect.that(await this.states(database) == ["queued", "queued"]);
+        }
+    }
+
+    [Test]
+    public async void aWorkerThatFinishesTheJobWaitsForTheProducersCommit()
+    {
+        for (const trio of await this.connections("finish")) {
+            const producer = trio[0];
+            const worker = trio[1];
+            const watcher = trio[2];
+            const jobs = await this.installed(producer);
+            const race = new Race(watcher);
+            const run = this.run("finish");
+            const stored = await jobs.enqueue(new Reindexed(run));
+            const clients = [await Race.client(worker)];
+
+            await Async.parallel(race.hold(producer, jobs, run, 1, clients, false), race.finish(worker, stored.value));
+
+            Expect.that(!race.state.endedEarly);
+            Expect.that(race.state.waited || producer is SharedSqlite);
+            Expect.that(race.state.held == [stored.value]);
+            Expect.that(await this.states(producer) == []);
+        }
+    }
+
+    [Test]
+    public async void aProducerWaitsForAnOuterTransactionThatStoredTheSamePayload()
+    {
+        for (const trio of await this.connections("outer")) {
+            const first = trio[0];
+            const second = trio[1];
+            const watcher = trio[2];
+            await this.installed(first);
+            const race = new Race(watcher);
+            const run = this.run("outer");
+            const clients = [await Race.client(second)];
+
+            await Async.parallel(
+                race.hold(first, this.jobs(first), run, 2, clients, false),
+                race.produceInTransaction(second, this.jobs(second), run),
+            );
+            // The first connection gave its lock back, so another takes it again at once.
+            const again = await this.jobs(second).enqueue(new Reindexed(run));
+
+            const id = global.intval(await first.scalar("SELECT id FROM sharp_jobs"));
+            Expect.that(!race.state.endedEarly);
+            Expect.that(race.state.waited || first is SharedSqlite);
+            Expect.that(race.state.held == [id, id]);
+            Expect.that(race.state.others == [id]);
+            Expect.that(again.value == id);
+            Expect.that(await this.states(first) == ["queued"]);
+        }
+    }
+
+    [Test]
+    public async void anOuterTransactionThatRollsBackLeavesNoRowAndNoLock()
+    {
+        for (const trio of await this.connections("rollback")) {
+            const first = trio[0];
+            const second = trio[1];
+            const watcher = trio[2];
+            await this.installed(first);
+            const race = new Race(watcher);
+            const run = this.run("rollback");
+            const clients = [await Race.client(second)];
+
+            await Async.parallel(
+                race.hold(first, this.jobs(first), run, 1, clients, true),
+                race.produceInTransaction(second, this.jobs(second), run),
+            );
+
+            Expect.that(!race.state.endedEarly);
+            Expect.that(race.state.waited || first is SharedSqlite);
+            Expect.that(race.state.others == [global.intval(await first.scalar("SELECT id FROM sharp_jobs"))]);
+            Expect.that(await this.states(first) == ["queued"]);
+        }
+    }
+
+    // Three connections to one schema of each database: two that race, and one that watches them.
+    private async List<[Database, Database, Database]> connections(string name)
+    {
+        const path = `${global.sys_get_temp_dir()}/sharp_jobs_${global.getmypid()}.sqlite`;
+        if (global.is_file(path)) {
+            global.unlink(path);
+        }
+        List<[Database, Database, Database]> found = [[this.firstSqlite, this.secondSqlite, this.watchingSqlite]];
+        if (this.environment.variable("SHARP_TEST_POSTGRES") != null) {
+            await Servers.isolate(this.postgres, name);
+            await Servers.join(this.secondPostgres, name);
+            await Servers.join(this.watchingPostgres, name);
+            found.add([this.postgres, this.secondPostgres, this.watchingPostgres]);
+        }
+        if (this.environment.variable("SHARP_TEST_MYSQL") != null) {
+            await Servers.isolate(this.mysql, name);
+            await Servers.join(this.secondMysql, name);
+            await Servers.join(this.watchingMysql, name);
+            found.add([this.mysql, this.secondMysql, this.watchingMysql]);
+        }
+
+        return found;
+    }
+
+    private string run(string name) => `${global.getmypid()}-${name}`;
+
+    private Jobs jobs(Database database) => new Jobs(database, this.clock, new FakeConsole(), new FakeRandom(1));
 
     private async void chain(Jobs jobs)
     {

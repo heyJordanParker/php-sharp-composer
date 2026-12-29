@@ -2,6 +2,7 @@ namespace Sharp.Data;
 
 import Sharp.Async;
 import Sharp.Internal;
+import Sharp.TransactionLock;
 
 extern Internal.holdEmits uses none;
 extern Internal.releaseEmits uses Events;
@@ -28,6 +29,12 @@ public effect abstract class Database
     public abstract async int execute(string sql, List<Any?> parameters = []);
 
     internal virtual async int upsert(string sql, List<Any?> parameters) => await this.execute(sql, parameters);
+
+    /// SQLite's one write lock already lasts to the end, so it takes none.
+    internal virtual async bool takeLock(string key) => true;
+
+    /// Frees what `takeLock` took, where the end of the transaction doesn't.
+    internal virtual async void releaseLock(string key) {}
 
     public async T transaction<T>(
         Function<Async<T>() uses Database, Events, Clock> body,
@@ -113,9 +120,11 @@ public effect abstract class Database
             await this.begin();
         }
         const held = Internal.holdEmits();
+        const locks = new TransactionLock((string key) => this.takeLock(key));
         try {
             const run = Internal.scoped("sharp.emits", held, Database.run<T>(body, scope));
-            const result = await Internal.scoped(this.scopeKey(), scope, run);
+            const locked = Internal.scoped(TransactionLock.scopeName(this), locks, run);
+            const result = await Internal.scoped(this.scopeKey(), scope, locked);
             await this.commit();
             scope.committed = true;
             for (const participant of scope.participants) {
@@ -125,13 +134,19 @@ public effect abstract class Database
 
             return result;
         } finally {
-            if (!scope.committed) {
-                Internal.dropEmits(held);
-                await this.rollback();
-                for (const participant of scope.participants) {
-                    participant.rolledBack();
+            try {
+                if (!scope.committed) {
+                    Internal.dropEmits(held);
+                    await this.rollback();
+                    for (const participant of scope.participants) {
+                        participant.rolledBack();
+                    }
+                    scope.rolledBack = true;
                 }
-                scope.rolledBack = true;
+            } finally {
+                for (const key of locks.keys) {
+                    await this.releaseLock(key);
+                }
             }
         }
     }

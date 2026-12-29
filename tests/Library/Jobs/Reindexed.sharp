@@ -1,0 +1,7 @@
+namespace Sharp.Tests.Jobs;
+
+import Sharp.Jobs.UniqueFor;
+
+// The run is part of the payload, so tests that run at once on one server take different locks.
+[UniqueFor(60)]
+public event Reindexed(string run);

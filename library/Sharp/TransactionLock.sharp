@@ -1,0 +1,37 @@
+namespace Sharp;
+
+import Sharp.Data.Database;
+
+/// The named locks one transaction of a database holds to its end. Here, since `Sharp.Jobs` and `Sharp.Data` share it.
+internal final class TransactionLock
+{
+    /// One entry for each lock taken, since MySQL frees a lock once for each time it was taken.
+    internal List<string> keys {
+        get;
+        private set;
+    } = [];
+
+    internal TransactionLock(
+        private Function<Async<bool>(string) uses Database> take,
+    ) {}
+
+    internal static string scopeName(Database database) => `lock.${global.spl_object_id(database)}`;
+
+    /// Holds the lock named `key`, a SHA-256 in hex, until the outermost transaction of `database` commits or rolls
+    /// back. Gives false when the database didn't get it in time.
+    internal static async bool hold(Database database, string key)
+    {
+        const name = TransactionLock.scopeName(database);
+        const lock =
+            Internal.scopeValue(name) as TransactionLock ?? throw new InvalidOperationException(
+                "TransactionLock.hold: no transaction is open.",
+            );
+        const take = lock.take;
+        if (!await take(key)) {
+            return false;
+        }
+        lock.keys.add(key);
+
+        return true;
+    }
+}

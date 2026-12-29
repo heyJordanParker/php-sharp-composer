@@ -8,6 +8,13 @@ public class Servers
 {
     public static string part(string? named, int index) => (named ?? "||").split("|")[index];
 
+    // Puts another connection on the schema `isolate` made for this name.
+    public static async void join(Database database, string name)
+    {
+        const schema = `sharp_library_${global.getmypid()}_${name}`;
+        await database.execute(database is SystemMySqlDatabase ? `USE ${schema}` : `SET search_path TO ${schema}`);
+    }
+
     // Gives this connection an empty schema of its own, since tests and modes run at the same time on one server.
     public static async void isolate(Database database, string name)
     {

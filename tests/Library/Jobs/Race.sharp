@@ -1,0 +1,133 @@
+namespace Sharp.Tests.Jobs;
+
+import Sharp.Data.Database;
+import Sharp.Data.IsolationLevel;
+import Sharp.Data.SystemMySqlDatabase;
+import Sharp.Data.SystemPostgresDatabase;
+import Sharp.Jobs.Jobs;
+
+// One connection holds a transaction open while others run beside it, until each of them waits on a lock or one ends.
+// SQLite shows no waiting connection, so there the transaction stays open for a fixed number of round trips.
+public class Race
+{
+    // Callers run at once and change it, each through the object this holds.
+    public RaceState state { get; } = new RaceState();
+
+    public Race(
+        private Database watcher,
+    ) {}
+
+    public static async int client(Database database)
+    {
+        if (database is SystemPostgresDatabase) {
+            return global.intval(await database.scalar("SELECT pg_backend_pid()"));
+        }
+
+        return database is SystemMySqlDatabase ? global.intval(await database.scalar("SELECT CONNECTION_ID()")) : 0;
+    }
+
+    // Holds what `statement` locks on the watcher, so callers that reach it wait until the others wait too.
+    public async void lock(string statement, List<int> clients)
+    {
+        await this.watcher.transaction(async () => {
+            await this.watcher.execute(statement);
+            await this.open(clients);
+        });
+    }
+
+    // Enqueues `run` `times` in a ReadCommitted transaction, and keeps it open while the others run.
+    public async void hold(Database database, Jobs jobs, string run, int times, List<int> clients, bool rollBack)
+    {
+        try {
+            await database.transaction(async () => {
+                for (int time = 0; time < times; time++) {
+                    this.state.kept((await jobs.enqueue(new Reindexed(run))).value);
+                }
+                await this.open(clients);
+                if (rollBack) {
+                    throw new IOException("rolled back");
+                }
+            }, IsolationLevel.ReadCommitted);
+        } catch (IOException refused) {
+            if (refused.getMessage() != "rolled back") {
+                throw refused;
+            }
+        }
+    }
+
+    public async void produce(Database database, Jobs jobs, string run)
+    {
+        await this.opened(database);
+        const id = await jobs.enqueue(new Reindexed(run));
+        this.state.gave(id.value);
+    }
+
+    public async void produceInTransaction(Database database, Jobs jobs, string run)
+    {
+        await this.opened(database);
+        const id = await database.transaction(() => jobs.enqueue(new Reindexed(run)), IsolationLevel.ReadCommitted);
+        this.state.gave(id.value);
+    }
+
+    // What a worker does when the job ends.
+    public async void finish(Database database, int id)
+    {
+        await this.opened(database);
+        await database.execute("DELETE FROM sharp_jobs WHERE id = ?", [id]);
+        this.state.end();
+    }
+
+    private async void opened(Database database)
+    {
+        while (!this.state.holding) {
+            await database.scalar("SELECT 1");
+        }
+    }
+
+    private async void open(List<int> clients)
+    {
+        this.state.hold();
+        const polls = this.watcher is SystemPostgresDatabase || this.watcher is SystemMySqlDatabase ? 50_000 : 200;
+        for (int poll = 0; poll < polls && this.state.ended == 0 && !this.state.waited; poll++) {
+            if (await this.allWait(clients)) {
+                this.state.sawWaiting();
+            }
+        }
+        this.state.released();
+    }
+
+    private async bool allWait(List<int> clients)
+    {
+        for (const client of clients) {
+            if (!await this.waits(client)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private async bool waits(int client)
+    {
+        if (this.watcher is SystemPostgresDatabase) {
+            const locks =
+                await this.watcher.scalar("SELECT COUNT(*) FROM pg_locks WHERE pid = ? AND NOT granted", [
+                    client,
+                ]);
+
+            return global.intval(locks) > 0;
+        }
+        if (this.watcher is SystemMySqlDatabase) {
+            const locks =
+                await this.watcher.scalar(
+                    "SELECT (SELECT COUNT(*) FROM information_schema.processlist WHERE id = ? AND state = 'User lock') + (SELECT COUNT(*) FROM performance_schema.data_lock_waits waits JOIN performance_schema.threads threads ON threads.THREAD_ID = waits.REQUESTING_THREAD_ID WHERE threads.PROCESSLIST_ID = ?)",
+                    [client, client],
+                );
+
+            return global.intval(locks) > 0;
+        }
+        await this.watcher.scalar("SELECT 1");
+
+        return false;
+    }
+}

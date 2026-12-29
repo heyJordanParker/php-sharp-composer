@@ -57,6 +57,14 @@ public effect class SystemMySqlDatabase : Database, Disposable
         return await this.inTurn(this.database.upsert(sql, parameters));
     }
 
+    internal override async bool takeLock(string key) => await this.scalar("SELECT GET_LOCK(?, 30)", [key]) == 1;
+
+    // Runs as `commit` does, past the turn the ending transaction holds.
+    internal override async void releaseLock(string key)
+    {
+        await this.database.scalar("SELECT RELEASE_LOCK(?)", [key]);
+    }
+
     protected override async void begin()
     {
         await this.database.batch("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE");

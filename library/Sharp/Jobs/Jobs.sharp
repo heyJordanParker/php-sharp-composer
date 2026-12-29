@@ -20,6 +20,7 @@ import Sharp.Time.Clock;
 import Sharp.Time.Duration;
 import Sharp.Time.Instant;
 import Sharp.Time.TimeZone;
+import Sharp.TransactionLock;
 
 extern Internal.emit uses Events;
 
@@ -109,23 +110,6 @@ public synchronized final class Jobs
             ]));
         }
         const key = global.hash("sha256", `${type.name()}|${payload}`);
-        if (this.database is SystemMySqlDatabase) {
-            if (await this.database.scalar("SELECT GET_LOCK(?, 30)", [key]) != 1) {
-                throw new IOException(`Jobs.enqueue: the lock of ${type.name()} was not taken in 30 seconds`);
-            }
-            try {
-                return new JobId(await this.database.transaction(() => this.storeUnique(
-                    key,
-                    type.name(),
-                    payload,
-                    at,
-                    now,
-                    uniqueFor,
-                )));
-            } finally {
-                await this.database.scalar("SELECT RELEASE_LOCK(?)", [key]);
-            }
-        }
 
         return new JobId(await this.database.transaction(() => this.storeUnique(
             key,
@@ -139,24 +123,40 @@ public synchronized final class Jobs
 
     private async int storeUnique(string key, string eventName, string payload, Instant at, Instant now, int uniqueFor)
     {
-        if (this.database is PostgresDatabase) {
-            await this.database.scalar("SELECT pg_advisory_xact_lock(?)", [global.hexdec(global.substr(key, 0, 15))]);
+        if (!await TransactionLock.hold(this.database, key)) {
+            throw new IOException(`Jobs.enqueue: the lock of ${eventName} was not taken in 30 seconds`);
         }
-        const from = this.database is SystemMySqlDatabase ? " FROM DUAL" : "";
         const pending = "event = ? AND payload = ? AND state IN ('queued', 'running') AND run_at > ?";
-        const id =
-            await this.insert(
-                `INSERT INTO sharp_jobs (event, payload, run_at, attempts, state) SELECT ?, ?, ?, 0, 'queued'${from} WHERE NOT EXISTS (SELECT 1 FROM sharp_jobs WHERE ${pending})`,
-                [eventName, payload, at.epochSeconds, eventName, payload, now.epochSeconds - uniqueFor],
+        const same = [eventName, payload, now.epochSeconds - uniqueFor];
+        // SQLite's INSERT takes the write lock a SELECT doesn't, so it goes first there.
+        if (this.database is SystemSqliteDatabase) {
+            const inserted =
+                await this.insert(
+                    `INSERT INTO sharp_jobs (event, payload, run_at, attempts, state) SELECT ?, ?, ?, 0, 'queued' WHERE NOT EXISTS (SELECT 1 FROM sharp_jobs WHERE ${pending})`,
+                    [eventName, payload, at.epochSeconds, eventName, payload, now.epochSeconds - uniqueFor],
+                );
+
+            return inserted != 0
+                ? inserted
+                : global.intval(await this.database.scalar(
+                    `SELECT id FROM sharp_jobs WHERE ${pending} ORDER BY id LIMIT 1`,
+                    same,
+                ));
+        }
+        // FOR UPDATE keeps a worker off the row until the outermost transaction ends.
+        const found =
+            await this.database.scalar(
+                `SELECT id FROM sharp_jobs WHERE ${pending} ORDER BY id LIMIT 1 FOR UPDATE`,
+                same,
             );
 
-        return id != 0
-            ? id
-            : global.intval(await this.database.scalar(`SELECT MIN(id) FROM sharp_jobs WHERE ${pending}`, [
+        return found != null
+            ? global.intval(found)
+            : await this.insert("INSERT INTO sharp_jobs (event, payload, run_at, attempts, state) VALUES (?, ?, ?, 0, 'queued')", [
                 eventName,
                 payload,
-                now.epochSeconds - uniqueFor,
-            ]));
+                at.epochSeconds,
+            ]);
     }
 
     private [int, List<int>, int?] policy(Class<Object> type)

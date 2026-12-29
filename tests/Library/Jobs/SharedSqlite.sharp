@@ -1,0 +1,6 @@
+namespace Sharp.Tests.Jobs;
+
+import Sharp.Data.SystemSqliteDatabase;
+
+// A connection to the SQLite file the racing tests share, since each ":memory:" is its own database.
+public effect class SharedSqlite : SystemSqliteDatabase {}

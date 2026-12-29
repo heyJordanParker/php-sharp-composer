@@ -1,0 +1,55 @@
+namespace Sharp.Tests.Jobs;
+
+// What the callers of one `Race` saw.
+public synchronized class RaceState
+{
+    public bool holding {
+        get;
+        private set;
+    } = false;
+
+    /// Whether every other connection was seen waiting.
+    public bool waited {
+        get;
+        private set;
+    } = false;
+
+    /// Whether another connection ended while the transaction was still open.
+    public bool endedEarly {
+        get;
+        private set;
+    } = false;
+
+    /// The IDs `enqueue` gave the holder.
+    public List<int> held {
+        get;
+        private set;
+    } = [];
+
+    /// The IDs `enqueue` gave the others.
+    public List<int> others {
+        get;
+        private set;
+    } = [];
+
+    public int ended {
+        get;
+        private set;
+    } = 0;
+
+    public void hold() => this.holding = true;
+
+    public void sawWaiting() => this.waited = true;
+
+    public void released() => this.endedEarly = this.ended > 0;
+
+    public void kept(int id) => this.held.add(id);
+
+    public void end() => this.ended += 1;
+
+    public void gave(int id)
+    {
+        this.others.add(id);
+        this.end();
+    }
+}

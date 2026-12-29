@@ -71,6 +71,13 @@ public effect class SystemPostgresDatabase : PostgresDatabase, Disposable
         );
     }
 
+    internal override async bool takeLock(string key)
+    {
+        await this.scalar("SELECT pg_advisory_xact_lock(?)", [global.hexdec(global.substr(key, 0, 15))]);
+
+        return true;
+    }
+
     protected override async void begin()
     {
         await this.database.batch("BEGIN ISOLATION LEVEL SERIALIZABLE");
