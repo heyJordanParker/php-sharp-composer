@@ -26,7 +26,7 @@ public class Table
             );
         this.row("  other", rest, "");
 
-        const tick = total.slowest + total.waits < 1_000_000_000 ? 1_000_000 : 100_000_000;
+        const tick = total.slowest + total.waits < 1_000_000_000 ? 100_000 : 100_000_000;
         const unit = this.cores == 1 ? "core" : "cores";
         const first = `${name}, on ${this.cores} ${unit}`;
         let width = global.strlen(first);
@@ -90,9 +90,9 @@ public class Table
     // A limit as the table and its error print it.
     public static string duration(Duration duration)
     {
-        const tick = duration.nanoseconds < 1_000_000_000 ? 1_000_000 : 100_000_000;
-
-        return Table.shown((duration.nanoseconds + tick / 2) / tick, tick);
+        return duration.nanoseconds < 1_000_000_000
+            ? `${(duration.nanoseconds + 500_000) / 1_000_000}ms`
+            : Table.shown((duration.nanoseconds + 50_000_000) / 100_000_000, 100_000_000);
     }
 
     // Each column is rounded to ticks of `tick` nanoseconds, and `time` adds up the two it is made of as they print.
@@ -112,8 +112,8 @@ public class Table
         );
     }
 
-    private static string shown(int ticks, int tick) =>
-        tick < 100_000_000 ? `${ticks}ms` : `${ticks / 10}.${ticks % 10}s`;
+    // A tick is a tenth of the unit it prints in.
+    private static string shown(int ticks, int tick) => `${ticks / 10}.${ticks % 10}${tick < 100_000_000 ? "ms" : "s"}`;
 
     private static string line(
         string name,
