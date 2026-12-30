@@ -50,7 +50,7 @@ public final class TypeConstructionTest
         }
         writer.writeLength(0);
 
-        const decoded = TypeCodec.readComplete(new ValueReader(writer.finish()));
+        const decoded = TypeCodec.readUnion(new ValueReader(writer.finish()));
         const callable = Expect.require(decoded.atomicTypes[0] as CallableType);
         const signature = Expect.require(callable.signature);
         const closureThisType = Expect.require(signature.parameters[0].closureThisType);
