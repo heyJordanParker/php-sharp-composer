@@ -1,0 +1,10 @@
+namespace Sharp.System;
+
+internal struct CheckOptions
+{
+    public CheckOptions(
+        [Argument]
+        public List<string> paths { get; },
+        public bool staged { get; } = false,
+    ) {}
+}

@@ -1,0 +1,9 @@
+namespace Sharp.System;
+
+internal struct SumOptions
+{
+    public SumOptions(
+        [Argument]
+        public List<int> paths { get; },
+    ) {}
+}

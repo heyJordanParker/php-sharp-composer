@@ -1,0 +1,9 @@
+namespace Sharp.System;
+
+internal struct LintOptions
+{
+    public LintOptions(
+        [Argument]
+        public List<string> paths { get; } = [],
+    ) {}
+}
