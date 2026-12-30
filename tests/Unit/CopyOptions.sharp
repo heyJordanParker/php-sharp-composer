@@ -1,0 +1,11 @@
+namespace Sharp.System;
+
+internal struct CopyOptions
+{
+    public CopyOptions(
+        [Argument]
+        public List<string> paths { get; },
+        [Argument]
+        public string target { get; },
+    ) {}
+}

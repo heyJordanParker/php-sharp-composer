@@ -32,6 +32,119 @@ public final class CommandsTest
         Expect.that(this.console.written.join("") == "pruned later 30\n");
     }
 
+    [Test]
+    public void aListArgumentTakesEveryRemainingValue()
+    {
+        const environment = new FakeEnvironment(["app", "check", "a.ts", "b.ts"]);
+        const commands = new Commands(environment, this.console).add("check", "Checks files.", this.check);
+
+        Expect.that(commands.run() == ExitCode.success);
+        Expect.that(this.console.written.join("") == "a.ts,b.ts false\n");
+    }
+
+    [Test]
+    public void anOptionMayFollowTheListsValues()
+    {
+        const environment = new FakeEnvironment(["app", "check", "a.ts", "b.ts", "--staged"]);
+        const commands = new Commands(environment, this.console).add("check", "Checks files.", this.check);
+
+        Expect.that(commands.run() == ExitCode.success);
+        Expect.that(this.console.written.join("") == "a.ts,b.ts true\n");
+    }
+
+    [Test]
+    public void anOptionMayComeBeforeTheListsValues()
+    {
+        const environment = new FakeEnvironment(["app", "check", "--staged=true", "a.ts", "b.ts"]);
+        const commands = new Commands(environment, this.console).add("check", "Checks files.", this.check);
+
+        Expect.that(commands.run() == ExitCode.success);
+        Expect.that(this.console.written.join("") == "a.ts,b.ts true\n");
+    }
+
+    [Test]
+    public void theEarlierArgumentsTakeOneValueEach()
+    {
+        const environment = new FakeEnvironment(["app", "check", "production", "a.ts", "b.ts"]);
+        const commands = new Commands(environment, this.console).add("check", "Checks files.", this.deploy);
+
+        Expect.that(commands.run() == ExitCode.success);
+        Expect.that(this.console.written.join("") == "production: a.ts,b.ts\n");
+    }
+
+    [Test]
+    public void aListWithNoDefaultIsRequired()
+    {
+        const environment = new FakeEnvironment(["app", "check"]);
+        const commands = new Commands(environment, this.console).add("check", "Checks files.", this.check);
+
+        Expect.that(commands.run() == ExitCode.failure);
+        Expect.that(
+            this.console.writtenErrors.join("")
+            == "Required argument missing for command: 'check'.\nRun 'check --help' for its options.\n",
+        );
+    }
+
+    [Test]
+    public void aListWithADefaultMayGetNoValue()
+    {
+        const environment = new FakeEnvironment(["app", "check"]);
+        const commands = new Commands(environment, this.console).add("check", "Checks files.", this.lint);
+
+        Expect.that(commands.run() == ExitCode.success);
+        Expect.that(this.console.written.join("") == "[]\n");
+    }
+
+    [Test]
+    public void helpPrintsARequiredListWithThreeDots()
+    {
+        const environment = new FakeEnvironment(["app", "check", "--help"]);
+        const commands = new Commands(environment, this.console).add("check", "Checks files.", this.check);
+
+        Expect.that(commands.run() == ExitCode.success);
+        Expect.that(
+            this.console.written.join("") == "Checks files.\n  <paths>...\n  --staged <bool> (default: false)\n",
+        );
+    }
+
+    [Test]
+    public void helpPrintsAnOptionalListInBrackets()
+    {
+        const environment = new FakeEnvironment(["app", "check", "--help"]);
+        const commands = new Commands(environment, this.console).add("check", "Checks files.", this.lint);
+
+        Expect.that(commands.run() == ExitCode.success);
+        Expect.that(this.console.written.join("") == "Checks files.\n  [<paths>...]\n");
+    }
+
+    [Test]
+    public void aListBeforeAnotherArgumentIsRefusedWhenTheCommandIsAdded()
+    {
+        const commands = new Commands(new FakeEnvironment(["app"]), this.console);
+
+        const refusal =
+            Expect.throws<ArgumentException>(() => {
+                commands.add("check", "Checks files.", this.copy);
+            });
+
+        Expect.that(
+            refusal.getMessage() == "`CopyOptions.paths` takes every remaining value, so it is the last argument.",
+        );
+    }
+
+    [Test]
+    public void aListOfAnythingButStringsIsRefusedWhenTheCommandIsAdded()
+    {
+        const commands = new Commands(new FakeEnvironment(["app"]), this.console);
+
+        const refusal =
+            Expect.throws<ArgumentException>(() => {
+                commands.add("check", "Checks files.", this.sum);
+            });
+
+        Expect.that(refusal.getMessage() == "`SumOptions.paths` is a List<int>; an argument list holds strings.");
+    }
+
     private ExitCode prune(PruneOptions options)
     {
         this.console.writeLine(`pruned ${options.days}`);
@@ -45,4 +158,29 @@ public final class CommandsTest
 
         return ExitCode.failure;
     }
+
+    private ExitCode check(CheckOptions options)
+    {
+        this.console.writeLine(`${options.paths.join(",")} ${options.staged}`);
+
+        return ExitCode.success;
+    }
+
+    private ExitCode deploy(DeployOptions options)
+    {
+        this.console.writeLine(`${options.environment}: ${options.files.join(",")}`);
+
+        return ExitCode.success;
+    }
+
+    private ExitCode lint(LintOptions options)
+    {
+        this.console.writeLine(`[${options.paths.join(",")}]`);
+
+        return ExitCode.success;
+    }
+
+    private ExitCode copy(CopyOptions options) => ExitCode.success;
+
+    private ExitCode sum(SumOptions options) => ExitCode.success;
 }

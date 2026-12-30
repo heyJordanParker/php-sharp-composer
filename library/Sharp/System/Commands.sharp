@@ -71,6 +71,7 @@ public final class Commands
         List<string> positions = [];
         List<string> optional = [];
         List<string> arguments = [];
+        string? several = null;
         for (const parameter of typeof(TOptions).constructor()?.parameters() ?? []) {
             if (parameter.attributes<Argument>().count() > 0) {
                 const isOptional = Commands.isOptional(parameter);
@@ -78,7 +79,12 @@ public final class Commands
                 if (isOptional) {
                     optional.add(parameter.name);
                 }
-                arguments.add(isOptional ? `  [<${parameter.name}>]` : `  <${parameter.name}>`);
+                const takesSeveral = Commands.isList(parameter);
+                if (takesSeveral) {
+                    several = parameter.name;
+                }
+                const shown = takesSeveral ? `<${parameter.name}>...` : `<${parameter.name}>`;
+                arguments.add(isOptional ? `  [${shown}]` : `  ${shown}`);
                 continue;
             }
             const flag = Commands.kebab(parameter.name);
@@ -100,6 +106,7 @@ public final class Commands
             return ExitCode.success;
         }
         Map<int|string, Any?> values = [:];
+        List<string> remaining = [];
         let index = 0;
         let taken = 0;
         while (index < rest.count()) {
@@ -108,6 +115,10 @@ public final class Commands
             if (!token.startsWith("--")) {
                 if (taken == positions.count()) {
                     return this.refuse(name, `Unrecognized argument '${token}'.`);
+                }
+                if (positions[taken] == several) {
+                    remaining.add(token);
+                    continue;
                 }
                 values[positions[taken]] = token;
                 taken++;
@@ -128,6 +139,9 @@ public final class Commands
             } else {
                 values[Commands.camel(flag)] = "true";
             }
+        }
+        if (several is not null && remaining.count() > 0) {
+            values[several] = remaining;
         }
         for (const position of positions) {
             if (!values.has(position) && !optional.contains(position)) {
@@ -166,16 +180,31 @@ public final class Commands
 
     private static void checkArgumentOrder<TOptions : Object>()
     {
+        const parts = typeof(TOptions).name().split(".");
+        const owner = parts[parts.count() - 1];
         let optional = "";
+        let several = "";
         for (const parameter of typeof(TOptions).constructor()?.parameters() ?? []) {
             if (parameter.attributes<Argument>().count() == 0) {
                 continue;
             }
+            if (several != "") {
+                throw new ArgumentException(
+                    `\`${owner}.${several}\` takes every remaining value, so it is the last argument.`,
+                );
+            }
+            if (Commands.isList(parameter)) {
+                const element = parameter.type.nonNullable().typeArguments()[0];
+                if (element != typeof(string)) {
+                    throw new ArgumentException(
+                        `\`${owner}.${parameter.name}\` is a List<${element.name()}>; an argument list holds strings.`,
+                    );
+                }
+                several = parameter.name;
+            }
             if (Commands.isOptional(parameter)) {
                 optional = optional == "" ? parameter.name : optional;
             } else if (optional != "") {
-                const parts = typeof(TOptions).name().split(".");
-                const owner = parts[parts.count() - 1];
                 throw new ArgumentException(
                     `\`${owner}.${parameter.name}\` is required, so it comes before the optional \`${owner}.${optional}\`.`,
                 );
@@ -184,6 +213,8 @@ public final class Commands
     }
 
     private static bool isOptional(Parameter parameter) => parameter.isOptional || parameter.type.isNullable();
+
+    private static bool isList(Parameter parameter) => parameter.type.nonNullable().genericDefinition() == typeof(List);
 
     private static Result<TOptions, ParseError> read<TOptions : Object>(Map<int|string, Any?> values) =>
         Internal.parseAs(typeof(TOptions), values, true);
