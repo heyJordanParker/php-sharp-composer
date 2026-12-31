@@ -3,6 +3,7 @@
 - A PHP# developer can store an app's objects in a database.
 - A PHP# developer can find stored objects by a condition the build checks.
 - A PHP# developer can load an object's related objects with it.
+- A PHP# developer can define, load, and save many-to-many relations between entities, and the build refuses unmapped entity lists.
 - A PHP# developer can read a list one page at a time.
 - A PHP# developer can change several things together or not at all.
 - A PHP# developer can run SQL of their own.

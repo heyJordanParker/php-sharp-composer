@@ -199,6 +199,109 @@ public class DbContext
                 this.add(related, relation.target);
             }
         }
+        for (const list of model.lists) {
+            if (list.through != null) {
+                for (const item of this.itemsOf(entity, list)) {
+                    this.add(item, list.target);
+                }
+            }
+        }
+    }
+
+    private List<Object> itemsOf(Object entity, EntityList list) =>
+        list.property.isInitialized(entity) && list.property.read(entity) is List<Object> items ? items : [];
+
+    /// Tracks the rows between that each change to a many to many list adds or deletes.
+    private void detectLinks()
+    {
+        // A new item is added first, so a list of its own is read below.
+        for (const owner of this.tracked.values()) {
+            if (owner.state == EntityState.Deleted) {
+                continue;
+            }
+            for (const list of owner.model.lists) {
+                if (list.through == null) {
+                    continue;
+                }
+                const stored = this.storedItems(owner, list);
+                for (const item of this.itemsOf(owner.entity, list)) {
+                    if (!stored.has(global.spl_object_id(item))) {
+                        this.add(item, list.target);
+                    }
+                }
+            }
+        }
+        Map<int, bool> wanted = [:];
+        for (const owner of this.tracked.values()) {
+            if (owner.state == EntityState.Deleted) {
+                continue;
+            }
+            for (const list of owner.model.lists) {
+                if (list.through == null || !list.property.isInitialized(owner.entity)) {
+                    continue;
+                }
+                const link = this.linkOf(owner.model, list, this.modelOf(list.target));
+                const stored = this.storedItems(owner, list);
+                Map<int, bool> held = [:];
+                for (const item of this.itemsOf(owner.entity, list)) {
+                    const id = global.spl_object_id(item);
+                    held.set(id, true);
+                    if (!stored.has(id) && this.entryOf(item)?.state != EntityState.Deleted) {
+                        wanted.set(this.linked(link, owner.entity, item, EntityState.Added).id, true);
+                    }
+                }
+                for (const item of owner.links.get(list.property.name) ?? []) {
+                    if (!held.has(global.spl_object_id(item))) {
+                        wanted.set(this.linked(link, owner.entity, item, EntityState.Deleted).id, true);
+                    }
+                }
+            }
+        }
+        // A change the app took back leaves no row behind.
+        for (const entry of this.tracked.values()) {
+            if (entry.isLink && !wanted.has(entry.id)) {
+                this.tracked.remove(entry.id);
+            }
+        }
+    }
+
+    private Map<int, bool> storedItems(TrackedEntry owner, EntityList list)
+    {
+        Map<int, bool> stored = [:];
+        for (const item of owner.links.get(list.property.name) ?? []) {
+            stored.set(global.spl_object_id(item), true);
+        }
+
+        return stored;
+    }
+
+    /// The tracked row that links `owner` to `item` in the state `state`: the one there, as the other side's list or the
+    /// app made it, or else a new one.
+    private TrackedEntry linked(EntityLink link, Object owner, Object item, EntityState state)
+    {
+        const known =
+            this.tracked.values().firstOrNull(
+                entry => entry.model.table == link.through.table
+                && entry.state == state
+                && this.relatedOf(entry.entity, link.own) === owner
+                && this.relatedOf(entry.entity, link.other) === item,
+            );
+        if (known != null) {
+            return known;
+        }
+        const row = link.through.blank();
+        link.own.property.fill(row, owner);
+        link.other.property.fill(row, item);
+        const entry = new TrackedEntry(row, link.through, state);
+        entry.isLink = true;
+        if (state == EntityState.Deleted) {
+            link.own.foreignKey.property.fill(row, this.keyOf(row, link.own));
+            link.other.foreignKey.property.fill(row, this.keyOf(row, link.other));
+            entry.original = this.cellsOf(link.through, row, this.dialect());
+        }
+        this.tracked.set(entry.id, entry);
+
+        return entry;
     }
 
     internal void untrack(Object entity, Class<Object> type)
@@ -276,6 +379,8 @@ public class DbContext
         List<string> identities = [];
         Map<string, T> parents = [:];
         Map<string, List<Object>> lists = [:];
+        // Two lists of one query give each item of one a row for each item of the other.
+        Map<string, bool> listed = [:];
         for (const row of rows) {
             // The cells as the database gave them name the parent within this result, and serialize takes any bytes.
             const identity = global.serialize(keyedAt.map(at => row[at]));
@@ -299,7 +404,12 @@ public class DbContext
                         );
                 if (join.isList) {
                     const known = lists.get(`${position}#${identity}`) ?? [];
-                    lists.set(`${position}#${identity}`, child == null ? known : [...known, child]);
+                    const item = child == null ? "" : `${position}#${identity}#${global.spl_object_id(child)}`;
+                    const isNew = child != null && !listed.has(item);
+                    if (isNew) {
+                        listed.set(item, true);
+                    }
+                    lists.set(`${position}#${identity}`, child != null && isNew ? [...known, child] : known);
                 } else if (child != null || join.isNullable) {
                     join.property.fill(parent, child);
                 }
@@ -308,7 +418,11 @@ public class DbContext
         for (let index = 0; index < loaded.count(); index++) {
             for (let position = 0; position < joins.count(); position++) {
                 if (joins[position].isList) {
-                    joins[position].property.fill(loaded[index], lists.get(`${position}#${identities[index]}`) ?? []);
+                    const items = lists.get(`${position}#${identities[index]}`) ?? [];
+                    joins[position].property.fill(loaded[index], items);
+                    if (joins[position].link != null) {
+                        this.entryOf(loaded[index])?.links.set(joins[position].property.name, items);
+                    }
                 }
             }
         }
@@ -323,6 +437,21 @@ public class DbContext
         const list = model.lists.firstOrNull(candidate => candidate.property.name == name);
         if (list != null) {
             const target = this.modelOf(list.target);
+            if (list.through != null) {
+                const link = this.linkOf(model, list, target);
+
+                return new IncludeJoin(
+                    list.property,
+                    false,
+                    target,
+                    true,
+                    prefix,
+                    alias,
+                    `${alias}.${prefix}${target.key.name} = ${alias}t.${prefix}other`,
+                    link,
+                    model.key.name,
+                );
+            }
             const inverse = this.inverseOf(model, list, target);
 
             return new IncludeJoin(
@@ -352,11 +481,22 @@ public class DbContext
         );
     }
 
+    internal EntityLink linkOf(EntityModel model, EntityList list, EntityModel target)
+    {
+        const through =
+            this.modelOf(
+                list.through ?? throw new InvalidOperationException(`${list.property.name} has no rows between.`),
+            );
+
+        return new EntityLink(through, through.referenceTo(model), through.referenceTo(target));
+    }
+
     internal EntityRelation inverseOf(EntityModel model, EntityList list, EntityModel target) =>
         target.relations.firstOrNull(
             candidate => candidate.property.name == list.inverse,
         ) ?? throw new ArgumentException(
-            `${DbContext.shortName(model.type)}.${list.property.name}: [InverseProperty] names ${DbContext.shortName(target.type)}.${list.inverse}, which is no relation.`,
+            `${DbContext.shortName(model.type)}.${list.property.name}: [InverseProperty] names ${DbContext.shortName(target.type)}.${list.inverse
+                ?? ""}, which is no relation.`,
         );
 
     /// The object of a row whose values stand in the order of `model.columnNames()`, more after them allowed: the one
@@ -842,6 +982,7 @@ public class DbContext
 
     private void detectChanges()
     {
+        this.detectLinks();
         const dialect = this.dialect();
         for (const entry of this.tracked.values()) {
             this.detect(entry, dialect);
@@ -983,6 +1124,12 @@ public class DbContext
     {
         const entries = this.tracked.values();
         const plan = new SavePlan();
+        // A link goes before the rows it names.
+        for (const entry of entries) {
+            if (entry.isLink && entry.state == EntityState.Deleted) {
+                plan.steps.add(this.unlink(entry, dialect));
+            }
+        }
         for (const entry of entries) {
             if (entry.state == EntityState.Added) {
                 this.insert(entry, plan, dialect);
@@ -1038,7 +1185,7 @@ public class DbContext
             plan.steps.add(step);
         }
         for (const entry of entries) {
-            if (entry.state == EntityState.Deleted) {
+            if (entry.state == EntityState.Deleted && !entry.isLink) {
                 plan.steps.add(
                     new Step(
                         entry,
@@ -1053,6 +1200,22 @@ public class DbContext
         }
 
         return plan.steps;
+    }
+
+    private Step unlink(TrackedEntry entry, Dialect dialect)
+    {
+        List<string> tests = [];
+        List<Any?> values = [];
+        for (const relation of entry.model.relations) {
+            if (this.relatedOf(entry.entity, relation) != null) {
+                tests.add(`${relation.foreignKey.name} = ?`);
+                const key = relation.foreignKey.property.read(entry.entity);
+                values = [...values, ...this.cellsOfColumn(relation.foreignKey, key, dialect)];
+            }
+        }
+        const sql = `DELETE FROM ${entry.model.table} WHERE ${tests.join(" AND ")}`;
+
+        return new Step(entry, StepKind.Delete, sql, values, [], []);
     }
 
     private void insert(TrackedEntry entry, SavePlan plan, Dialect dialect)
@@ -1078,7 +1241,10 @@ public class DbContext
         const cells = this.cellsOf(entry.model, entry.entity, dialect);
         for (let position = 0; position < entry.model.columns.count(); position++) {
             const column = entry.model.columns[position];
-            if (!(entry.model.generated && column.isKey) && column.computedSql == null) {
+            // A link's other columns keep the database's defaults.
+            const isLeft =
+                entry.isLink && entry.model.relationOf(column) == null && !column.property.isInitialized(entry.entity);
+            if (!(entry.model.generated && column.isKey) && column.computedSql == null && !isLeft) {
                 positions.add(position);
                 for (const name of column.heldNames(cells[position])) {
                     names.add(name);
@@ -1276,6 +1442,12 @@ public class DbContext
         const dialect = this.dialect();
         for (const step of steps) {
             const entry = step.entry;
+            // A link is no object the app read, so a later read of its row makes one.
+            if (entry.isLink) {
+                this.tracked.remove(entry.id);
+
+                continue;
+            }
             const key =
                 DbContext.identityKey(entry.model, entry.model.keys.map(column => column.property.read(entry.entity)));
             if (step.kind == StepKind.Delete) {
@@ -1291,6 +1463,13 @@ public class DbContext
                 : this.cellsOf(entry.model, entry.entity, dialect);
             entry.row = null;
             this.identity.set(key, entry.entity);
+        }
+        for (const entry of this.tracked.values()) {
+            for (const list of entry.model.lists) {
+                if (list.through != null && list.property.isInitialized(entry.entity)) {
+                    entry.links.set(list.property.name, this.itemsOf(entry.entity, list));
+                }
+            }
         }
     }
 

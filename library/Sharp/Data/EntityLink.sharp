@@ -1,0 +1,11 @@
+namespace Sharp.Data;
+
+/// How a many to many list reaches its items: through the rows of an entity with a relation to each side.
+internal final class EntityLink
+{
+    internal EntityLink(
+        internal EntityModel through { get; },
+        internal EntityRelation own { get; },
+        internal EntityRelation other { get; },
+    ) {}
+}

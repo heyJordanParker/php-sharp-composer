@@ -10,6 +10,10 @@ internal final class IncludeJoin
         internal string prefix { get; },
         internal string alias { get; },
         internal string on { get; },
+        /// The rows between, for a many to many list.
+        internal EntityLink? link { get; } = null,
+        /// The key column of the row the list is on, which the rows between point at.
+        internal string ownerKey { get; } = "",
     ) {}
 
     internal string columns => `${this.alias}.*`;
@@ -25,6 +29,16 @@ internal final class IncludeJoin
         const filters = writer.filters(this.target, this.target.table);
         const where = filters.isEmpty() ? "" : ` WHERE ${filters.join(" AND ")}`;
 
-        return ` LEFT JOIN (SELECT ${columns} FROM ${this.target.table}${where}) AS ${this.alias} ON ${this.on}`;
+        const rows = ` LEFT JOIN (SELECT ${columns} FROM ${this.target.table}${where}) AS ${this.alias} ON ${this.on}`;
+        const link = this.link;
+        if (link == null) {
+            return rows;
+        }
+        const own = `${this.prefix}own`;
+        const other = `${this.prefix}other`;
+        const between = writer.filters(link.through, link.through.table);
+        const met = between.isEmpty() ? "" : ` WHERE ${between.join(" AND ")}`;
+
+        return ` LEFT JOIN (SELECT ${link.own.foreignKey.name} AS ${own}, ${link.other.foreignKey.name} AS ${other} FROM ${link.through.table}${met}) AS ${this.alias}t ON ${this.alias}t.${own} = u.${this.ownerKey}${rows}`;
     }
 }

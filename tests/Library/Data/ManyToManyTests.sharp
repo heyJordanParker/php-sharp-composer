@@ -1,0 +1,111 @@
+namespace Sharp.Tests.Data;
+
+import Sharp.Data.Database;
+import Sharp.Data.DbContext;
+import Sharp.Data.SystemMySqlDatabase;
+import Sharp.Data.SystemPostgresDatabase;
+import Sharp.Data.SystemSqliteDatabase;
+import Sharp.System.Environment;
+import Sharp.System.SystemEnvironment;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+module : Sharp.Tests.Data
+{
+    singleton Environment = SystemEnvironment;
+    singleton SystemSqliteDatabase = new SystemSqliteDatabase(":memory:");
+    singleton SystemPostgresDatabase(Environment environment) = new SystemPostgresDatabase(
+        Servers.part(environment.variable("SHARP_TEST_POSTGRES"), 0),
+        Servers.part(environment.variable("SHARP_TEST_POSTGRES"), 1),
+        Servers.part(environment.variable("SHARP_TEST_POSTGRES"), 2),
+    );
+    singleton SystemMySqlDatabase(Environment environment) = new SystemMySqlDatabase(
+        Servers.part(environment.variable("SHARP_TEST_MYSQL"), 0),
+        Servers.part(environment.variable("SHARP_TEST_MYSQL"), 1),
+        Servers.part(environment.variable("SHARP_TEST_MYSQL"), 2),
+    );
+}
+
+// Each runs on SQLite, and on PostgreSQL and MySQL where the environment names them.
+public synchronized final class ManyToManyTests
+{
+    public ManyToManyTests(
+        private Environment environment,
+        private SystemSqliteDatabase sqlite,
+        private SystemPostgresDatabase postgres,
+        private SystemMySqlDatabase mysql,
+    ) {}
+
+    [Test]
+    public async void aManyToManyListLoads()
+    {
+        for (const database of await this.databases("many_to_many")) {
+            const post = new Post();
+            post.title = "first";
+            post.labels = [ManyToManyTests.label("a"), ManyToManyTests.label("b")];
+            const data = new DbContext(database);
+            data.set<Post>().add(post);
+            await data.saveChanges();
+
+            const writer = new DbContext(database);
+            const written = (await writer.set<Post>().include(p => p.labels).toList())[0];
+            Expect.that(written.labels.map(label => label.name) == ["a", "b"]);
+            written.labels = [...written.labels.filter(label => label.name != "a"), ManyToManyTests.label("c")];
+            Expect.that(await writer.saveChanges() == 3);
+            Expect.that(await writer.saveChanges() == 0);
+
+            const reader = new DbContext(database);
+            const read = (await reader.set<Post>().include(p => p.labels).toList())[0];
+            Expect.that(read.labels.map(label => label.name) == ["b", "c"]);
+            Expect.that(await reader.set<Label>().count() == 3);
+            Expect.that(await reader.set<Post>().filter(p => p.labels.any(label => label.name == "c")).count() == 1);
+            Expect.that(await reader.set<Post>().filter(p => p.labels.any(label => label.name == "a")).count() == 0);
+
+            const labels =
+                await new DbContext(database)
+                    .set<Label>()
+                    .include(label => label.posts)
+                    .toList();
+            Expect.that(labels.map(label => label.posts.count()) == [0, 1, 1]);
+        }
+    }
+
+    private static Label label(string name)
+    {
+        const label = new Label();
+        label.name = name;
+
+        return label;
+    }
+
+    // Each database with empty tables, on a schema of its own on a server.
+    private async List<Database> databases(string name)
+    {
+        List<Database> databases = [this.sqlite];
+        for (const table of ["post_labels", "posts", "labels"]) {
+            await this.sqlite.execute(`DROP TABLE IF EXISTS ${table}`);
+        }
+        await ManyToManyTests.create(this.sqlite, "INTEGER PRIMARY KEY");
+        if (this.environment.variable("SHARP_TEST_POSTGRES") != null) {
+            await Servers.isolate(this.postgres, name);
+            await ManyToManyTests.create(this.postgres, "serial PRIMARY KEY");
+            databases.add(this.postgres);
+        }
+        if (this.environment.variable("SHARP_TEST_MYSQL") != null) {
+            await Servers.isolate(this.mysql, name);
+            await ManyToManyTests.create(this.mysql, "int AUTO_INCREMENT PRIMARY KEY");
+            databases.add(this.mysql);
+        }
+
+        return databases;
+    }
+
+    private static async void create(Database database, string key)
+    {
+        await database.execute(`CREATE TABLE posts (id ${key}, title text NOT NULL)`);
+        await database.execute(`CREATE TABLE labels (id ${key}, name text NOT NULL)`);
+        await database.execute(
+            "CREATE TABLE post_labels (postId int NOT NULL, labelId int NOT NULL, PRIMARY KEY (postId, labelId))",
+        );
+    }
+}

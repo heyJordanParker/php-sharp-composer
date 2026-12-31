@@ -1,0 +1,11 @@
+namespace Sharp.Data;
+
+import Attribute;
+
+[Attribute(Attribute.TARGET_PROPERTY)]
+public class UsingEntity
+{
+    public UsingEntity(
+        public Class<Object> entity { get; },
+    ) {}
+}

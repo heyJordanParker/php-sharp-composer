@@ -1,5 +1,7 @@
 namespace Sharp.Data;
 
+import ReflectionClass;
+
 internal final class EntityModel
 {
     private static Map<string, EntityModel> built = [:];
@@ -73,6 +75,18 @@ internal final class EntityModel
             "A row function made no object.",
         );
 
+    /// An object of the class as its constructor makes it, for a row that links two others. The build refuses a class
+    /// between whose constructor requires a parameter.
+    internal Object blank() => new ReflectionClass(this.type).newInstance();
+
+    /// The relation that points at a row of the table of `model`.
+    internal EntityRelation referenceTo(EntityModel model) =>
+        this.relations.firstOrNull(
+            relation => EntityModel.mappingOf(relation.target).table == model.table,
+        ) ?? throw new ArgumentException(
+            `${this.type.name()} has no reference to ${model.type.name()} with a [ForeignKey].`,
+        );
+
     internal EntityColumn key => this.keys[0];
 
     internal bool generated => this.keys.count() == 1;
@@ -123,7 +137,9 @@ internal final class EntityModel
         for (const item of EntityModel.items(mapping[3])) {
             const list = EntityModel.items(item);
             const property = new EntityProperty(EntityModel.classOf(list[0]), EntityModel.text(list[1]));
-            lists.add(new EntityList(property, EntityModel.classOf(list[2]), EntityModel.text(list[3])));
+            lists.add(
+                new EntityList(property, EntityModel.classOf(list[2]), list[3] as string, list[4] as Class<Object>),
+            );
         }
 
         Map<string, Class<Object>> rowClasses = [:];
@@ -268,7 +284,20 @@ internal final class EntityModel
         ];
 
     internal List<Class<Object>> targets() =>
-        [...this.relations.map(relation => relation.target), ...this.lists.map(list => list.target)];
+        [...this.relations.map(relation => relation.target), ...this.lists.map(list => list.target), ...this.joins()];
+
+    /// The entities whose rows link the items of this class's many to many lists.
+    internal List<Class<Object>> joins()
+    {
+        List<Class<Object>> found = [];
+        for (const list of this.lists) {
+            if (list.through is Class<Object> through) {
+                found.add(through);
+            }
+        }
+
+        return found;
+    }
 
     internal EntityRelation? relationOf(EntityColumn column) =>
         this.relations.firstOrNull(relation => relation.foreignKey.name == column.name);

@@ -1,0 +1,20 @@
+namespace Sharp.Tests.Data;
+
+import Sharp.Data.Key;
+import Sharp.Data.Table;
+import Sharp.Data.UsingEntity;
+
+[Table("labels")]
+public class Label
+{
+    [Key]
+    internal late int id {
+        get;
+        private set;
+    }
+
+    internal late string name { get; set; }
+
+    [UsingEntity(typeof(PostLabel))]
+    internal late List<Post> posts { get; set; }
+}

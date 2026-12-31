@@ -21,6 +21,15 @@ internal static class ModelSchema
             }
         }
 
+        // The entities that link a many to many list have tables, whether or not a set names them.
+        for (const entity of found) {
+            for (const through of EntityModel.mappingOf(entity).joins()) {
+                if (!found.any(known => known.name() == through.name())) {
+                    found.add(through);
+                }
+            }
+        }
+
         return found;
     }
 

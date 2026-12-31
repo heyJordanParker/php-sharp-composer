@@ -1,0 +1,20 @@
+namespace Sharp.Tests.Data;
+
+import Sharp.Data.ForeignKey;
+import Sharp.Data.PrimaryKey;
+import Sharp.Data.Table;
+
+[Table("post_labels")]
+[PrimaryKey(nameof(PostLabel.postId), nameof(PostLabel.labelId))]
+public class PostLabel
+{
+    internal late int postId { get; set; }
+
+    [ForeignKey(nameof(PostLabel.postId))]
+    internal late Post post { get; set; }
+
+    internal late int labelId { get; set; }
+
+    [ForeignKey(nameof(PostLabel.labelId))]
+    internal late Label label { get; set; }
+}

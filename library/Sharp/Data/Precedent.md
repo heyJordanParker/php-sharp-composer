@@ -4,6 +4,7 @@ Entity Framework Core 10, for `DbContext` and everything it reaches.
 
 Deviations:
 - A column picked at run time is `property.get(entity)`, and a filter's name is a case of an enum. There both are strings.
+- Every `List` of entities names its relation: `[InverseProperty]` for one to many, `[UsingEntity]` for many to many. There a convention finds it. `[UsingEntity(typeof(PostLabel))]` is its `UsingEntity<PostLabel>()`, and the class between has a key of its own, as every entity does.
 - `[ToJson]` is an attribute, because the compiler and `sharp migrations add` read a class without running the app. There it is a call in `OnModelCreating`.
 - A property that holds one of several cases is stored as a class hierarchy in one table is there.
 - `[Tag]` and `[Key]` name the classes of one table, as they name every family. There it is `HasDiscriminator`.
@@ -32,7 +33,6 @@ A page of Entity Framework Core's documentation that isn't named here has a form
 - A table for each class of a family (TPT and TPC).
 - An owned type, two classes in one table, and one class in two tables. A struct in a class stores its fields in columns of the same row.
 - A class with no key, a view, and a query as a class. `Database.query` reads those rows.
-- A relation of many to many. The table between is a class with two relations.
 - A relation that points at another column than the primary key. A `filter` on that column reads those rows.
 - A shadow property. Each column has a property, which may be `private`.
 - A field as a column.

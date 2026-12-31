@@ -5,6 +5,9 @@ internal final class EntityList
     internal EntityList(
         internal EntityProperty property { get; },
         internal Class<Object> target { get; },
-        internal string inverse { get; },
+        /// The reference of the target that points back, or null for a many to many list.
+        internal string? inverse { get; },
+        /// The entity whose rows link a many to many list's items, or null.
+        internal Class<Object>? through { get; },
     ) {}
 }

@@ -260,7 +260,12 @@ internal final class QueryWriter
         const target = this.context.modelOf(type);
         this.rows.set(alias, target);
         string join = "";
-        if (list != null) {
+        if (list != null && list.through != null) {
+            const link = this.context.linkOf(owner, list, target);
+            const row = `${alias}t`;
+            const met = this.filters(link.through, row).map(filter => ` AND ${filter}`).join("");
+            join = `EXISTS (SELECT 1 FROM ${link.through.table} AS ${row} WHERE ${row}.${link.other.foreignKey.name} = ${alias}.${target.key.name} AND ${row}.${link.own.foreignKey.name} = ${outer}${owner.key.name}${met})`;
+        } else if (list != null) {
             const inverse = this.context.inverseOf(owner, list, target);
             join = `${alias}.${inverse.foreignKey.name} = ${outer}${owner.key.name}`;
         } else {
