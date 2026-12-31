@@ -1,0 +1,237 @@
+namespace Sharp.Tests.Data;
+
+import Sharp.Async;
+import Sharp.Data.Database;
+import Sharp.Data.DbContext;
+import Sharp.Data.SaveChangesError;
+import Sharp.Data.SystemMySqlDatabase;
+import Sharp.Data.SystemPostgresDatabase;
+import Sharp.Data.SystemSqliteDatabase;
+import Sharp.Events;
+import Sharp.System.Environment;
+import Sharp.System.SystemEnvironment;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+module : Sharp.Tests.Data
+{
+    singleton Environment = SystemEnvironment;
+    singleton SystemSqliteDatabase = new SystemSqliteDatabase(":memory:");
+    singleton SystemPostgresDatabase(Environment environment) = new SystemPostgresDatabase(
+        Servers.part(environment.variable("SHARP_TEST_POSTGRES"), 0),
+        Servers.part(environment.variable("SHARP_TEST_POSTGRES"), 1),
+        Servers.part(environment.variable("SHARP_TEST_POSTGRES"), 2),
+    );
+    singleton SystemMySqlDatabase(Environment environment) = new SystemMySqlDatabase(
+        Servers.part(environment.variable("SHARP_TEST_MYSQL"), 0),
+        Servers.part(environment.variable("SHARP_TEST_MYSQL"), 1),
+        Servers.part(environment.variable("SHARP_TEST_MYSQL"), 2),
+    );
+}
+
+// Each runs on SQLite, and on PostgreSQL and MySQL where the environment names them.
+public synchronized final class SavepointTests
+{
+    public SavepointTests(
+        private Environment environment,
+        private SystemSqliteDatabase sqlite,
+        private SystemPostgresDatabase postgres,
+        private SystemMySqlDatabase mysql,
+    ) {}
+
+    [Test]
+    public async void savepointKeepsTheTransactionAfterACaughtDuplicate()
+    {
+        for (const database of await this.databases("duplicate")) {
+            await database.transaction(async () => {
+                await SavepointTests.insert(database, "a");
+                try {
+                    await database.transaction(() => SavepointTests.insert(database, "a"));
+                } catch (Throwable duplicate) {
+                }
+                await SavepointTests.insert(database, "b");
+            });
+
+            Expect.that(await SavepointTests.codes(database) == ["a", "b"]);
+        }
+    }
+
+    [Test]
+    public async void aRolledBackSavepointDropsItsRowsAndEvents()
+    {
+        for (const database of await this.databases("rolled_back")) {
+            const heard = new Heard();
+            using listening = Events.on<SavepointNoted>(async noted => heard.add(noted.code));
+
+            await database.transaction(async () => {
+                await SavepointTests.insert(database, "a");
+                await emit new SavepointNoted("a");
+                try {
+                    await database.transaction(async () => {
+                        await database.transaction(() => SavepointTests.note(database, "c"));
+                        throw new InvalidOperationException("no");
+                    });
+                } catch (InvalidOperationException refused) {
+                }
+                await database.transaction(() => SavepointTests.note(database, "b"));
+            });
+
+            Expect.that(heard.codes == ["a", "b"]);
+            Expect.that(await SavepointTests.codes(database) == ["a", "b"]);
+        }
+    }
+
+    [Test]
+    public async void aCaughtDuplicateSaveKeepsTheTransaction()
+    {
+        for (const database of await this.databases("saved_duplicate")) {
+            const data = new DbContext(database);
+            const item = SavepointTests.item("a");
+
+            await database.transaction(async () => {
+                await SavepointTests.insert(database, "a");
+                data.set<SavedItem>().add(item);
+                try {
+                    await data.saveChanges();
+                } catch (SaveChangesError duplicate) {
+                }
+                item.code = "b";
+                await data.saveChanges();
+            });
+
+            Expect.that(await SavepointTests.codes(database) == ["a", "b"]);
+        }
+    }
+
+    [Test]
+    public async void aSaveASavepointRolledBackIsSavedAgain()
+    {
+        for (const database of await this.databases("saved_again")) {
+            const data = new DbContext(database);
+
+            await database.transaction(async () => {
+                data.set<SavedItem>().add(SavepointTests.item("a"));
+                try {
+                    await database.transaction(async () => {
+                        await data.saveChanges();
+                        throw new InvalidOperationException("no");
+                    });
+                } catch (InvalidOperationException refused) {
+                }
+                await data.saveChanges();
+            });
+
+            Expect.that(await SavepointTests.codes(database) == ["a"]);
+        }
+    }
+
+    [Test]
+    public async void nestedTransactionsStartedTogetherRunOneAfterAnother()
+    {
+        for (const database of await this.databases("together")) {
+            await database.transaction(async () => {
+                await Async.parallel(
+                    database.transaction(() => database.execute("INSERT INTO items (code) VALUES ('a')")),
+                    database.transaction(() => database.execute("INSERT INTO items (code) VALUES ('b')")),
+                );
+            });
+
+            Expect.that(await SavepointTests.codes(database) == ["a", "b"]);
+        }
+    }
+
+    [Test]
+    public async void aRolledBackSavepointLeavesNoChangeForTheCommit()
+    {
+        for (const database of await this.databases("changes")) {
+            const seen = new SeenChanges();
+            const data = new DbContext(database, [seen]);
+
+            await database.transaction(async () => {
+                data.set<SavedItem>().add(SavepointTests.item("a"));
+                await data.saveChanges();
+                try {
+                    await database.transaction(async () => {
+                        data.set<SavedItem>().add(SavepointTests.item("c"));
+                        await data.saveChanges();
+                        throw new InvalidOperationException("no");
+                    });
+                } catch (InvalidOperationException refused) {
+                }
+            });
+
+            Expect.that(seen.codes == ["a"]);
+            Expect.that(await SavepointTests.codes(database) == ["a"]);
+        }
+    }
+
+    [Test]
+    public async void aTransactionTheDatabaseEndedCommitsNothing()
+    {
+        const database = this.sqlite;
+        await database.execute("DROP TABLE IF EXISTS items");
+        await SavepointTests.create(database, "INTEGER PRIMARY KEY");
+        bool refused = false;
+
+        try {
+            await database.transaction(async () => {
+                await SavepointTests.insert(database, "a");
+                try {
+                    await database.transaction(
+                        () => database.execute("INSERT OR ROLLBACK INTO items (code) VALUES ('a')"),
+                    );
+                } catch (Throwable duplicate) {
+                }
+                await SavepointTests.insert(database, "b");
+            });
+        } catch (Throwable lost) {
+            refused = true;
+        }
+
+        Expect.that(refused);
+        Expect.that(await SavepointTests.codes(database) == []);
+    }
+
+    private static SavedItem item(string code)
+    {
+        const item = new SavedItem();
+        item.code = code;
+
+        return item;
+    }
+
+    private static async void insert(Database database, string code) =>
+        await database.execute("INSERT INTO items (code) VALUES (?)", [code]);
+
+    private static async void note(Database database, string code)
+    {
+        await SavepointTests.insert(database, code);
+        await emit new SavepointNoted(code);
+    }
+
+    private static async List<string> codes(Database database) =>
+        (await database.query("SELECT code FROM items ORDER BY code")).map(row => row.get("code") as string ?? "");
+
+    // Each database with an empty items table, on a schema of its own on a server.
+    private async List<Database> databases(string name)
+    {
+        List<Database> databases = [this.sqlite];
+        await this.sqlite.execute("DROP TABLE IF EXISTS items");
+        await SavepointTests.create(this.sqlite, "INTEGER PRIMARY KEY");
+        if (this.environment.variable("SHARP_TEST_POSTGRES") != null) {
+            await Servers.isolate(this.postgres, name);
+            await SavepointTests.create(this.postgres, "serial PRIMARY KEY");
+            databases.add(this.postgres);
+        }
+        if (this.environment.variable("SHARP_TEST_MYSQL") != null) {
+            await Servers.isolate(this.mysql, name);
+            await SavepointTests.create(this.mysql, "int AUTO_INCREMENT PRIMARY KEY");
+            databases.add(this.mysql);
+        }
+
+        return databases;
+    }
+
+    private static async void create(Database database, string key) =>
+        await database.execute(`CREATE TABLE items (id ${key}, code varchar(20) NOT NULL UNIQUE)`);
+}

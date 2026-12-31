@@ -52,7 +52,10 @@ public effect abstract class Database
                 );
             }
 
-            return await body();
+            const turn = Internal.scopeValue(this.savepointKey()) as DatabaseTurn ?? open.savepointTurn;
+
+            // Savepoints nest, so the transactions of one level run one after another.
+            return await turn.run<T>(this.nested<T>(body, open));
         }
         for (int attempt = 1;; attempt += 1) {
             const scope = new TransactionScope(isolation ?? IsolationLevel.Serializable);
@@ -78,6 +81,51 @@ public effect abstract class Database
                     );
                 }
             }
+        }
+    }
+
+    /// A transaction in an open one: a caught failure takes back what it did, and leaves the open one to go on.
+    private async T nested<T>(Function<Async<T>() uses Database, Events, Clock> body, TransactionScope scope)
+    {
+        scope.savepoints += 1;
+        const number = scope.savepoints;
+        const name = `sharp_sp_${number}`;
+        await this.savepoint(name);
+        for (const participant of scope.participants) {
+            participant.savepointed(number);
+        }
+        const held = Internal.holdEmits();
+        bool released = false;
+        try {
+            const run = Internal.scoped("sharp.emits", held, body());
+            const result = await Internal.scoped(this.savepointKey(), new DatabaseTurn(), run);
+            await this.releaseSavepoint(name);
+            released = true;
+            for (const participant of scope.participants) {
+                participant.released(number);
+            }
+            // The events join those the open transaction holds until it commits.
+            await Internal.releaseEmits(held);
+
+            return result;
+        } catch (Throwable failure) {
+            if (!released) {
+                Internal.dropEmits(held);
+                for (const participant of scope.participants) {
+                    participant.rolledBackTo(number);
+                }
+                try {
+                    await this.rollbackToSavepoint(name);
+                    await this.releaseSavepoint(name);
+                } catch (Throwable gone) {
+                    // The database ended the whole transaction, so the outermost one must not commit, and what
+                    // `body` still writes goes in one that is rolled back.
+                    scope.lost = failure;
+                    await this.begin();
+                }
+            }
+
+            throw failure;
         }
     }
 
@@ -181,6 +229,8 @@ public effect abstract class Database
 
     private string scopeKey() => `transaction.${global.spl_object_id(this)}`;
 
+    private string savepointKey() => `savepoint.${global.spl_object_id(this)}`;
+
     internal bool inTransaction() => Internal.scopeValue(this.scopeKey()) != null;
 
     internal bool inReadTransaction() => Internal.scopeValue(this.scopeKey()) is TransactionScope scope && scope.reads;
@@ -204,6 +254,9 @@ public effect abstract class Database
     private static async T run<T>(Function<Async<T>() uses Database, Events, Clock> body, TransactionScope scope)
     {
         const result = await body();
+        if (scope.lost is Throwable lost) {
+            throw lost;
+        }
         for (int index = 0; index < scope.participants.count(); index++) {
             await scope.participants[index].committing();
         }
@@ -239,6 +292,24 @@ public effect abstract class Database
     protected abstract async void commit();
 
     protected abstract async void rollback();
+
+    /// Marks a point in the open transaction that `rollbackToSavepoint` goes back to.
+    protected virtual async void savepoint(string name)
+    {
+        await this.execute(`SAVEPOINT ${name}`);
+    }
+
+    /// Keeps what ran since the savepoint, and forgets it.
+    protected virtual async void releaseSavepoint(string name)
+    {
+        await this.execute(`RELEASE SAVEPOINT ${name}`);
+    }
+
+    /// Takes back what ran since the savepoint.
+    protected virtual async void rollbackToSavepoint(string name)
+    {
+        await this.execute(`ROLLBACK TO SAVEPOINT ${name}`);
+    }
 
     protected abstract bool conflicted(Throwable failure);
 }

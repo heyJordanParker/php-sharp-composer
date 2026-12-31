@@ -58,7 +58,6 @@ A page of Entity Framework Core's documentation that isn't named here has a form
 ### A save
 
 - `Attach`, `Update`, and `ChangeTracker.Clear`. A row is read before it is changed.
-- A savepoint. A `transaction` in another runs in the open one.
 - An `ExecutionStrategy` of the app's own. `transaction` runs again after a conflict.
 - An event for each state change, and the interceptors for a command, a query's rows and a model.
 

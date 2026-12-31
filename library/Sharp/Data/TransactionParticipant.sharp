@@ -10,5 +10,12 @@ internal interface TransactionParticipant
 
     void rolledBack();
 
+    /// A savepoint was marked, which `released` or `rolledBackTo` ends.
+    void savepointed(int number);
+
+    void released(int number);
+
+    void rolledBackTo(int number);
+
     void committed();
 }

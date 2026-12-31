@@ -89,5 +89,20 @@ public class FakePostgresDatabase : PostgresDatabase
         this.ran.add(["ROLLBACK"]);
     }
 
+    protected override async void savepoint(string name)
+    {
+        this.ran.add([`SAVEPOINT ${name}`]);
+    }
+
+    protected override async void releaseSavepoint(string name)
+    {
+        this.ran.add([`RELEASE SAVEPOINT ${name}`]);
+    }
+
+    protected override async void rollbackToSavepoint(string name)
+    {
+        this.ran.add([`ROLLBACK TO SAVEPOINT ${name}`]);
+    }
+
     protected override bool conflicted(Throwable failure) => false;
 }

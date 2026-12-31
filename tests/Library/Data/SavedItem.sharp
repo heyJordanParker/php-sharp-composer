@@ -1,0 +1,16 @@
+namespace Sharp.Tests.Data;
+
+import Sharp.Data.Key;
+import Sharp.Data.Table;
+
+[Table("items")]
+public class SavedItem
+{
+    [Key]
+    internal late int id {
+        get;
+        private set;
+    }
+
+    internal late string code { get; set; }
+}

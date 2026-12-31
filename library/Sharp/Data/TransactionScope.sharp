@@ -19,6 +19,15 @@ internal final class TransactionScope
 
     internal HeldDispatches? emitted { get; set; } = null;
 
+    /// How many savepoints the transaction has marked, which names the next.
+    internal int savepoints { get; set; } = 0;
+
+    /// What the transactions in this one take turns on.
+    internal DatabaseTurn savepointTurn { get; } = new DatabaseTurn();
+
+    /// The failure that ended the transaction in the database, though `body` caught it.
+    internal Throwable? lost { get; set; } = null;
+
     internal void join(TransactionParticipant participant)
     {
         this.participants.add(participant);

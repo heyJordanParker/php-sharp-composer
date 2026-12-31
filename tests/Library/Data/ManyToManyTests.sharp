@@ -37,6 +37,40 @@ public synchronized final class ManyToManyTests
     ) {}
 
     [Test]
+    public async void aRolledBackSavepointTakesBackItsLinks()
+    {
+        for (const database of await this.databases("many_savepoint")) {
+            const post = new Post();
+            post.title = "first";
+            post.labels = [ManyToManyTests.label("a")];
+            const data = new DbContext(database);
+
+            await database.transaction(async () => {
+                data.set<Post>().add(post);
+                await data.saveChanges();
+                try {
+                    await database.transaction(async () => {
+                        post.labels = [ManyToManyTests.label("b")];
+                        await data.saveChanges();
+                        throw new InvalidOperationException("no");
+                    });
+                } catch (InvalidOperationException refused) {
+                }
+                Expect.that(await data.saveChanges() == 0);
+                post.labels = [...post.labels, ManyToManyTests.label("c")];
+                await data.saveChanges();
+            });
+
+            const read =
+                (await new DbContext(database)
+                    .set<Post>()
+                    .include(p => p.labels)
+                    .toList())[0];
+            Expect.that(read.labels.map(label => label.name) == ["a", "c"]);
+        }
+    }
+
+    [Test]
     public async void aManyToManyListLoads()
     {
         for (const database of await this.databases("many_to_many")) {

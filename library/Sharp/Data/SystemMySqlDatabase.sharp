@@ -93,6 +93,21 @@ public effect class SystemMySqlDatabase : Database, Disposable
         await this.database.batch("ROLLBACK");
     }
 
+    protected override async void savepoint(string name)
+    {
+        await this.database.batch(`SAVEPOINT ${name}`);
+    }
+
+    protected override async void releaseSavepoint(string name)
+    {
+        await this.database.batch(`RELEASE SAVEPOINT ${name}`);
+    }
+
+    protected override async void rollbackToSavepoint(string name)
+    {
+        await this.database.batch(`ROLLBACK TO SAVEPOINT ${name}`);
+    }
+
     protected override bool conflicted(Throwable failure) =>
         failure is PDOException refused && refused.getCode() == "40001";
 }

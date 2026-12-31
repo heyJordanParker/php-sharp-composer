@@ -1,0 +1,11 @@
+namespace Sharp.Data;
+
+/// What a `DbContext` held when a transaction marked a savepoint.
+internal final class ContextCheckpoint
+{
+    internal ContextCheckpoint(
+        internal ContextSnapshot snapshot { get; },
+        internal Map<int, TrackedEntry> changes { get; },
+        internal bool saved { get; },
+    ) {}
+}

@@ -1,0 +1,11 @@
+namespace Sharp.Tests.Data;
+
+internal class Heard
+{
+    internal List<string> codes {
+        get;
+        private set;
+    } = [];
+
+    internal void add(string code) => this.codes.add(code);
+}
