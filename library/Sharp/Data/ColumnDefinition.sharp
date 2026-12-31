@@ -49,25 +49,27 @@ internal struct ColumnDefinition
         const bare = type.isNullable() ? type.nonNullable() : type;
         const named = bare.enumBackingType() ?? bare;
         const kind =
-            named == typeof(int)
-                ? ColumnKind.Integer
-                : named == typeof(float)
-                    ? ColumnKind.Float
-                    : named == typeof(bool)
-                        ? ColumnKind.Boolean
-                        : named == typeof(string)
-                            ? ColumnKind.Text
-                            : named == typeof(Instant)
-                                ? ColumnKind.Instant
-                                : named == typeof(Date)
-                                    ? ColumnKind.Date
-                                    : named == typeof(Decimal)
-                                        ? ColumnKind.Decimal
-                                        : named == typeof(JsonValue)
-                                            ? ColumnKind.Json
-                                            : throw new ArgumentException(
-                                                `ColumnDefinition: ${type.name()} is no column type.`,
-                                            );
+            DbContext.isHashed(named)
+                ? ColumnKind.Text
+                : named == typeof(int)
+                    ? ColumnKind.Integer
+                    : named == typeof(float)
+                        ? ColumnKind.Float
+                        : named == typeof(bool)
+                            ? ColumnKind.Boolean
+                            : named == typeof(string)
+                                ? ColumnKind.Text
+                                : named == typeof(Instant)
+                                    ? ColumnKind.Instant
+                                    : named == typeof(Date)
+                                        ? ColumnKind.Date
+                                        : named == typeof(Decimal)
+                                            ? ColumnKind.Decimal
+                                            : named == typeof(JsonValue)
+                                                ? ColumnKind.Json
+                                                : throw new ArgumentException(
+                                                    `ColumnDefinition: ${type.name()} is no column type.`,
+                                                );
 
         return new ColumnDefinition(name, kind, nullable, generated, maxLength, precision, scale, computedSql);
     }

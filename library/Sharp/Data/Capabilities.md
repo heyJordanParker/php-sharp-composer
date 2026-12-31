@@ -19,6 +19,7 @@
 - A PHP# developer can store which case an object is in, with that case's own values.
 - A PHP# developer can store several classes in one table, and read each row as its own class.
 - A PHP# developer can store a value type in one column.
+- A PHP# developer can store and read back `Hashed<string>` columns and verify standard bcrypt and argon2id hashes.
 - A PHP# developer can keep a property of a row out of its table.
 - A PHP# developer can set a value on the connection of each request.
 - A PHP# developer can pick how much a transaction sees of the others.

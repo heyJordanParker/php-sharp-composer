@@ -1,0 +1,98 @@
+namespace Sharp.Tests.Data;
+
+import Sharp.Data.Database;
+import Sharp.Data.DbContext;
+import Sharp.Data.SystemMySqlDatabase;
+import Sharp.Data.SystemPostgresDatabase;
+import Sharp.Data.SystemSqliteDatabase;
+import Sharp.Security.Hashed;
+import Sharp.System.Environment;
+import Sharp.System.SystemEnvironment;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+module : Sharp.Tests.Data
+{
+    singleton Environment = SystemEnvironment;
+    singleton SystemSqliteDatabase = new SystemSqliteDatabase(":memory:");
+    singleton SystemPostgresDatabase(Environment environment) = new SystemPostgresDatabase(
+        Servers.part(environment.variable("SHARP_TEST_POSTGRES"), 0),
+        Servers.part(environment.variable("SHARP_TEST_POSTGRES"), 1),
+        Servers.part(environment.variable("SHARP_TEST_POSTGRES"), 2),
+    );
+    singleton SystemMySqlDatabase(Environment environment) = new SystemMySqlDatabase(
+        Servers.part(environment.variable("SHARP_TEST_MYSQL"), 0),
+        Servers.part(environment.variable("SHARP_TEST_MYSQL"), 1),
+        Servers.part(environment.variable("SHARP_TEST_MYSQL"), 2),
+    );
+}
+
+// Each runs on SQLite, and on PostgreSQL and MySQL where the environment names them.
+public synchronized final class HashedColumnTests
+{
+    // `secret` as Laravel 13's `BcryptHasher` and `Argon2IdHasher` hash it.
+    private const List<string> LARAVEL = [
+        "$2y$12$gOK8uHIDKx8HssUGqufvyOzY.r3NU4c76.eMxpYIJ5rKVYOFVYvJu",
+        "$argon2id$v=19$m=1024,t=2,p=2$QVdqQmZjczg1L1BiVGlxLw$KmbqqjoM6W39f8XTc7jf0pc68Om2rfQptpv/pBK8DBw",
+    ];
+
+    public HashedColumnTests(
+        private Environment environment,
+        private SystemSqliteDatabase sqlite,
+        private SystemPostgresDatabase postgres,
+        private SystemMySqlDatabase mysql,
+    ) {}
+
+    [Test]
+    public async void aSavedHashReadsBack()
+    {
+        for (const database of await this.databases("saved_hash")) {
+            const account = new Account();
+            account.password = new Hashed<string>("secret");
+            const data = new DbContext(database);
+            data.set<Account>().add(account);
+            await data.saveChanges();
+
+            const read = await new DbContext(database).set<Account>().first();
+
+            Expect.that([read.password.verify("secret"), read.password.verify("wrong")] == [true, false]);
+        }
+    }
+
+    [Test]
+    public async void aLaravelPasswordHashVerifies()
+    {
+        for (const database of await this.databases("laravel_hash")) {
+            for (const hash of HashedColumnTests.LARAVEL) {
+                await database.execute("INSERT INTO accounts (password) VALUES (?)", [hash]);
+            }
+
+            const read = await new DbContext(database).set<Account>().toList();
+
+            Expect.that(read.map(account => account.password.verify("secret")) == [true, true]);
+            Expect.that(read.map(account => account.password.verify("wrong")) == [false, false]);
+        }
+    }
+
+    // Each database with an empty accounts table, on a schema of its own on a server.
+    private async List<Database> databases(string name)
+    {
+        List<Database> databases = [this.sqlite];
+        await this.sqlite.execute("DROP TABLE IF EXISTS accounts");
+        await this.sqlite.execute("CREATE TABLE accounts (id INTEGER PRIMARY KEY, password TEXT NOT NULL)");
+        if (this.environment.variable("SHARP_TEST_POSTGRES") != null) {
+            await Servers.isolate(this.postgres, name);
+            await this.postgres.execute("CREATE TABLE accounts (id serial PRIMARY KEY, password text NOT NULL)");
+            databases.add(this.postgres);
+        }
+        if (this.environment.variable("SHARP_TEST_MYSQL") != null) {
+            await Servers.isolate(this.mysql, name);
+            await this.mysql.execute(
+                "CREATE TABLE accounts (id int AUTO_INCREMENT PRIMARY KEY, password text NOT NULL)",
+            );
+            databases.add(this.mysql);
+        }
+
+        return databases;
+    }
+}

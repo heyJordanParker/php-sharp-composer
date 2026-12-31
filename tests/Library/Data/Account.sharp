@@ -1,0 +1,17 @@
+namespace Sharp.Tests.Data;
+
+import Sharp.Data.Key;
+import Sharp.Data.Table;
+import Sharp.Security.Hashed;
+
+[Table("accounts")]
+public class Account
+{
+    [Key]
+    internal late int id {
+        get;
+        private set;
+    }
+
+    internal late Hashed<string> password { get; set; }
+}

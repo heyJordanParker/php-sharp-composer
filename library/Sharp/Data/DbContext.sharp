@@ -7,6 +7,7 @@ import Sharp.Internal.EntityType;
 extern Internal.fill uses none;
 extern Internal.readProperty uses none;
 
+import Sharp.Security.Hashed;
 import Sharp.Time.Date;
 import Sharp.Time.Instant;
 import Throwable;
@@ -1377,6 +1378,9 @@ public class DbContext
         if (value is Instant instant) {
             return DbContext.instantText(instant, dialect);
         }
+        if (value is Object hashed && DbContext.isHashed(type)) {
+            return Internal.readProperty(hashed, typeof(Hashed<string>), "hash");
+        }
 
         return type.encode(value);
     }
@@ -1458,9 +1462,15 @@ public class DbContext
         if (type == typeof(Instant)) {
             return Instant.parse(cell is string text ? DbContext.isoOf(text) : "").unwrap();
         }
+        if (DbContext.isHashed(type)) {
+            // The column holds the hash, which only the stored form reads without hashing it again.
+            return type.parse(Internal.jsonDecode(Json.encode(["hashed": cell]))).unwrap();
+        }
 
         return type.parse(cell).unwrap();
     }
+
+    internal static bool isHashed(Class<Any?> type) => type.name() == typeof(Hashed<string>).name();
 
     internal static string instantText(Instant instant, Dialect dialect)
     {
