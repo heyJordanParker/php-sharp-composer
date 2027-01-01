@@ -124,7 +124,7 @@ public final class RoutePath<TRoute : Object> : Endpoint
         const wanted = this.segments;
         const count = given.count();
         for (const index of this.literals) {
-            if (index >= count || wanted.getOrNull(index) != given.getOrNull(index)) {
+            if (index >= count || wanted[index] != given[index]) {
                 return null;
             }
         }

@@ -70,7 +70,7 @@ public effect class RedisCache : Cache
         try {
             const replies = this.redis.transaction(commands);
 
-            return replies.firstOrNull() as int ?? 0;
+            return replies[0] as int ?? 0;
         } catch (IOException failure) {
             if (!global.str_contains(failure.getMessage(), "not an integer")) {
                 throw failure;

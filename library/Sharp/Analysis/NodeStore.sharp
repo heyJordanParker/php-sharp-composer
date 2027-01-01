@@ -88,9 +88,7 @@ internal class NodeStore
     }
 
     private NodeKind readKind(int offset) =>
-        this.kinds.getOrNull(
-            (global.ord(this.records[offset]) << 8) | global.ord(this.records[offset + 1]),
-        ) ?? throw new ProtocolViolationException("A node record holds a kind no node has.");
+        this.kinds[(global.ord(this.records[offset]) << 8) | global.ord(this.records[offset + 1])];
 
     private int word(int offset) =>
         global.unpack("N", this.records, offset) is [int value]

@@ -65,8 +65,7 @@ internal static class MigrationSource
                         other => other.kind == OperationKind.AddColumn && other.table == operation.table,
                     );
                 if (added != null) {
-                    const renamed = added.column().name;
-                    text = `${text}        ${"// "}\`${operation.name}\` is dropped and \`${renamed}\` is added. A rename keeps the data: write schema.renameColumn("${operation.table}", "${operation.name}", "${renamed}") instead.\n`;
+                    text = `${text}        ${"// "}\`${operation.name}\` is dropped and \`${added.columns[0].name}\` is added. A rename keeps the data: write schema.renameColumn("${operation.table}", "${operation.name}", "${added.columns[0].name}") instead.\n`;
                 }
             }
             text = `${text}${MigrationSource.line(operation)}`;
@@ -99,7 +98,7 @@ internal static class MigrationSource
             return `        schema.dropTable(${table});\n`;
         }
         if (kind == OperationKind.AddColumn || kind == OperationKind.AlterColumn) {
-            const column = operation.column();
+            const column = operation.columns[0];
             const call = kind == OperationKind.AddColumn ? "addColumn" : "alterColumn";
 
             return `        schema.${call}<${MigrationSource.typeOf(

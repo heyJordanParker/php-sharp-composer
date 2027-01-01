@@ -150,7 +150,7 @@ internal final class QueryWriter
     private string parameter(QueryTemplate template)
     {
         const kind = template.next();
-        const value = template.value();
+        const value = template.values[template.number()];
         if (kind == "v") {
             return this.mark(value);
         }
@@ -165,7 +165,7 @@ internal final class QueryWriter
 
     private string choice(QueryTemplate template)
     {
-        const present = template.value() != null;
+        const present = template.values[template.number()] != null;
         const before = this.bound;
         const chosen = this.read(template, "\u{3}");
         if (!present) {
@@ -182,7 +182,7 @@ internal final class QueryWriter
 
     private string contains(QueryTemplate template)
     {
-        const items = template.value();
+        const items = template.values[template.number()];
         const column = this.read(template, "\u{6}");
         if (items is not List<Any?> list) {
             throw new FormatException("a query lambda's `contains` takes a list");
@@ -223,7 +223,7 @@ internal final class QueryWriter
     private string column(QueryTemplate template)
     {
         const read = template.next();
-        const property = QueryWriter.propertyOf(template.value());
+        const property = QueryWriter.propertyOf(template.values[template.number()]);
         const qualifier = this.read(template, ";");
         const model = this.modelAt(template, qualifier);
         const column = model.columns.firstOrNull(candidate => candidate.property.name == property.name);
@@ -247,7 +247,7 @@ internal final class QueryWriter
 
     private string relation(QueryTemplate template)
     {
-        const property = QueryWriter.propertyOf(template.value());
+        const property = QueryWriter.propertyOf(template.values[template.number()]);
         const outer = this.read(template, ";");
         const alias = this.read(template, ";");
         const owner = this.modelAt(template, outer);
@@ -279,7 +279,7 @@ internal final class QueryWriter
     private string items(QueryTemplate template)
     {
         const all = template.next() == "l";
-        const items = template.value();
+        const items = template.values[template.number()];
         const position = template.number();
         const condition = template.until("\u{13}", "\u{14}");
         if (items is not List<Any?> list) {
@@ -287,7 +287,8 @@ internal final class QueryWriter
         }
         List<string> conditions = [];
         for (const item of list) {
-            const values = template.with(position, item);
+            List<Any?> values = template.values;
+            values[position] = item;
             this.expansions += 1;
             const each = new QueryTemplate(condition, values, template.model, template.root, this.expansions);
             conditions.add(`(${this.read(each, "")})`);
@@ -301,13 +302,13 @@ internal final class QueryWriter
 
     private string regex(QueryTemplate template)
     {
-        const value = template.value();
+        const value = template.values[template.number()];
         const text = this.read(template, "\u{16}");
         if (value is not Regex regex) {
             throw new FormatException("a query lambda's `matches` takes a Regex");
         }
         const written = global.array_values(global.get_mangled_object_vars(regex));
-        const pattern = written.firstOrNull() as string ?? "";
+        const pattern = written[0] as string ?? "";
         const open = global.substr(pattern, 0, 1);
         const close = open == "(" ? ")" : open == "[" ? "]" : open == "{" ? "}" : open == "<" ? ">" : open;
         const end = global.strrpos(pattern, close) as int ?? 0;
@@ -359,16 +360,13 @@ internal final class QueryWriter
             positions.add(index);
         }
         Map<string, Clause> assignments = [:];
-        for (const [name, indexes] of positions.groupBy(index => paths.getOrNull(index)?.firstOrNull() ?? "")) {
+        for (const [name, indexes] of positions.groupBy(index => paths[index][0])) {
             const before = this.bound.count();
             const column = model.columns.firstOrNull(candidate => candidate.name == name);
             string expression = call == "upsert" ? `${model.table}.${name}` : name;
             for (const index of indexes) {
-                const path = paths.getOrNull(index);
-                const value = values.getOrNull(index);
-                if (path == null || value == null) {
-                    continue;
-                }
+                const path = paths[index];
+                const value = values[index];
                 if (path.count() > 1) {
                     expression = this.jsonSet(call, expression, path.slice(1), value, model);
                 } else if (column != null && column.columnNames().count() > 1) {
@@ -380,39 +378,29 @@ internal final class QueryWriter
                         if (!held.contains(names[position])) {
                             const unheld =
                                 this.dialect == Dialect.Sqlite
-                                    ? QueryWriter.keptInCase(name, this.mark(cells.getOrNull(0)), names[position])
+                                    ? QueryWriter.keptInCase(name, this.mark(cells[0]), names[position])
                                     : "DEFAULT";
-                            assignments.set(names[position], new Clause(unheld, this.boundSince(bound)));
+                            assignments.set(names[position], new Clause(unheld, this.bound.slice(bound)));
 
                             continue;
                         }
-                        const mark = this.mark(cells.getOrNull(position));
-                        assignments.set(names[position], new Clause(mark, this.boundSince(bound)));
+                        const mark = this.mark(cells[position]);
+                        assignments.set(names[position], new Clause(mark, this.bound.slice(bound)));
                     }
                     expression = "";
                 } else if (column != null && column.isJson && this.isCapture(value)) {
                     const cells = EntityCodec.cellsOfColumn(column, this.captured(call, value), this.dialect);
-                    expression = this.mark(cells.getOrNull(0));
+                    expression = this.mark(cells[0]);
                 } else {
                     expression = this.write(value, model, model.table);
                 }
             }
             if (expression != "") {
-                assignments.set(name, new Clause(expression, this.boundSince(before)));
+                assignments.set(name, new Clause(expression, this.bound.slice(before)));
             }
         }
 
         return assignments;
-    }
-
-    /// The values bound since `from` of them were.
-    private List<Any?> boundSince(int from)
-    {
-        if (from < 0 || from > this.bound.count()) {
-            throw new InvalidOperationException("QueryWriter: no value was bound there");
-        }
-
-        return this.bound.slice(from);
     }
 
     /// SQLite's value for a column the written case doesn't hold, where the stored row's case is unknown: the column
@@ -434,7 +422,7 @@ internal final class QueryWriter
             );
         }
 
-        return value.values.getOrNull(global.intval(global.substr(template, 2, -1)));
+        return value.values[global.intval(global.substr(template, 2, -1))];
     }
 
     private string jsonSet(string call, string column, List<string> path, QueryText value, EntityModel model)

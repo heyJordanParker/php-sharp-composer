@@ -16,14 +16,4 @@ internal struct SchemaOperation
         internal bool unique { get; } = false,
         internal string sql { get; } = "",
     ) {}
-
-    // The column an AddColumn or an AlterColumn operation holds.
-    internal ColumnDefinition column()
-    {
-        if (this.columns.isEmpty()) {
-            throw new InvalidOperationException(`The operation on ${this.table} holds no column.`);
-        }
-
-        return this.columns.first();
-    }
 }

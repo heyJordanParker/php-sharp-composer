@@ -20,9 +20,8 @@ public class FakeDns : Dns
         if (answered >= this.answers.count()) {
             throw new InvalidOperationException(`FakeDns.addresses: no answer is left for "${host}"`);
         }
-        const answer = this.answers[answered];
         this.asked.add(host);
 
-        return answer;
+        return this.answers[answered];
     }
 }

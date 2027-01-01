@@ -29,9 +29,8 @@ public class FakeHttp : Http
                 `FakeHttp.send: no response is left for ${request.method.value} ${request.url}`,
             );
         }
-        const response = this.responses[answered];
         this.sent.add(request);
 
-        return response;
+        return this.responses[answered];
     }
 }

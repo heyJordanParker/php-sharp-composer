@@ -7,7 +7,7 @@ import Sharp.Data.SystemPostgresDatabase;
 // The database servers the environment names as `connection|user|password`, which tests run on beside SQLite.
 public class Servers
 {
-    public static string part(string? named, int index) => (named ?? "||").split("|").getOrNull(index) ?? "";
+    public static string part(string? named, int index) => (named ?? "||").split("|")[index];
 
     // The column of a key the database numbers.
     public static string key(Database database) =>

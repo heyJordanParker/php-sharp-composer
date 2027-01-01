@@ -75,13 +75,12 @@ public class FakePostgresDatabase : PostgresDatabase
 
     public override async Notification? wait(Duration? timeout = null)
     {
-        const notification = this.notifications.getOrNull(this.delivered);
-        if (notification == null) {
+        if (this.delivered >= this.notifications.count()) {
             return null;
         }
         this.delivered += 1;
 
-        return notification;
+        return this.notifications[this.delivered - 1];
     }
 
     protected override async void begin()

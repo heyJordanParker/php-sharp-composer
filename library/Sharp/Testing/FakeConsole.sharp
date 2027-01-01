@@ -46,12 +46,11 @@ public class FakeConsole : Console
 
     public override string? readLine()
     {
-        const line = this.input.getOrNull(this.read);
-        if (line == null) {
+        if (this.read >= this.input.count()) {
             return null;
         }
         this.read += 1;
 
-        return line;
+        return this.input[this.read - 1];
     }
 }

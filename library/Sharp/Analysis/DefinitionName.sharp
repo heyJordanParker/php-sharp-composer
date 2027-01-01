@@ -123,9 +123,6 @@ internal class DefinitionName
             throw new ArgumentException(`${description} must be a valid PHP symbol name.`);
         }
         const parts = name.split("\\");
-        if (parts.isEmpty()) {
-            throw new ArgumentException(`${description} must be a valid PHP symbol name.`);
-        }
         const symbol = parts[parts.count() - 1];
         for (const part of parts.slice(0, parts.count() - 1)) {
             const lowered = part.lowercase();

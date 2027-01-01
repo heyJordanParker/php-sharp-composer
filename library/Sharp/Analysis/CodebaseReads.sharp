@@ -35,13 +35,7 @@ internal class CodebaseReads
         for (const [query, names] of this.reads) {
             const parts = query.split(":");
             for (const name of names) {
-                found.add(
-                    new CodebaseRead(
-                        Int.parse(parts.getOrNull(0) ?? "").unwrap(),
-                        Int.parse(parts.getOrNull(1) ?? "").unwrap(),
-                        name,
-                    ),
-                );
+                found.add(new CodebaseRead(Int.parse(parts[0]).unwrap(), Int.parse(parts[1]).unwrap(), name));
             }
         }
 

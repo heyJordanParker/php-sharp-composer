@@ -26,10 +26,22 @@ public final class CollectionQueryTests
     }
 
     [Test]
-    public void minByAndMaxByGiveTheFirstOfTheSmallestAndLargest()
+    public void minByAndMaxByGiveTheFirstOfTheSmallestAndLargestAndRefuseAnEmptyList()
     {
+        List<string> none = [];
+
         Expect.that(["honey", "tea", "jam", "pie"].minBy(word => word.length()) == "tea");
         Expect.that(["tea", "honey", "syrup"].maxBy(word => word.length()) == "honey");
+        const smallest =
+            Expect.throws<InvalidOperationException>(() => {
+                none.minBy(word => word.length());
+            });
+        const largest =
+            Expect.throws<InvalidOperationException>(() => {
+                none.maxBy(word => word.length());
+            });
+        Expect.that(smallest.getMessage() == "The list is empty.");
+        Expect.that(largest.getMessage() == "The list is empty.");
     }
 
     [Test]
@@ -76,6 +88,11 @@ public final class CollectionQueryTests
         Expect.that([1, 2, 3, 4].windowed(2) == [[1, 2], [2, 3], [3, 4]]);
         Expect.that([1, 2].windowed(3) == []);
         Expect.that([1, 2].windowed(2) == [[1, 2]]);
+        const refused =
+            Expect.throws<ArgumentException>(() => {
+                [1].windowed(0);
+            });
+        Expect.that(refused.getMessage() == "`windowed` takes a size of 1 or more, and it is smaller.");
         Expect.that([1, 2, 3, 4, 6].partition(value => value % 2 == 0) == [[2, 4, 6], [1, 3]]);
         Expect.that(none.partition(value => value % 2 == 0) == [[], []]);
     }

@@ -35,10 +35,7 @@ public final class Localizer
         List<[string, float]> asked = [];
         for (const entry of header.split(",")) {
             const parts = entry.split(";");
-            if (parts.isEmpty()) {
-                continue;
-            }
-            const tag = parts.first().trim(" \t");
+            const tag = parts[0].trim(" \t");
             float quality = 1.0;
             for (const parameter of parts.slice(1)) {
                 const pair = parameter.trim(" \t").split("=");

@@ -68,10 +68,10 @@ internal static class Mcp
             );
         Class<Any?> type = method.type;
         if (type.genericDefinition() == typeof(Async)) {
-            type = type.typeArguments().firstOrNull() ?? type;
+            type = type.typeArguments()[0];
         }
         if (type.genericDefinition() == typeof(Result)) {
-            type = type.typeArguments().firstOrNull() ?? type;
+            type = type.typeArguments()[0];
         }
 
         return type.isStruct() && Internal.backingType(type) == null ? type : null;

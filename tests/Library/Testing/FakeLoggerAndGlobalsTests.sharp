@@ -28,10 +28,10 @@ public final class FakeLoggerAndGlobalsTests
         logger.warning("kept", ["order": 7]);
 
         Expect.that(logger.records.count() == 1);
-        Expect.that(logger.records.getOrNull(0)?.get("level") == "Warning");
-        Expect.that(logger.records.getOrNull(0)?.get("message") == "kept");
-        Expect.that(logger.records.getOrNull(0)?.get("fields") == ["order": 7]);
-        Expect.that(logger.records.getOrNull(0)?.get("exception") == null);
+        Expect.that(logger.records[0].get("level") == "Warning");
+        Expect.that(logger.records[0].get("message") == "kept");
+        Expect.that(logger.records[0].get("fields") == ["order": 7]);
+        Expect.that(logger.records[0].get("exception") == null);
     }
 
     [Test]

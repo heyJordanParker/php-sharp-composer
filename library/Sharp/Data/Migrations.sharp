@@ -38,9 +38,9 @@ public final class Migrations
         }
         let position = this.all.count() - 1;
         while (position > last) {
-            const migration = this.all.getOrNull(position);
+            const migration = this.all[position];
             position--;
-            if (migration == null || !applied.contains(migration.id)) {
+            if (!applied.contains(migration.id)) {
                 continue;
             }
             try {
@@ -56,9 +56,9 @@ public final class Migrations
         }
         let index = 0;
         while (index <= last) {
-            const migration = this.all.getOrNull(index);
+            const migration = this.all[index];
             index++;
-            if (migration == null || applied.contains(migration.id)) {
+            if (applied.contains(migration.id)) {
                 continue;
             }
             try {

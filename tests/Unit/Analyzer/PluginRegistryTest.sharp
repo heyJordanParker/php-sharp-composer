@@ -24,8 +24,8 @@ public final class PluginRegistryTest
         registry.registerNodeAnalysisHook(second);
 
         Expect.that(registry.nodeAnalysisHooks.count() == 2);
-        Expect.that(registry.nodeAnalysisHooks.getOrNull(0) === first);
-        Expect.that(registry.nodeAnalysisHooks.getOrNull(1) === second);
+        Expect.that(registry.nodeAnalysisHooks[0] === first);
+        Expect.that(registry.nodeAnalysisHooks[1] === second);
     }
 
     [Test]
@@ -39,8 +39,8 @@ public final class PluginRegistryTest
         registry.registerCodebaseScanHook(second);
 
         Expect.that(registry.codebaseScanHooks.count() == 2);
-        Expect.that(registry.codebaseScanHooks.getOrNull(0) === first);
-        Expect.that(registry.codebaseScanHooks.getOrNull(1) === second);
+        Expect.that(registry.codebaseScanHooks[0] === first);
+        Expect.that(registry.codebaseScanHooks[1] === second);
     }
 
     [Test]
@@ -54,8 +54,8 @@ public final class PluginRegistryTest
         registry.registerMethodCallAnalysisHook(second);
 
         Expect.that(registry.methodCallAnalysisHooks.count() == 2);
-        Expect.that(registry.methodCallAnalysisHooks.getOrNull(0) === first);
-        Expect.that(registry.methodCallAnalysisHooks.getOrNull(1) === second);
+        Expect.that(registry.methodCallAnalysisHooks[0] === first);
+        Expect.that(registry.methodCallAnalysisHooks[1] === second);
     }
 
     [Test]
@@ -69,8 +69,8 @@ public final class PluginRegistryTest
         registry.registerClassLikeAnalysisHook(second);
 
         Expect.that(registry.classLikeAnalysisHooks.count() == 2);
-        Expect.that(registry.classLikeAnalysisHooks.getOrNull(0) === first);
-        Expect.that(registry.classLikeAnalysisHooks.getOrNull(1) === second);
+        Expect.that(registry.classLikeAnalysisHooks[0] === first);
+        Expect.that(registry.classLikeAnalysisHooks[1] === second);
     }
 
     [Test]
@@ -89,9 +89,9 @@ public final class PluginRegistryTest
 
         const attributed = registry.attributedEntryPoints;
         Expect.that(attributed.count() == 2);
-        Expect.that(attributed.getOrNull(0)?.target.className == "FrameworkTestCase");
-        Expect.that(attributed.getOrNull(0)?.attribute == "FrameworkTest");
-        Expect.that(attributed.getOrNull(1)?.target.className == "FrameworkTestCase");
-        Expect.that(attributed.getOrNull(1)?.attribute == "FrameworkDataProvider");
+        Expect.that(attributed[0].target.className == "FrameworkTestCase");
+        Expect.that(attributed[0].attribute == "FrameworkTest");
+        Expect.that(attributed[1].target.className == "FrameworkTestCase");
+        Expect.that(attributed[1].attribute == "FrameworkDataProvider");
     }
 }

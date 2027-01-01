@@ -20,15 +20,11 @@ public struct IpAddress : string
 
     public IpFamily family => this.bytes.length() == 4 ? IpFamily.V4 : IpFamily.V6;
 
-    public bool isLoopback() =>
-        this.family == IpFamily.V4 ? this.bytes.toList().getOrNull(0) == 127 : this.toString() == "::1";
+    public bool isLoopback() => this.family == IpFamily.V4 ? this.bytes.toList()[0] == 127 : this.toString() == "::1";
 
     public bool isPrivate()
     {
         const octets = this.bytes.toList();
-        if (octets.count() < 4) {
-            return false;
-        }
         if (this.family == IpFamily.V6) {
             return (octets[0] & 0xFE) == 0xFC;
         }

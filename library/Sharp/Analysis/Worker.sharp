@@ -495,10 +495,7 @@ public class Worker
             reader.finish();
             Map<int, string> payloads = [:];
             for (const extensionIndex of this.workerReducerIndices) {
-                const extension =
-                    this.extensions.getOrNull(extensionIndex) ?? throw new ProtocolViolationException(
-                        `The worker has no extension ${extensionIndex}.`,
-                    );
+                const extension = this.extensions[extensionIndex];
                 HostClient.progress(`the worker reducer of extension \`${extension.identifier}\``);
                 try {
                     payloads[extensionIndex] = extension.workerReducer?.collect() ?? "";
@@ -515,10 +512,7 @@ public class Worker
         const payloadsByExtension = WorkerProtocol.readReduceRequest(reader, this.workerReducerIndices);
         List<[int, ReportedPluginIssue]> reported = [];
         for (const extensionIndex of this.workerReducerIndices) {
-            const extension =
-                this.extensions.getOrNull(extensionIndex) ?? throw new ProtocolViolationException(
-                    `The worker has no extension ${extensionIndex}.`,
-                );
+            const extension = this.extensions[extensionIndex];
             HostClient.progress(`the worker reducer of extension \`${extension.identifier}\``);
             const context = new WorkerReductionContext(payloadsByExtension[extensionIndex] ?? [], (
                     level,

@@ -741,11 +741,7 @@ internal class TypeCodec
         const flags = TypeCodec.readFlags(reader);
         const atomicTypes = TypeCodec.readUnionAtomics(reader);
 
-        if (atomicTypes.isEmpty()) {
-            throw new ProtocolViolationException("An analyzer union snapshot contains no atomic types.");
-        }
-
-        return Type.fromAtomics(atomicTypes.first(), ...atomicTypes.slice(1)).withFlags(flags);
+        return Type.fromAtomics(atomicTypes[0], ...atomicTypes.slice(1)).withFlags(flags);
     }
 
     private static AtomicType readAtomic(ValueReader reader)

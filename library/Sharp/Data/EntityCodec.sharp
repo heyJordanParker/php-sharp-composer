@@ -21,7 +21,7 @@ internal static class EntityCodec
     internal static T entityOf<T : Object>(EntityModel model, Class<T> type, List<Any?> row, Dialect dialect)
     {
         if (model.isFamily) {
-            const rowClass = model.rowClass(row.getOrNull(model.width));
+            const rowClass = model.rowClass(row[model.width]);
             if (rowClass.name() != model.type.name()) {
                 const variant = EntityModel.mappingOf(rowClass);
 
@@ -42,12 +42,12 @@ internal static class EntityCodec
         int at = 0;
         for (const column of model.columns) {
             if (column.isPlain) {
-                values.add(row.getOrNull(at));
+                values.add(row[at]);
             } else {
                 const names = column.columnNames();
                 Map<string, Any?> own = [:];
-                for (int index = 0; index < column.width && index < names.count(); index++) {
-                    own.set(names[index], row.getOrNull(at + index));
+                for (int index = 0; index < column.width; index++) {
+                    own.set(names[index], row[at + index]);
                 }
                 values.add(EntityCodec.readColumn(column, own, dialect));
             }
@@ -98,7 +98,7 @@ internal static class EntityCodec
     {
         const names = model.columnNames();
 
-        return model.keys.flatMap(column => column.columnNames()).map(name => row.getOrNull(names.indexOf(name) ?? 0));
+        return model.keys.flatMap(column => column.columnNames()).map(name => row[names.indexOf(name) ?? 0]);
     }
 
     internal static string keyTest(EntityModel model) =>

@@ -71,9 +71,9 @@ public effect class SystemPostgresDatabase : PostgresDatabase, Disposable
         }
 
         return new Notification(
-            notification.getOrNull(0) as string ?? "",
-            notification.getOrNull(1) as string ?? "",
-            notification.getOrNull(2) as int ?? 0,
+            notification[0] as string ?? "",
+            notification[1] as string ?? "",
+            notification[2] as int ?? 0,
         );
     }
 

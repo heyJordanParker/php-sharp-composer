@@ -42,7 +42,7 @@ public class Property
 
     public Method? setter() => this.accessor(1);
 
-    private Method? accessor(int which) => Internal.accessors(this.readOn, this.name).getOrNull(which);
+    private Method? accessor(int which) => Internal.accessors(this.readOn, this.name)[which];
 
     public lazy bool hasDefaultValue => ClassMembers.hasDefaultValue(this.declaringClass, this.name);
 

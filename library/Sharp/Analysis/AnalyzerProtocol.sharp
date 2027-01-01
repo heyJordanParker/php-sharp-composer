@@ -854,9 +854,6 @@ internal class AnalyzerProtocol
         ClassLoads classLoads,
         RuleTimes? ruleTimes,
     ) {
-        if (response.count() < 2) {
-            throw new ProtocolViolationException("An analyzer response holds no header.");
-        }
         const writer = new ValueWriter(response.slice(0, 2));
         AnalyzerProtocol.writeCodebaseReads(
             writer,

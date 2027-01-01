@@ -16,7 +16,7 @@ public final class EffectiveCallableSignatureTest
         const signature = new EffectiveCallableSignature([parameter], false, "Subject::knownMethod");
 
         Expect.that(signature.parameters.count() == 1);
-        Expect.that(signature.parameters.getOrNull(0)?.name == "$value");
+        Expect.that(signature.parameters[0].name == "$value");
         Expect.that(parameter.closureThisType != null);
         Expect.that(Expect.require(parameter.closureThisType).toString() == "ClosureCommand");
         Expect.that(!signature.allowsNamedArguments);

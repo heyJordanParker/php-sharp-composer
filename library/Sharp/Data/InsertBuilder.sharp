@@ -27,9 +27,7 @@ public final class InsertBuilder<T : Object>
             );
         }
 
-        return (await this.write(true)).firstOrNull() ?? throw new InvalidOperationException(
-            "InsertBuilder.returningOne: the insert gave no row.",
-        );
+        return (await this.write(true))[0];
     }
 
     private async List<T> write(bool returns)
@@ -77,10 +75,7 @@ public final class InsertBuilder<T : Object>
         List<Any?>? stored = null;
         try {
             if (reads && dialect != Dialect.MySql) {
-                stored = (await this.database.rows(
-                    `${statement.sql} RETURNING ${names}`,
-                    statement.values,
-                )).firstOrNull();
+                stored = (await this.database.rows(`${statement.sql} RETURNING ${names}`, statement.values))[0];
             } else {
                 await this.database.execute(statement.sql, statement.values);
                 if (reads) {
@@ -89,7 +84,7 @@ public final class InsertBuilder<T : Object>
                             ? [await this.database.scalar("SELECT LAST_INSERT_ID()")]
                             : EntityCodec.keyCells(model, row, dialect);
                     const sql = `SELECT ${names} FROM ${model.table} WHERE ${EntityCodec.keyTest(model)}`;
-                    stored = (await this.database.rows(sql, key)).firstOrNull();
+                    stored = (await this.database.rows(sql, key))[0];
                 }
             }
         } catch (Throwable failure) {
@@ -117,7 +112,7 @@ public final class InsertBuilder<T : Object>
         if (!model.generated) {
             return false;
         }
-        const cell = EntityCodec.keyCells(model, row, dialect).firstOrNull();
+        const cell = EntityCodec.keyCells(model, row, dialect)[0];
 
         return cell == null || cell == 0;
     }
@@ -131,8 +126,8 @@ public final class InsertBuilder<T : Object>
         for (let position = 0; position < model.columns.count(); position++) {
             const column = model.columns[position];
             if (!(numbered && column.isKey) && column.computedSql == null) {
-                names = [...names, ...column.heldNames(cells.getOrNull(position) ?? [])];
-                values = [...values, ...column.heldCells(cells.getOrNull(position) ?? [])];
+                names = [...names, ...column.heldNames(cells[position])];
+                values = [...values, ...column.heldCells(cells[position])];
             }
         }
         const tag = model.tagColumn;

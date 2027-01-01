@@ -56,7 +56,7 @@ internal final class EntityModel
             this.places.set(name, found);
         }
 
-        return found.map(at => row.getOrNull(at));
+        return found.map(at => row[at]);
     }
 
     /// Which of `columns` are the key, by place.
@@ -144,29 +144,22 @@ internal final class EntityModel
             throw new ArgumentException(`${type.name()} has no [Table]. Name its table: [Table("...")].`);
         }
         const mapping = EntityModel.items(global.call_user_func(global.sprintf("%s::__sharpMapping", written)));
-        if (mapping.getOrNull(4) != null) {
-            const unstored = EntityModel.items(mapping.getOrNull(4));
+        if (mapping[4] != null) {
+            const unstored = EntityModel.items(mapping[4]);
 
             throw new ArgumentException(
-                `\`${EntityCodec.shortName(type)}.${EntityModel.text(unstored.getOrNull(
-                    0,
-                ))}\` is a \`${EntityModel.text(unstored.getOrNull(
-                    1,
-                ))}\`, which no column holds. Store it as JSON: [ToJson].`,
+                `\`${EntityCodec.shortName(type)}.${EntityModel.text(unstored[0])}\` is a \`${EntityModel.text(
+                    unstored[1],
+                )}\`, which no column holds. Store it as JSON: [ToJson].`,
             );
         }
-        List<EntityColumn> columns =
-            EntityModel.items(mapping.getOrNull(1)).map(column => EntityModel.columnOf(column));
+        List<EntityColumn> columns = EntityModel.items(mapping[1]).map(column => EntityModel.columnOf(column));
         List<EntityColumn> keys = columns.filter(column => column.isKey);
         List<EntityRelation> relations = [];
-        for (const item of EntityModel.items(mapping.getOrNull(2))) {
+        for (const item of EntityModel.items(mapping[2])) {
             const reference = EntityModel.items(item);
-            const property =
-                new EntityProperty(
-                    EntityModel.classOf(reference.getOrNull(0)),
-                    EntityModel.text(reference.getOrNull(1)),
-                );
-            const foreignKey = reference.getOrNull(3);
+            const property = new EntityProperty(EntityModel.classOf(reference[0]), EntityModel.text(reference[1]));
+            const foreignKey = reference[3];
             const column = columns.firstOrNull(candidate => candidate.property.name == foreignKey);
             if (column == null) {
                 throw new ArgumentException(
@@ -174,26 +167,15 @@ internal final class EntityModel
                 );
             }
             relations.add(
-                new EntityRelation(
-                    property,
-                    EntityModel.classOf(reference.getOrNull(2)),
-                    column,
-                    reference.getOrNull(4) == true,
-                ),
+                new EntityRelation(property, EntityModel.classOf(reference[2]), column, reference[4] == true),
             );
         }
         List<EntityList> lists = [];
-        for (const item of EntityModel.items(mapping.getOrNull(3))) {
+        for (const item of EntityModel.items(mapping[3])) {
             const list = EntityModel.items(item);
-            const property =
-                new EntityProperty(EntityModel.classOf(list.getOrNull(0)), EntityModel.text(list.getOrNull(1)));
+            const property = new EntityProperty(EntityModel.classOf(list[0]), EntityModel.text(list[1]));
             lists.add(
-                new EntityList(
-                    property,
-                    EntityModel.classOf(list.getOrNull(2)),
-                    list.getOrNull(3) as string,
-                    list.getOrNull(4) as Class<Object>,
-                ),
+                new EntityList(property, EntityModel.classOf(list[2]), list[3] as string, list[4] as Class<Object>),
             );
         }
 
@@ -201,14 +183,14 @@ internal final class EntityModel
         string? tagColumn = null;
         string? tagName = null;
         Class<Object> root = type;
-        if (mapping.getOrNull(5) != null) {
-            const family = EntityModel.items(mapping.getOrNull(5));
-            tagColumn = EntityModel.text(family.getOrNull(0));
-            tagName = family.getOrNull(1) as string;
-            root = EntityModel.classOf(family.getOrNull(2));
-            for (const item of EntityModel.items(family.getOrNull(3))) {
+        if (mapping[5] != null) {
+            const family = EntityModel.items(mapping[5]);
+            tagColumn = EntityModel.text(family[0]);
+            tagName = family[1] as string;
+            root = EntityModel.classOf(family[2]);
+            for (const item of EntityModel.items(family[3])) {
                 const row = EntityModel.items(item);
-                rowClasses.set(EntityModel.text(row.getOrNull(0)), EntityModel.classOf(row.getOrNull(1)));
+                rowClasses.set(EntityModel.text(row[0]), EntityModel.classOf(row[1]));
             }
         }
         const ownColumns = columns.count();
@@ -233,7 +215,7 @@ internal final class EntityModel
         const model =
             new EntityModel(
                 type,
-                EntityModel.text(mapping.getOrNull(0)),
+                EntityModel.text(mapping[0]),
                 columns,
                 keys.isEmpty() ? throw new ArgumentException(`${type.name()} has no key. Mark it: [Key].`) : keys,
                 relations,
@@ -255,14 +237,14 @@ internal final class EntityModel
         const column = EntityModel.items(item);
 
         return new EntityColumn(
-            new EntityProperty(EntityModel.classOf(column.getOrNull(0)), EntityModel.text(column.getOrNull(1))),
-            EntityModel.text(column.getOrNull(2)),
-            EntityModel.typeOf(column.getOrNull(3)),
-            column.getOrNull(4) == true,
-            column.getOrNull(5) == true,
-            EntityModel.items(column.getOrNull(6)).map(field => EntityModel.fieldOf(field)),
-            EntityModel.items(column.getOrNull(7)).map(variant => EntityModel.caseOf(variant)),
-            column.getOrNull(8) == true,
+            new EntityProperty(EntityModel.classOf(column[0]), EntityModel.text(column[1])),
+            EntityModel.text(column[2]),
+            EntityModel.typeOf(column[3]),
+            column[4] == true,
+            column[5] == true,
+            EntityModel.items(column[6]).map(field => EntityModel.fieldOf(field)),
+            EntityModel.items(column[7]).map(variant => EntityModel.caseOf(variant)),
+            column[8] == true,
         );
     }
 
@@ -271,9 +253,9 @@ internal final class EntityModel
         const field = EntityModel.items(item);
 
         return new ColumnField(
-            EntityModel.text(field.getOrNull(0)),
-            new EntityProperty(EntityModel.classOf(field.getOrNull(1)), EntityModel.text(field.getOrNull(2))),
-            EntityModel.typeOf(field.getOrNull(3)),
+            EntityModel.text(field[0]),
+            new EntityProperty(EntityModel.classOf(field[1]), EntityModel.text(field[2])),
+            EntityModel.typeOf(field[3]),
         );
     }
 
@@ -282,9 +264,9 @@ internal final class EntityModel
         const variant = EntityModel.items(item);
 
         return new ColumnCase(
-            EntityModel.text(variant.getOrNull(0)),
-            EntityModel.typeOf(variant.getOrNull(1)),
-            EntityModel.items(variant.getOrNull(2)).map(field => EntityModel.fieldOf(field)),
+            EntityModel.text(variant[0]),
+            EntityModel.typeOf(variant[1]),
+            EntityModel.items(variant[2]).map(field => EntityModel.fieldOf(field)),
         );
     }
 

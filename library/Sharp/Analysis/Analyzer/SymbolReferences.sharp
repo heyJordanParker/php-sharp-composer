@@ -21,8 +21,7 @@ public class SymbolReferences
 
     public int maps => this.summary.maps;
 
-    public List<SymbolReference> referencesTo(string|MemberIdentifier target) =>
-        this.multipleReferencesTo([target]).firstOrNull() ?? [];
+    public List<SymbolReference> referencesTo(string|MemberIdentifier target) => this.multipleReferencesTo([target])[0];
 
     public List<List<SymbolReference>> multipleReferencesTo(List<string|MemberIdentifier> targets)
     {
@@ -49,7 +48,7 @@ public class SymbolReferences
                 );
             const keys = missing.keys();
             for (let index = 0; index < keys.count(); index++) {
-                this.to[keys[index]] = found.getOrNull(index) ?? [];
+                this.to[keys[index]] = found[index];
             }
         }
 
@@ -57,7 +56,7 @@ public class SymbolReferences
     }
 
     public List<SymbolReference> referencesFrom(string|MemberIdentifier|ReferenceOrigin source) =>
-        this.multipleReferencesFrom([source]).firstOrNull() ?? [];
+        this.multipleReferencesFrom([source])[0];
 
     public List<List<SymbolReference>> multipleReferencesFrom(List<string|MemberIdentifier|ReferenceOrigin> sources)
     {
@@ -87,7 +86,7 @@ public class SymbolReferences
                 );
             const keys = missing.keys();
             for (let index = 0; index < keys.count(); index++) {
-                this.from[keys[index]] = found.getOrNull(index) ?? [];
+                this.from[keys[index]] = found[index];
             }
         }
 

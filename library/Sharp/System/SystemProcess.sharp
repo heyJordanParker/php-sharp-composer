@@ -42,11 +42,7 @@ public effect class SystemProcess : Process
             at = colon + 1 + length;
         }
 
-        return new ProcessResult(
-            global.intval(global.substr(answer, 1, end - 1)),
-            outputs.getOrNull(0) ?? "",
-            outputs.getOrNull(1) ?? "",
-        );
+        return new ProcessResult(global.intval(global.substr(answer, 1, end - 1)), outputs[0], outputs[1]);
     }
 
     public override ChildProcess start(string program, List<string> arguments = [])

@@ -21,7 +21,7 @@ internal final class SchemaWriter
                 (SchemaOperation operation) => operation.kind == OperationKind.AlterColumn
                 || operation.kind == OperationKind.AddForeignKey
                 || operation.kind == OperationKind.DropForeignKey
-                || (operation.kind == OperationKind.AddColumn && operation.column().computedSql != null),
+                || (operation.kind == OperationKind.AddColumn && operation.columns[0].computedSql != null),
             );
 
     private async void write(SchemaOperation operation)
@@ -35,7 +35,7 @@ internal final class SchemaWriter
         } else if (kind == OperationKind.RenameTable) {
             await this.database.execute(`ALTER TABLE ${table} RENAME TO ${this.quote(operation.newName)}`);
         } else if (kind == OperationKind.AddColumn) {
-            const column = operation.column();
+            const column = operation.columns[0];
             if (this.sqlite() && column.computedSql != null) {
                 // SQLite adds no stored computed column to a table, so the table is made again with it.
                 await this.rebuild(operation.table, (TableShape shape) => shape.columns.add(
@@ -100,7 +100,7 @@ internal final class SchemaWriter
 
     private async void alterColumn(SchemaOperation operation)
     {
-        const column = operation.column();
+        const column = operation.columns[0];
         const table = this.quote(operation.table);
         if (this.sqlite()) {
             await this.rebuild(operation.table, (TableShape shape) => shape.alter(column, this.typeSql(column)));

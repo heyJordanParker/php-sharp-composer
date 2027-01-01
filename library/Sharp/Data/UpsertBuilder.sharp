@@ -87,15 +87,14 @@ public final class UpsertBuilder<T : Object>
             const stored = EntityCodec.cellsOf(own, row, dialect);
             for (let position = 0; position < own.columns.count(); position++) {
                 const column = own.columns[position];
-                const cells = stored.getOrNull(position) ?? [];
-                const key = cells.firstOrNull();
-                const unwritten = model.generated && column.isKey && (key == null || key == 0);
+                const unwritten =
+                    model.generated && column.isKey && (stored[position][0] == null || stored[position][0] == 0);
                 if (unwritten || column.computedSql != null) {
                     continue;
                 }
-                const held = column.heldNames(cells);
+                const held = column.heldNames(stored[position]);
                 names = [...names, ...held];
-                given = [...given, ...column.heldCells(cells)];
+                given = [...given, ...column.heldCells(stored[position])];
                 for (const name of column.columnNames()) {
                     if (!held.contains(name)) {
                         unheld.add([column.name, name]);
@@ -113,21 +112,15 @@ public final class UpsertBuilder<T : Object>
         const limit = dialect == Dialect.Sqlite ? 32766 : 65535;
         const keys = this.keys(model, dialect);
         for (const [shape, entries] of shaped.groupBy(entry => entry[0])) {
-            const lead = entries.firstOrNull();
-            if (lead == null) {
-                continue;
-            }
-            const names = lead[1];
+            const names = entries[0][1];
             const given = entries.map(entry => entry[2]);
             const writer = new QueryWriter(dialect, this.database, this.ignored, qualifyRows: true);
-            const conflict = this.conflict(model, writer, names, lead[3], keys);
+            const conflict = this.conflict(model, writer, names, entries[0][3], keys);
             const tail = conflict.clause;
             const counted = dialect == Dialect.MySql && conflict.changes;
             const size = counted && conflict.moves ? 1 : global.intdiv(limit - tail.values.count(), names.count());
-            if (size < 1) {
-                throw new InvalidOperationException("Upsert: one row holds more cells than a statement takes.");
-            }
-            for (const part of given.chunked(size)) {
+            for (let first = 0; first < given.count(); first += size) {
+                const part = given.slice(first, global.min(first + size, given.count()));
                 const marks = `(${names.map(name => "?").join(", ")})`;
                 const insert = `INSERT INTO ${model.table} (${shape}) VALUES ${part.map(row => marks).join(", ")}`;
                 const statement = new Clause(`${insert}${tail.sql}`, [...part.flatMap(row => row), ...tail.values]);
@@ -154,7 +147,7 @@ public final class UpsertBuilder<T : Object>
         for (const row of rows) {
             const columns = selects.isEmpty() ? keys.map(key => `? AS ${key}`) : keys.map(key => "?");
             selects.add(`SELECT ${columns.join(", ")}`);
-            bound = [...bound, ...keys.map(key => row.getOrNull(names.indexOf(key) ?? 0))];
+            bound = [...bound, ...keys.map(key => row[names.indexOf(key) ?? 0])];
         }
         const same = keys.map(key => `${table}.${key} = given.${key}`).join(" AND ");
         const sql = `SELECT COUNT(*) FROM (${selects.join(" UNION ALL ")}) AS given JOIN ${table} ON ${same}`;
@@ -212,8 +205,7 @@ public final class UpsertBuilder<T : Object>
             );
         }
         const same = keys.map(name => `${model.table}.${name} <=> excluded.${name}`).join(" AND ");
-        const lead = keys.firstOrNull() ?? "";
-        written.add(`${lead} = IF(${same}, ${model.table}.${lead}, (SELECT 1 UNION SELECT 2))`);
+        written.add(`${keys[0]} = IF(${same}, ${model.table}.${keys[0]}, (SELECT 1 UNION SELECT 2))`);
         const read = columns.filter(name => global.str_contains(condition, `${model.table}.${name}`));
         for (const name of [...columns.filter(name => !read.contains(name)), ...read]) {
             const value = assignments.get(name) ?? new Clause(name);

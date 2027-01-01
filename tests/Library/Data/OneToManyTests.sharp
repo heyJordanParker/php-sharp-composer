@@ -91,7 +91,7 @@ public synchronized final class OneToManyTests
             const added =
                 await database.insertAll([Shelves.volume("Dune", shelf), Shelves.volume("Emma", shelf)]).returning();
             Expect.that(added.map(volume => volume.title) == ["Dune", "Emma"]);
-            const first = Expect.require(added.getOrNull(0));
+            const first = added[0];
             Expect.that(first.id > 0);
 
             const updated =

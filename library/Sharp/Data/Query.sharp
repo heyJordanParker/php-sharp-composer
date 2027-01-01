@@ -179,11 +179,7 @@ internal final class Query
     {
         List<string> keys = [];
         for (let index = 0; index < this.orders.count(); index++) {
-            keys.add(
-                `${writer.write(this.orders[index], model, root)}${this.descending.getOrNull(index) == true
-                    ? " DESC"
-                    : ""}`,
-            );
+            keys.add(`${writer.write(this.orders[index], model, root)}${this.descending[index] ? " DESC" : ""}`);
         }
 
         return keys;

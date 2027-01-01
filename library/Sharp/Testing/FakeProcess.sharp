@@ -36,7 +36,7 @@ public class FakeProcess : Process
 
     public override async void waitForSignal(PosixSignal signal)
     {
-        if (this.signals.getOrNull(this.delivered) != signal) {
+        if (this.delivered >= this.signals.count() || this.signals[this.delivered] != signal) {
             throw new InvalidOperationException("FakeProcess.waitForSignal: no such signal is left to deliver");
         }
         this.delivered += 1;
@@ -48,10 +48,9 @@ public class FakeProcess : Process
         if (answered >= this.results.count()) {
             throw new InvalidOperationException(`FakeProcess.run: no result is left for ${program}`);
         }
-        const result = this.results[answered];
         this.ran.add([program, ...arguments]);
 
-        return result;
+        return this.results[answered];
     }
 
     public override ChildProcess start(string program, List<string> arguments = []) =>

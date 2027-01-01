@@ -15,9 +15,6 @@ public effect abstract class Random
     public string newGuid()
     {
         List<int> bytes = this.nextBytes(16).toList();
-        if (bytes.count() < 16) {
-            throw new InvalidOperationException("Random.newGuid: `nextBytes` gave fewer than 16 bytes");
-        }
         bytes[6] = (bytes[6] & 0x0f) | 0x40;
         bytes[8] = (bytes[8] & 0x3f) | 0x80;
         const hex = global.bin2hex(bytes.toBytes().data);
