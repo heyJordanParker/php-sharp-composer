@@ -8,11 +8,6 @@ internal final class TransactionScope
         internal bool reads { get; } = false,
     ) {}
 
-    internal List<TransactionParticipant> participants {
-        get;
-        private set;
-    } = [];
-
     internal bool committed { get; set; } = false;
 
     internal bool rolledBack { get; set; } = false;
@@ -28,9 +23,23 @@ internal final class TransactionScope
     /// The failure that ended the transaction in the database, though `body` caught it.
     internal Throwable? lost { get; set; } = null;
 
-    internal void join(TransactionParticipant participant)
+    /// The rows written so far, by table and key, for the transaction interceptors.
+    internal Map<string, RowChange<Object>> changes { get; set; } = [:];
+
+    /// Adds the change of one statement to what the transaction did to that row before.
+    internal void record(string row, RowChange<Object> change)
     {
-        this.participants.add(participant);
-        participant.joined();
+        const earlier = this.changes.get(row);
+        if (earlier == null) {
+            this.changes.set(row, change);
+        } else if (change.kind == ChangeKind.Delete && earlier.kind == ChangeKind.Insert) {
+            this.changes.remove(row);
+        } else {
+            const kind =
+                change.kind == ChangeKind.Delete
+                    ? ChangeKind.Delete
+                    : earlier.kind == ChangeKind.Insert ? ChangeKind.Insert : ChangeKind.Update;
+            this.changes.set(row, new RowChange<Object>(kind, earlier.before, change.after));
+        }
     }
 }

@@ -16,5 +16,5 @@ public class Label
     internal late string name { get; set; }
 
     [UsingEntity(typeof(PostLabel))]
-    internal late List<Post> posts { get; set; }
+    internal late List<Post> posts { get; }
 }

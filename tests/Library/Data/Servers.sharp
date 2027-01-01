@@ -2,11 +2,18 @@ namespace Sharp.Tests.Data;
 
 import Sharp.Data.Database;
 import Sharp.Data.SystemMySqlDatabase;
+import Sharp.Data.SystemPostgresDatabase;
 
 // The database servers the environment names as `connection|user|password`, which tests run on beside SQLite.
 public class Servers
 {
     public static string part(string? named, int index) => (named ?? "||").split("|")[index];
+
+    // The column of a key the database numbers.
+    public static string key(Database database) =>
+        database is SystemMySqlDatabase
+            ? "int AUTO_INCREMENT PRIMARY KEY"
+            : database is SystemPostgresDatabase ? "serial PRIMARY KEY" : "INTEGER PRIMARY KEY";
 
     // Puts another connection on the schema `isolate` made for this name.
     public static async void join(Database database, string name)

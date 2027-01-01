@@ -49,7 +49,7 @@ internal struct ColumnDefinition
         const bare = type.isNullable() ? type.nonNullable() : type;
         const named = bare.enumBackingType() ?? bare;
         const kind =
-            DbContext.isHashed(named)
+            EntityCodec.isHashed(named)
                 ? ColumnKind.Text
                 : named == typeof(int)
                     ? ColumnKind.Integer

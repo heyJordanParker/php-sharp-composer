@@ -13,7 +13,7 @@ internal final class QueryWriter
 
     internal QueryWriter(
         internal Dialect dialect { get; },
-        private DbContext context,
+        private Database database,
         private List<Object> ignored = [],
         private bool qualifyRows = false,
     ) {}
@@ -54,10 +54,10 @@ internal final class QueryWriter
         // A filter of the class that names a table holds for each class of the table.
         const declared =
             model.root.name() == model.type.name()
-                ? this.context.filtersOf(model.type, this.ignored)
+                ? this.database.filtersOf(model.type, this.ignored)
                 : [
-                    ...this.context.filtersOf(model.root, this.ignored),
-                    ...this.context.filtersOf(model.type, this.ignored),
+                    ...this.database.filtersOf(model.root, this.ignored),
+                    ...this.database.filtersOf(model.type, this.ignored),
                 ];
         List<string> conditions = declared.map(filter => `(${this.write(filter, model, root)})`);
         const tag = model.tagColumn;
@@ -83,7 +83,7 @@ internal final class QueryWriter
             return flag ? 1 : 0;
         }
         if (value is Instant instant) {
-            return DbContext.instantText(instant, this.dialect);
+            return EntityCodec.instantText(instant, this.dialect);
         }
 
         return Internal.storedValue(value);
@@ -198,7 +198,7 @@ internal final class QueryWriter
     {
         const name = this.read(template, ";");
         const alias = this.read(template, ";");
-        const model = this.context.modelNamed(global.str_replace("\\", ".", name), template.model);
+        const model = template.model.named(global.str_replace("\\", ".", name));
         this.rows.set(alias, model);
 
         return this.filters(model, alias).map(filter => ` AND ${filter}`).join("");
@@ -231,7 +231,7 @@ internal final class QueryWriter
             const what = column == null ? "no column" : column.isJson ? "stored as JSON" : "stored in several columns";
 
             throw new ArgumentException(
-                `\`${DbContext.shortName(model.type)}.${property.name}\` is ${what}, so a query can't ${read == "o"
+                `\`${EntityCodec.shortName(model.type)}.${property.name}\` is ${what}, so a query can't ${read == "o"
                     ? "order by it"
                     : "read it"}.`,
             );
@@ -256,17 +256,17 @@ internal final class QueryWriter
         const type =
             list?.target
             ?? single?.target
-            ?? throw new ArgumentException(`\`${DbContext.shortName(owner.type)}.${property.name}\` is no relation.`);
-        const target = this.context.modelOf(type);
+            ?? throw new ArgumentException(`\`${EntityCodec.shortName(owner.type)}.${property.name}\` is no relation.`);
+        const target = EntityModel.mappingOf(type);
         this.rows.set(alias, target);
         string join = "";
         if (list != null && list.through != null) {
-            const link = this.context.linkOf(owner, list, target);
+            const link = owner.linkOf(list, target);
             const row = `${alias}t`;
             const met = this.filters(link.through, row).map(filter => ` AND ${filter}`).join("");
             join = `EXISTS (SELECT 1 FROM ${link.through.table} AS ${row} WHERE ${row}.${link.other.foreignKey.name} = ${alias}.${target.key.name} AND ${row}.${link.own.foreignKey.name} = ${outer}${owner.key.name}${met})`;
         } else if (list != null) {
-            const inverse = this.context.inverseOf(owner, list, target);
+            const inverse = owner.inverseOf(list, target);
             join = `${alias}.${inverse.foreignKey.name} = ${outer}${owner.key.name}`;
         } else {
             join = `${alias}.${target.key.name} = ${outer}${single.foreignKey.name}`;
@@ -343,5 +343,103 @@ internal final class QueryWriter
         this.bound.add(inline == "" ? body : `(?${inline})${body}`);
 
         return `${text} REGEXP ?`;
+    }
+
+    /// The `SET` of each column that the targets name, by the column, with the values it binds.
+    internal Map<string, Clause> assignments(
+        string call,
+        EntityModel model,
+        List<QueryText> targets,
+        List<QueryText> values,
+    ) {
+        List<int> positions = [];
+        List<List<string>> paths = [];
+        for (let index = 0; index < targets.count(); index++) {
+            const path = global.explode("\u{1f}", targets[index].template(this.dialect));
+            paths.add(path);
+            positions.add(index);
+        }
+        Map<string, Clause> assignments = [:];
+        for (const [name, indexes] of positions.groupBy(index => paths[index][0])) {
+            const before = this.bound.count();
+            const column = model.columns.firstOrNull(candidate => candidate.name == name);
+            string expression = call == "upsert" ? `${model.table}.${name}` : name;
+            for (const index of indexes) {
+                const path = paths[index];
+                const value = values[index];
+                if (path.count() > 1) {
+                    expression = this.jsonSet(call, expression, path.slice(1), value, model);
+                } else if (column != null && column.columnNames().count() > 1) {
+                    const names = column.columnNames();
+                    const cells = EntityCodec.cellsOfColumn(column, this.captured(call, value), this.dialect);
+                    const held = column.heldNames(cells);
+                    for (let position = 0; position < names.count(); position++) {
+                        const bound = this.bound.count();
+                        if (!held.contains(names[position])) {
+                            const unheld =
+                                this.dialect == Dialect.Sqlite
+                                    ? QueryWriter.keptInCase(name, this.mark(cells[0]), names[position])
+                                    : "DEFAULT";
+                            assignments.set(names[position], new Clause(unheld, this.bound.slice(bound)));
+
+                            continue;
+                        }
+                        const mark = this.mark(cells[position]);
+                        assignments.set(names[position], new Clause(mark, this.bound.slice(bound)));
+                    }
+                    expression = "";
+                } else if (column != null && column.isJson && this.isCapture(value)) {
+                    const cells = EntityCodec.cellsOfColumn(column, this.captured(call, value), this.dialect);
+                    expression = this.mark(cells[0]);
+                } else {
+                    expression = this.write(value, model, model.table);
+                }
+            }
+            if (expression != "") {
+                assignments.set(name, new Clause(expression, this.bound.slice(before)));
+            }
+        }
+
+        return assignments;
+    }
+
+    /// SQLite's value for a column the written case doesn't hold, where the stored row's case is unknown: the column
+    /// keeps its value while the case stays, and is null when the case changes.
+    internal static string keptInCase(string tag, string written, string name) =>
+        `CASE WHEN ${tag} = ${written} THEN ${name} ELSE NULL END`;
+
+    private bool isCapture(QueryText value) => global.preg_match("/^\\x01v\\d+;$/", value.template(this.dialect)) == 1;
+
+    private Any? captured(string call, QueryText value)
+    {
+        const template = value.template(this.dialect);
+        if (template == "NULL") {
+            return null;
+        }
+        if (!this.isCapture(value)) {
+            throw new ArgumentException(
+                `Database.${call}: a column stored in several columns takes a value computed before the query.`,
+            );
+        }
+
+        return value.values[global.intval(global.substr(template, 2, -1))];
+    }
+
+    private string jsonSet(string call, string column, List<string> path, QueryText value, EntityModel model)
+    {
+        const isCapture = this.isCapture(value);
+        const written = isCapture ? this.json(this.captured(call, value)) : this.write(value, model, model.table);
+        if (this.dialect == Dialect.Postgres) {
+            const given = isCapture ? `${written}::jsonb` : `to_jsonb(${written})`;
+
+            return `jsonb_set(${column}, '{${path.join(",")}}', ${given})`;
+        }
+        if (this.dialect == Dialect.MySql) {
+            const given = isCapture ? `CAST(${written} AS JSON)` : written;
+
+            return `JSON_SET(${column}, '$.${path.join(".")}', ${given})`;
+        }
+
+        return `json_set(${column}, '$.${path.join(".")}', ${isCapture ? `json(${written})` : written})`;
     }
 }

@@ -1,0 +1,22 @@
+namespace Sharp.Tests.Data;
+
+import Sharp.Data.ForeignKey;
+import Sharp.Data.Key;
+import Sharp.Data.Table;
+
+[Table("volumes")]
+public class Volume
+{
+    [Key]
+    internal late int id {
+        get;
+        private set;
+    }
+
+    internal late string title { get; set; }
+
+    internal late int shelfId { get; set; }
+
+    [ForeignKey(nameof(Volume.shelfId))]
+    internal late Shelf shelf { get; set; }
+}

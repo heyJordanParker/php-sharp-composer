@@ -1,9 +1,0 @@
-namespace Sharp.Data;
-
-public enum EntityState
-{
-    case Added;
-    case Unchanged;
-    case Modified;
-    case Deleted;
-}

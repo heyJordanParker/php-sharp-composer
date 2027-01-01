@@ -1,5 +1,8 @@
 namespace Sharp.Testing;
 
+import Sharp.Data.DbModel;
+import Sharp.Data.DbStatementInterceptor;
+import Sharp.Data.DbTransactionInterceptor;
 import Sharp.Data.Notification;
 import Sharp.Data.PostgresDatabase;
 import Sharp.Time.Duration;
@@ -23,7 +26,13 @@ public class FakePostgresDatabase : PostgresDatabase
     public FakePostgresDatabase(
         List<List<Map<string, Any?>>> results = [],
         private List<Notification> notifications = [],
+        List<DbStatementInterceptor> statementInterceptors = [],
+        List<DbTransactionInterceptor> transactionInterceptors = [],
+        DbModel? model = null,
     ) {
+        this.statementInterceptors = statementInterceptors;
+        this.transactionInterceptors = transactionInterceptors;
+        this.dbModel = model;
         this.answers = new FakeAnswers("FakePostgresDatabase", results);
     }
 

@@ -16,5 +16,5 @@ public class Post
     internal late string title { get; set; }
 
     [UsingEntity(typeof(PostLabel))]
-    internal late List<Label> labels { get; set; }
+    internal late List<Label> labels { get; }
 }

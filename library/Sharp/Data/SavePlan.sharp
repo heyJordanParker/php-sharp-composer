@@ -1,8 +1,0 @@
-namespace Sharp.Data;
-
-internal final class SavePlan
-{
-    internal List<Step> steps { get; set; } = [];
-    internal Map<int, Step> inserts { get; set; } = [:];
-    internal Map<int, bool> visiting { get; set; } = [:];
-}

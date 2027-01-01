@@ -1,0 +1,55 @@
+namespace Sharp.Tests.Data;
+
+import Sharp.Data.Database;
+import Sharp.Data.DbStatement;
+import Sharp.Data.DbStatementInterceptor;
+import Sharp.Data.DbTransactionInterceptor;
+import Sharp.Data.TransactionChanges;
+
+// Trims each title before it is written, refuses an empty one, and notes what each statement and commit changed.
+internal class VolumeRules : DbStatementInterceptor, DbTransactionInterceptor
+{
+    internal List<string> statements {
+        get;
+        private set;
+    } = [];
+
+    internal List<string> commits {
+        get;
+        private set;
+    } = [];
+
+    internal void forget()
+    {
+        this.statements = [];
+        this.commits = [];
+    }
+
+    public override async void before(DbStatement statement)
+    {
+        for (const change of statement.changesOf<Volume>()) {
+            const written = change.after;
+            if (written == null) {
+                continue;
+            }
+            written.title = written.title.trim();
+            if (written.title == "") {
+                throw new InvalidOperationException("A volume needs a title.");
+            }
+        }
+    }
+
+    public override async void after(DbStatement statement, int affected)
+    {
+        for (const change of statement.changesOf<Volume>()) {
+            this.statements.add(`${change.before?.title ?? "-"}>${change.after?.title ?? "-"}`);
+        }
+    }
+
+    public async void committing(Database database, TransactionChanges changes)
+    {
+        for (const change of changes.entries<Volume>()) {
+            this.commits.add(`${change.before?.title ?? "-"}>${change.after?.title ?? "-"}`);
+        }
+    }
+}

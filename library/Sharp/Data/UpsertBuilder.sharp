@@ -1,18 +1,230 @@
 namespace Sharp.Data;
 
+/// The rows `upsert` adds, or changes where a row is there already. Nothing is written until `execute`.
 public final class UpsertBuilder<T : Object>
 {
-    internal UpsertUpdateBuilder<T>? update {
-        get;
-        private set;
-    } = null;
+    internal UpsertBuilder(
+        private Database database,
+        private Class<T> type,
+        private List<T> rows,
+        private List<QueryText> matched,
+        private UpsertUpdateBuilder<T>? update = null,
+        private List<Object> ignored = [],
+    ) {}
 
-    internal UpsertBuilder() {}
+    public UpsertBuilder<T> whenMatched(Function<UpsertUpdateBuilder<T>(UpsertUpdateBuilder<T>)> buildAction) =>
+        new UpsertBuilder<T>(
+            this.database,
+            this.type,
+            this.rows,
+            this.matched,
+            buildAction(new UpsertUpdateBuilder<T>()),
+            this.ignored,
+        );
 
-    public UpsertBuilder<T> whenMatched(Function<UpsertUpdateBuilder<T>(UpsertUpdateBuilder<T>)> buildAction)
+    public UpsertBuilder<T> ignoreQueryFilters<TFilter : Object>(List<TFilter> filters) =>
+        new UpsertBuilder<T>(this.database, this.type, this.rows, this.matched, this.update, [
+            ...this.ignored,
+            ...filters,
+        ]);
+
+    /// How many rows it added or changed.
+    public async int execute()
     {
-        this.update = buildAction(new UpsertUpdateBuilder<T>());
+        if (this.rows.isEmpty()) {
+            return 0;
+        }
+        this.database.checkWrites("upsert");
+        const statements = this.statements();
+        if (statements.count() == 1 && statements[0].hidden == null && !this.database.needsTransaction()) {
+            try {
+                return await statements[0].run(this.database);
+            } catch (Throwable failure) {
+                throw EntityCodec.refusal(EntityModel.mappingOf(this.type), failure);
+            }
+        }
 
-        return this;
+        return await this.database.transaction(() => this.each(statements));
+    }
+
+    private async int each(List<Upsert> statements)
+    {
+        const model = EntityModel.mappingOf(this.type);
+        const table = model.table;
+        const watched = this.database.watched();
+        int written = 0;
+        for (const statement of statements) {
+            const clause = statement.statement;
+            const seen = new DbStatement(ChangeKind.Upsert, table, clause.sql, clause.values);
+            if (watched) {
+                await this.database.before(seen);
+            }
+            int affected = 0;
+            try {
+                affected = await statement.run(this.database);
+            } catch (Throwable failure) {
+                throw EntityCodec.refusal(model, failure);
+            }
+            if (watched) {
+                await this.database.after(seen, affected);
+            }
+            written += affected;
+        }
+
+        return written;
+    }
+
+    private List<Upsert> statements()
+    {
+        const model = EntityModel.mappingOf(this.type);
+        const dialect = EntityCodec.dialect(this.database);
+        List<[string, List<string>, List<Any?>, List<[string, string]>]> shaped = [];
+        for (const row of this.rows) {
+            List<string> names = [];
+            List<Any?> given = [];
+            List<[string, string]> unheld = [];
+            const own = EntityModel.of(row, this.type);
+            const stored = EntityCodec.cellsOf(own, row, dialect);
+            for (let position = 0; position < own.columns.count(); position++) {
+                const column = own.columns[position];
+                const unwritten =
+                    model.generated && column.isKey && (stored[position][0] == null || stored[position][0] == 0);
+                if (unwritten || column.computedSql != null) {
+                    continue;
+                }
+                const held = column.heldNames(stored[position]);
+                names = [...names, ...held];
+                given = [...given, ...column.heldCells(stored[position])];
+                for (const name of column.columnNames()) {
+                    if (!held.contains(name)) {
+                        unheld.add([column.name, name]);
+                    }
+                }
+            }
+            const tag = own.tagColumn;
+            if (tag != null) {
+                names = [...names, tag];
+                given = [...given, own.tagName];
+            }
+            shaped.add([names.join(", "), names, given, unheld]);
+        }
+        List<Upsert> statements = [];
+        const limit = dialect == Dialect.Sqlite ? 32766 : 65535;
+        const keys = this.keys(model, dialect);
+        for (const [shape, entries] of shaped.groupBy(entry => entry[0])) {
+            const names = entries[0][1];
+            const given = entries.map(entry => entry[2]);
+            const writer = new QueryWriter(dialect, this.database, this.ignored, qualifyRows: true);
+            const conflict = this.conflict(model, writer, names, entries[0][3], keys);
+            const tail = conflict.clause;
+            const counted = dialect == Dialect.MySql && conflict.changes;
+            const size = counted && conflict.moves ? 1 : global.intdiv(limit - tail.values.count(), names.count());
+            for (let first = 0; first < given.count(); first += size) {
+                const part = given.slice(first, global.min(first + size, given.count()));
+                const marks = `(${names.map(name => "?").join(", ")})`;
+                const insert = `INSERT INTO ${model.table} (${shape}) VALUES ${part.map(row => marks).join(", ")}`;
+                const statement = new Clause(`${insert}${tail.sql}`, [...part.flatMap(row => row), ...tail.values]);
+                const hidden = counted ? this.hidden(model.table, names, keys, part, conflict.shown) : null;
+                statements.add(new Upsert(statement, counted ? part.count() : null, hidden));
+            }
+        }
+
+        return statements;
+    }
+
+    private List<string> keys(EntityModel model, Dialect dialect) =>
+        this.matched.isEmpty()
+            ? model.keys.flatMap(column => column.columnNames())
+            : this.matched.map(target => target.template(dialect));
+
+    private Clause? hidden(string table, List<string> names, List<string> keys, List<List<Any?>> rows, Clause shown)
+    {
+        if (shown.sql == "" || !keys.all(key => names.contains(key))) {
+            return null;
+        }
+        List<string> selects = [];
+        List<Any?> bound = [];
+        for (const row of rows) {
+            const columns = selects.isEmpty() ? keys.map(key => `? AS ${key}`) : keys.map(key => "?");
+            selects.add(`SELECT ${columns.join(", ")}`);
+            bound = [...bound, ...keys.map(key => row[names.indexOf(key) ?? 0])];
+        }
+        const same = keys.map(key => `${table}.${key} = given.${key}`).join(" AND ");
+        const sql = `SELECT COUNT(*) FROM (${selects.join(" UNION ALL ")}) AS given JOIN ${table} ON ${same}`;
+
+        return new Clause(`${sql} WHERE (${shown.sql}) IS NOT TRUE FOR SHARE`, [...bound, ...shown.values]);
+    }
+
+    private Conflict conflict(
+        EntityModel model,
+        QueryWriter writer,
+        List<string> names,
+        List<[string, string]> unheld,
+        List<string> keys,
+    ) {
+        const isMySql = writer.dialect == Dialect.MySql;
+        const isDoNothing = this.update?.isDoNothing ?? false;
+        const targets = this.update?.targets ?? [];
+        Map<string, Clause> assignments = [:];
+        if (!isDoNothing && !targets.isEmpty()) {
+            assignments = writer.assignments("upsert", model, targets, this.update?.values ?? []);
+        } else if (!isDoNothing) {
+            const primary = model.keys.flatMap(column => column.columnNames());
+            for (const name of names) {
+                if (!keys.contains(name) && !primary.contains(name)) {
+                    assignments.set(name, new Clause(`excluded.${name}`));
+                }
+            }
+            for (const [tag, name] of unheld) {
+                const value =
+                    writer.dialect == Dialect.Sqlite ? QueryWriter.keptInCase(tag, `excluded.${tag}`, name) : "DEFAULT";
+                assignments.set(name, new Clause(value));
+            }
+        }
+        const filtered = new QueryWriter(writer.dialect, this.database, this.ignored, qualifyRows: true);
+        const condition = filtered.filters(model, model.table).join(" AND ");
+        const columns = assignments.keys();
+        List<string> written = [];
+        List<Any?> bound = [];
+        if (!isMySql) {
+            const on = ` ON CONFLICT (${keys.join(", ")})`;
+            if (assignments.isEmpty()) {
+                return new Conflict(new Clause(`${on} DO NOTHING`), shown: new Clause(""));
+            }
+            for (const name of columns) {
+                const value = assignments.get(name) ?? new Clause(name);
+                written.add(`${name} = ${value.sql}`);
+                bound = [...bound, ...value.values];
+            }
+
+            const where = condition == "" ? "" : ` WHERE ${condition}`;
+
+            return new Conflict(
+                new Clause(`${on} DO UPDATE SET ${written.join(", ")}${where}`, [...bound, ...filtered.values()]),
+                shown: new Clause(""),
+            );
+        }
+        const same = keys.map(name => `${model.table}.${name} <=> excluded.${name}`).join(" AND ");
+        written.add(`${keys[0]} = IF(${same}, ${model.table}.${keys[0]}, (SELECT 1 UNION SELECT 2))`);
+        const read = columns.filter(name => global.str_contains(condition, `${model.table}.${name}`));
+        for (const name of [...columns.filter(name => !read.contains(name)), ...read]) {
+            const value = assignments.get(name) ?? new Clause(name);
+            if (condition == "") {
+                written.add(`${name} = ${value.sql}`);
+                bound = [...bound, ...value.values];
+                continue;
+            }
+            // MySQL takes `DEFAULT` alone in an assignment, and names the column inside an expression.
+            const given = value.sql == "DEFAULT" ? `DEFAULT(${name})` : value.sql;
+            written.add(`${name} = IF(${condition}, ${given}, ${model.table}.${name})`);
+            bound = [...bound, ...filtered.values(), ...value.values];
+        }
+
+        return new Conflict(
+            new Clause(` AS excluded ON DUPLICATE KEY UPDATE ${written.join(", ")}`, bound),
+            changes: !assignments.isEmpty(),
+            shown: new Clause(condition, filtered.values()),
+            moves: !read.isEmpty(),
+        );
     }
 }

@@ -1,0 +1,31 @@
+namespace Sharp.Tests.Data;
+
+import Sharp.Data.Database;
+
+// The tables of `Shelf` and `Volume`, and a row of each.
+internal class Shelves
+{
+    internal static async Shelf shelf(Database database)
+    {
+        const shelf = new Shelf();
+        shelf.name = "fiction";
+
+        return await database.insert(shelf).returningOne();
+    }
+
+    internal static Volume volume(string title, Shelf shelf)
+    {
+        const volume = new Volume();
+        volume.title = title;
+        volume.shelfId = shelf.id;
+
+        return volume;
+    }
+
+    internal static async void create(Database database)
+    {
+        const key = Servers.key(database);
+        await database.execute(`CREATE TABLE shelves (id ${key}, name text NOT NULL)`);
+        await database.execute(`CREATE TABLE volumes (id ${key}, title text NOT NULL, shelfId int NOT NULL)`);
+    }
+}

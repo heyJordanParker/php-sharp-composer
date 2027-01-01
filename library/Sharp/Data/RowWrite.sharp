@@ -1,0 +1,140 @@
+namespace Sharp.Data;
+
+/// One `UPDATE` or `DELETE` of an entity's rows, with the rows it changes where a caller or a rule reads them.
+internal final class RowWrite<T : Object>
+{
+    internal RowWrite(
+        private Database database,
+        private Class<T> type,
+        private EntityModel model,
+        private ChangeKind kind,
+        /// The rows it changes, as ` WHERE …`, or nothing for every row.
+        private Clause where,
+        /// The `SET` list of an update, read after the rules ran.
+        private Function<Clause()>? assigned = null,
+        /// The object `updateRow` writes.
+        private T? replacement = null,
+    ) {}
+
+    internal async int execute() => (await this.run(false))[0];
+
+    /// The rows it changed as the database holds them after it, and those a delete removed as they were.
+    internal async List<T> returning() => (await this.run(true))[1];
+
+    private async [int, List<T>] run(bool returns)
+    {
+        this.database.checkWrites(this.kind == ChangeKind.Update ? "update" : "delete");
+        // MySQL gives no row back from a write, so the rows are locked and read around it.
+        const emulates = returns && EntityCodec.dialect(this.database) == Dialect.MySql;
+        if (this.database.needsTransaction() || emulates) {
+            return await this.database.transaction(() => this.write(returns));
+        }
+
+        return await this.write(returns);
+    }
+
+    private async [int, List<T>] write(bool returns)
+    {
+        const dialect = EntityCodec.dialect(this.database);
+        const isMySql = dialect == Dialect.MySql;
+        const isUpdate = this.kind == ChangeKind.Update;
+        const watched = this.database.watched();
+        const names = this.model.columnNames().join(", ");
+        const table = this.model.table;
+        List<List<Any?>> before = [];
+        if (watched || (returns && isMySql)) {
+            const lock = dialect == Dialect.Sqlite ? "" : " FOR UPDATE";
+            const sql = `SELECT ${names} FROM ${table}${this.where.sql}${lock}`;
+            before = await this.database.rows(sql, this.where.values);
+        }
+        if (watched) {
+            const planned = this.statement();
+            await this.database.before(
+                new DbStatement(
+                    this.kind,
+                    table,
+                    planned.sql,
+                    planned.values,
+                    before.map(row => new RowChange<Object>(this.kind, this.read(row, dialect), this.replacement)),
+                ),
+            );
+        }
+        const statement = this.statement();
+        const reads = returns || watched;
+        List<List<Any?>> after = [];
+        int affected = 0;
+        try {
+            if (reads && !isMySql) {
+                after = await this.database.rows(`${statement.sql} RETURNING ${names}`, statement.values);
+                affected = after.count();
+            } else {
+                affected = await this.database.execute(statement.sql, statement.values);
+                if (reads && isUpdate) {
+                    const test = `SELECT ${names} FROM ${table} WHERE ${EntityCodec.keyTest(this.model)}`;
+                    for (const row of before) {
+                        after = [...after, ...(await this.database.rows(test, EntityCodec.keyIn(this.model, row)))];
+                    }
+                }
+            }
+        } catch (Throwable failure) {
+            throw EntityCodec.refusal(this.model, failure);
+        }
+        if (watched) {
+            await this.report(statement, before, after, affected, dialect);
+        }
+        const changed = isUpdate || !isMySql ? after : before;
+
+        return [affected, returns ? changed.map(row => this.read(row, dialect)) : []];
+    }
+
+    private async void report(
+        Clause statement,
+        List<List<Any?>> before,
+        List<List<Any?>> after,
+        int affected,
+        Dialect dialect,
+    ) {
+        List<RowChange<Object>> changes = [];
+        if (this.kind == ChangeKind.Update) {
+            Map<string, List<Any?>> earlier = [:];
+            for (const row of before) {
+                earlier.set(global.serialize(EntityCodec.keyIn(this.model, row)), row);
+            }
+            for (const row of after) {
+                const was = earlier.get(global.serialize(EntityCodec.keyIn(this.model, row)));
+                const change =
+                    new RowChange<Object>(
+                        this.kind,
+                        was == null ? null : this.read(was, dialect),
+                        this.read(row, dialect),
+                    );
+                this.database.record(this.model, row, change);
+                changes.add(change);
+            }
+        } else {
+            for (const row of before) {
+                const change = new RowChange<Object>(this.kind, this.read(row, dialect), null);
+                this.database.record(this.model, row, change);
+                changes.add(change);
+            }
+        }
+        await this.database.after(
+            new DbStatement(this.kind, this.model.table, statement.sql, statement.values, changes),
+            affected,
+        );
+    }
+
+    private Clause statement()
+    {
+        const table = this.model.table;
+        const assigned = this.assigned;
+        if (assigned == null) {
+            return new Clause(`DELETE FROM ${table}${this.where.sql}`, this.where.values);
+        }
+        const set = assigned();
+
+        return new Clause(`UPDATE ${table} SET ${set.sql}${this.where.sql}`, [...set.values, ...this.where.values]);
+    }
+
+    private T read(List<Any?> row, Dialect dialect) => EntityCodec.entityOf(this.model, this.type, row, dialect);
+}

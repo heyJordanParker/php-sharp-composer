@@ -12,7 +12,13 @@ public effect class SystemPostgresDatabase : PostgresDatabase, Disposable
         string? user = null,
         string? password = null,
         private List<DbConnectionInterceptor> interceptors = [],
+        List<DbStatementInterceptor> statementInterceptors = [],
+        List<DbTransactionInterceptor> transactionInterceptors = [],
+        DbModel? model = null,
     ) {
+        this.statementInterceptors = statementInterceptors;
+        this.transactionInterceptors = transactionInterceptors;
+        this.dbModel = model;
         this.database = new DriverConnection("postgres", connection, user, password);
     }
 

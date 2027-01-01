@@ -1,0 +1,241 @@
+namespace Sharp.Data;
+
+import Sharp.Internal;
+
+/// A read of the rows of `T`'s table. Each call gives a new query, and the calls that read run it.
+public final class TableQuery<T : Object>
+{
+    internal TableQuery(
+        private Database database,
+        private Class<T> type,
+        private Query query,
+    ) {}
+
+    public TableQuery<T> filter(Expression<Function<bool(T)>> predicate) =>
+        this.with(this.query.withFilter(predicate.text()));
+
+    public TableQuery<T> sortedBy<TValue>(Expression<Function<TValue(T)>> key) =>
+        this.with(this.query.withOrder(key.text(), false));
+
+    public TableQuery<T> sortedByDescending<TValue>(Expression<Function<TValue(T)>> key) =>
+        this.with(this.query.withOrder(key.text(), true));
+
+    public TableQuery<T> include<TRelation>(Expression<Function<TRelation(T)>> relation) =>
+        this.with(this.query.withInclude(relation.sqlite));
+
+    public TableQuery<T> take(int count) => this.with(this.query.withLimit(count));
+
+    public TableQuery<T> skip(int count) => this.with(this.query.withOffset(count));
+
+    public TableQuery<T> ignoreQueryFilters<TFilter : Object>(List<TFilter> filters) =>
+        this.with(this.query.withIgnored(filters));
+
+    public TableQuery<T> fromSql(string sql, List<Any?> parameters = [])
+    {
+        if (!this.query.isUntouched) {
+            throw new InvalidOperationException("TableQuery.fromSql: it comes before every other call of the query.");
+        }
+
+        return this.with(this.query.withSql(sql, parameters));
+    }
+
+    public async List<T> toList() => await this.load(this.query);
+
+    public async T first() => global.array_first(Internal.nonEmpty(await this.load(this.query.withLimit(1))));
+
+    public async T? firstOrNull()
+    {
+        const rows = await this.load(this.query.withLimit(1));
+
+        return rows.isEmpty() ? null : global.array_first(rows);
+    }
+
+    public async bool any()
+    {
+        const model = EntityModel.mappingOf(this.type);
+        const writer = this.writer();
+        const sql = this.query.firstRow().select("1 AS one", model, writer);
+
+        return !(await this.database.query(sql, writer.values())).isEmpty();
+    }
+
+    public async int count()
+    {
+        const model = EntityModel.mappingOf(this.type);
+        const writer = this.writer();
+        const sql = this.query.count(model, writer);
+        const total = await this.database.scalar(sql, writer.values());
+
+        return total is int rows ? rows : global.intval(total);
+    }
+
+    public async Page<T> page(int index, int size)
+    {
+        if (index < 1) {
+            throw new ArgumentException(`TableQuery.page: the index is ${index}, and it counts from 1`);
+        }
+        if (size < 1) {
+            throw new ArgumentException(`TableQuery.page: the size is ${size}, and it must be 1 or more`);
+        }
+
+        return new Page<T>(await this.load(this.query.withPage(index, size)), index, size, await this.count());
+    }
+
+    private TableQuery<T> with(Query query) => new TableQuery<T>(this.database, this.type, query);
+
+    private QueryWriter writer() =>
+        new QueryWriter(EntityCodec.dialect(this.database), this.database, this.query.ignored);
+
+    private async List<T> load(Query query)
+    {
+        const model = EntityModel.mappingOf(this.type);
+        const writer = this.writer();
+        if (!query.includes.isEmpty()) {
+            return await this.loadIncluding(model, query, writer);
+        }
+        const sql = query.select(model.columnNames().join(", "), model, writer);
+        const rows = await this.database.rows(sql, writer.values());
+
+        return rows.map(row => EntityCodec.entityOf(model, this.type, row, writer.dialect));
+    }
+
+    private async List<T> loadIncluding(EntityModel model, Query query, QueryWriter writer)
+    {
+        List<IncludeJoin> joins = [];
+        for (let position = 0; position < query.includes.count(); position++) {
+            joins.add(this.joinOf(model, query.includes[position], position));
+        }
+        const sql = query.selectJoined(model, joins, writer);
+
+        return this.included(model, joins, await this.database.rows(sql, writer.values()), writer.dialect);
+    }
+
+    private List<T> included(EntityModel model, List<IncludeJoin> joins, List<List<Any?>> rows, Dialect dialect)
+    {
+        // A row holds the parent's columns, then each join's, each in the order of its model's `columnNames()`.
+        const names = model.columnNames();
+        const keyedAt =
+            model.keys.flatMap(column => column.columnNames()).map(name => this.placeOf(model, names, name));
+        List<int> starts = [];
+        List<int> widths = [];
+        List<int> present = [];
+        int start = names.count();
+        for (const join of joins) {
+            const own = join.target.columnNames();
+            starts.add(start);
+            widths.add(own.count());
+            present.add(start + this.placeOf(join.target, own, join.target.key.name));
+            start += own.count();
+        }
+        List<T> loaded = [];
+        List<string> identities = [];
+        Map<string, T> parents = [:];
+        // The rows of one result are one object each, however many rows name them.
+        Map<string, Object> children = [:];
+        Map<string, List<Object>> lists = [:];
+        // Two lists of one query give each item of one a row for each item of the other.
+        Map<string, bool> listed = [:];
+        for (const row of rows) {
+            // The cells as the database gave them name the parent within this result, and serialize takes any bytes.
+            const identity = global.serialize(keyedAt.map(at => row[at]));
+            const seen = parents.get(identity);
+            const parent = seen ?? EntityCodec.entityOf(model, this.type, row, dialect);
+            if (seen == null) {
+                parents.set(identity, parent);
+                identities.add(identity);
+                loaded.add(parent);
+            }
+            for (let position = 0; position < joins.count(); position++) {
+                const join = joins[position];
+                Object? child = null;
+                string named = "";
+                if (row[present[position]] != null) {
+                    named = `${join.target.table}#${global.serialize(row[present[position]])}`;
+                    child = children.get(named) ?? EntityCodec.entityOf(
+                        join.target,
+                        join.target.type,
+                        row.slice(starts[position], starts[position] + widths[position]),
+                        dialect,
+                    );
+                    children.set(named, child);
+                }
+                if (join.isList) {
+                    const list = `${position}#${identity}`;
+                    const item = `${list}#${named}`;
+                    if (child != null && !listed.has(item)) {
+                        listed.set(item, true);
+                        lists.set(list, [...(lists.get(list) ?? []), child]);
+                    }
+                } else if (child != null || join.isNullable) {
+                    join.property.fill(parent, child);
+                }
+            }
+        }
+        for (let index = 0; index < loaded.count(); index++) {
+            for (let position = 0; position < joins.count(); position++) {
+                if (joins[position].isList) {
+                    const items = lists.get(`${position}#${identities[index]}`) ?? [];
+                    joins[position].property.fill(loaded[index], items);
+                }
+            }
+        }
+
+        return loaded;
+    }
+
+    private IncludeJoin joinOf(EntityModel model, string name, int position)
+    {
+        const prefix = `i${position}_`;
+        const alias = `j${position}`;
+        const list = model.lists.firstOrNull(candidate => candidate.property.name == name);
+        if (list != null) {
+            const target = EntityModel.mappingOf(list.target);
+            if (list.through != null) {
+                const link = model.linkOf(list, target);
+
+                return new IncludeJoin(
+                    list.property,
+                    false,
+                    target,
+                    true,
+                    prefix,
+                    alias,
+                    `${alias}.${prefix}${target.key.name} = ${alias}t.${prefix}other`,
+                    link,
+                    model.key.name,
+                );
+            }
+            const inverse = model.inverseOf(list, target);
+
+            return new IncludeJoin(
+                list.property,
+                false,
+                target,
+                true,
+                prefix,
+                alias,
+                `${alias}.${prefix}${inverse.foreignKey.name} = u.${model.key.name}`,
+            );
+        }
+        const relation =
+            model.relations.firstOrNull(candidate => candidate.property.name == name) ?? throw new ArgumentException(
+                `${EntityCodec.shortName(model.type)}.${name} is no relation.`,
+            );
+        const target = EntityModel.mappingOf(relation.target);
+
+        return new IncludeJoin(
+            relation.property,
+            relation.isNullable,
+            target,
+            false,
+            prefix,
+            alias,
+            `${alias}.${prefix}${target.key.name} = u.${relation.foreignKey.name}`,
+        );
+    }
+
+    private int placeOf(EntityModel model, List<string> names, string name) =>
+        names.indexOf(name) ?? throw new InvalidOperationException(
+            `${EntityCodec.shortName(model.type)}: the table ${model.table} has no column ${name}.`,
+        );
+}

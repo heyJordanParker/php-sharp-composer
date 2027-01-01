@@ -22,7 +22,7 @@ public final class UpsertUpdateBuilder<T : Object>
         Expression<Function<TValue(T, T)>> value,
     ) {
         if (this.isDoNothing) {
-            throw new InvalidOperationException("DbSet.executeUpsert: one whenMatched sets columns or does nothing.");
+            throw new InvalidOperationException("Database.upsert: one whenMatched sets columns or does nothing.");
         }
         this.targets.add(property.text());
         this.values.add(value.text());
@@ -33,7 +33,7 @@ public final class UpsertUpdateBuilder<T : Object>
     public UpsertUpdateBuilder<T> doNothing()
     {
         if (!this.targets.isEmpty()) {
-            throw new InvalidOperationException("DbSet.executeUpsert: one whenMatched sets columns or does nothing.");
+            throw new InvalidOperationException("Database.upsert: one whenMatched sets columns or does nothing.");
         }
         this.isDoNothing = true;
 

@@ -10,6 +10,12 @@ internal final class QueryText
         private List<string> decimals,
     ) {}
 
+    /// A value computed before the query, as a lambda captures it.
+    internal static QueryText of(Any? value) =>
+        value == null
+            ? new QueryText("NULL", "NULL", "NULL", [], [])
+            : new QueryText("\u{1}v0;", "\u{1}v0;", "\u{1}v0;", [value], []);
+
     internal string template(Dialect dialect)
     {
         if (dialect == Dialect.Sqlite && !this.decimals.isEmpty()) {

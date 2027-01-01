@@ -4,35 +4,6 @@ import Sharp.Encoding.JsonValue;
 
 internal static class ModelSchema
 {
-    internal static List<Class<Object>> entities(List<Class<Object>> contexts)
-    {
-        List<Class<Object>> found = [];
-        for (const context of contexts) {
-            for (const property of context.properties()) {
-                const declared = property.type;
-                const bare = declared.isNullable() ? declared.nonNullable() : declared;
-                if (bare.genericDefinition() != typeof(DbSet)) {
-                    continue;
-                }
-                const element = bare.typeArguments().firstOrNull(any => true);
-                if (element is Class<Object> entity && !found.any(known => known.name() == entity.name())) {
-                    found.add(entity);
-                }
-            }
-        }
-
-        // The entities that link a many to many list have tables, whether or not a set names them.
-        for (const entity of found) {
-            for (const through of EntityModel.mappingOf(entity).joins()) {
-                if (!found.any(known => known.name() == through.name())) {
-                    found.add(through);
-                }
-            }
-        }
-
-        return found;
-    }
-
     internal static List<ModelTable> of(List<Class<Object>> entities)
     {
         List<ModelTable> tables = [];
@@ -139,7 +110,7 @@ internal static class ModelSchema
         }
         List<SchemaOperation> indexes = [];
         for (const index of model.indexes) {
-            const names = index.properties().map(property => DbContext.columnOf(model, property));
+            const names = index.properties().map(property => EntityCodec.columnOf(model, property));
             indexes.add(
                 new SchemaOperation(
                     OperationKind.CreateIndex,

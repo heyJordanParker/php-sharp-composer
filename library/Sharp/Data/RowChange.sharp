@@ -1,0 +1,16 @@
+namespace Sharp.Data;
+
+/// One row a write changes: what the database held before it, and what it holds after it.
+public struct RowChange<T>
+{
+    public RowChange(
+        public ChangeKind kind { get; },
+        public T? before { get; },
+        public T? after { get; },
+    ) {}
+
+    internal static List<RowChange<T>> of(List<RowChange<Object>> changes) =>
+        changes.filter(change => (change.after ?? change.before) is T).map(
+            change => new RowChange<T>(change.kind, change.before as T, change.after as T),
+        );
+}

@@ -1,7 +1,5 @@
 namespace Sharp.Data;
 
-import ReflectionClass;
-
 internal final class EntityModel
 {
     private static Map<string, EntityModel> built = [:];
@@ -15,8 +13,6 @@ internal final class EntityModel
         internal List<EntityList> lists { get; },
         /// The row function the build wrote, as `Class::method`.
         private string read,
-        /// Whether the row an object was read from still says, at a later save, what the object held then.
-        internal bool keepsRow { get; },
         /// The column that names a row's class, in a table that a family of classes shares.
         internal string? tagColumn { get; },
         /// The name this class's own rows have there, or null for a class no row is read as.
@@ -46,7 +42,7 @@ internal final class EntityModel
     internal Class<Object> rowClass(Any? written) =>
         this.rowClasses.get(written as string ?? "") ?? throw new FormatException(
             `The table ${this.table} holds a row whose ${this.tagColumn ?? ""} is ${written as string
-     ?? "null"}, which no class of ${DbContext.shortName(this.type)} has.`,
+     ?? "null"}, which no class of ${EntityCodec.shortName(this.type)} has.`,
         );
 
     /// The row of `variant` that stands in the row `row` of this class.
@@ -75,10 +71,6 @@ internal final class EntityModel
             "A row function made no object.",
         );
 
-    /// An object of the class as its constructor makes it, for a row that links two others. The build refuses a class
-    /// between whose constructor requires a parameter.
-    internal Object blank() => new ReflectionClass(this.type).newInstance();
-
     /// The relation that points at a row of the table of `model`.
     internal EntityRelation referenceTo(EntityModel model) =>
         this.relations.firstOrNull(
@@ -92,6 +84,51 @@ internal final class EntityModel
     internal bool generated => this.keys.count() == 1;
 
     internal List<Index> indexes => this.type.attributes<Index>();
+
+    /// The model a write of `row` takes: its own class's in a table that a family of classes shares, or else `type`'s.
+    internal static EntityModel of(Object row, Class<Object> type)
+    {
+        const model = EntityModel.mappingOf(type);
+
+        return model.tagColumn == null ? model : EntityModel.mappingOf(Class.of(row));
+    }
+
+    internal EntityLink linkOf(EntityList list, EntityModel target)
+    {
+        const through =
+            EntityModel.mappingOf(
+                list.through ?? throw new InvalidOperationException(`${list.property.name} has no rows between.`),
+            );
+
+        return new EntityLink(through, through.referenceTo(this), through.referenceTo(target));
+    }
+
+    internal EntityRelation inverseOf(EntityList list, EntityModel target) =>
+        target.relations.firstOrNull(
+            candidate => candidate.property.name == list.inverse,
+        ) ?? throw new ArgumentException(
+            `${EntityCodec.shortName(this.type)}.${list.property.name}: [InverseProperty] names ${EntityCodec.shortName(target.type)}.${list.inverse
+                ?? ""}, which is no relation.`,
+        );
+
+    /// The model of the class `name`, which this class's relations and lists reach.
+    internal EntityModel named(string name)
+    {
+        List<EntityModel> reached = [this];
+        for (int index = 0; index < reached.count(); index++) {
+            const model = reached[index];
+            if (model.type.name() == name) {
+                return model;
+            }
+            for (const target of model.targets()) {
+                if (!reached.any(known => known.type == target)) {
+                    reached.add(EntityModel.mappingOf(target));
+                }
+            }
+        }
+
+        throw new FormatException(`a query lambda's SQL names ${name}, which no relation reaches`);
+    }
 
     /// The model of an entity, from what the build wrote into its class: its table, then a list for each column, each
     /// relation and each list of related entities, then the property no column holds, or null. The class writes plain
@@ -111,7 +148,7 @@ internal final class EntityModel
             const unstored = EntityModel.items(mapping[4]);
 
             throw new ArgumentException(
-                `\`${DbContext.shortName(type)}.${EntityModel.text(unstored[0])}\` is a \`${EntityModel.text(
+                `\`${EntityCodec.shortName(type)}.${EntityModel.text(unstored[0])}\` is a \`${EntityModel.text(
                     unstored[1],
                 )}\`, which no column holds. Store it as JSON: [ToJson].`,
             );
@@ -146,8 +183,8 @@ internal final class EntityModel
         string? tagColumn = null;
         string? tagName = null;
         Class<Object> root = type;
-        if (mapping[6] != null) {
-            const family = EntityModel.items(mapping[6]);
+        if (mapping[5] != null) {
+            const family = EntityModel.items(mapping[5]);
             tagColumn = EntityModel.text(family[0]);
             tagName = family[1] as string;
             root = EntityModel.classOf(family[2]);
@@ -184,7 +221,6 @@ internal final class EntityModel
                 relations,
                 lists,
                 global.sprintf("%s::__sharpRow", written),
-                mapping[5] == true,
                 tagColumn,
                 tagName,
                 root,
@@ -245,29 +281,6 @@ internal final class EntityModel
 
     private static Class<Any?> typeOf(Any? value) =>
         value as Class<Any?> ?? throw new InvalidOperationException("An entity's mapping holds no type here.");
-
-    internal int positionOf(EntityColumn column)
-    {
-        int position = 0;
-        while (this.columns[position].name != column.name) {
-            position++;
-        }
-
-        return position;
-    }
-
-    /// The places of the columns the database computes.
-    internal List<int> computedPositions()
-    {
-        List<int> positions = [];
-        for (let position = 0; position < this.columns.count(); position++) {
-            if (this.columns[position].computedSql != null) {
-                positions.add(position);
-            }
-        }
-
-        return positions;
-    }
 
     internal List<string> columnNames()
     {

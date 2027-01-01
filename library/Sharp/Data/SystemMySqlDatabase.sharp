@@ -11,7 +11,13 @@ public effect class SystemMySqlDatabase : Database, Disposable
         string? user = null,
         string? password = null,
         private List<DbConnectionInterceptor> interceptors = [],
+        List<DbStatementInterceptor> statementInterceptors = [],
+        List<DbTransactionInterceptor> transactionInterceptors = [],
+        DbModel? model = null,
     ) {
+        this.statementInterceptors = statementInterceptors;
+        this.transactionInterceptors = transactionInterceptors;
+        this.dbModel = model;
         this.database = new DriverConnection("mysql", connection, user, password);
     }
 
@@ -50,7 +56,7 @@ public effect class SystemMySqlDatabase : Database, Disposable
         return await this.inTurn(this.database.execute(sql, parameters));
     }
 
-    internal override async int upsert(string sql, List<Any?> parameters)
+    internal override async int upsertRows(string sql, List<Any?> parameters)
     {
         this.checkWrites("execute");
 

@@ -14,10 +14,10 @@ public final class MigrationsScaffolder
     public async ExitCode add(
         string name,
         string stamp,
-        List<Class<Object>> contexts,
+        List<Class<Object>> entities,
         Function<void(MigrationBuilder)>? snapshot = null,
     ) {
-        const model = ModelSchema.of(ModelSchema.entities(contexts));
+        const model = ModelSchema.of(entities);
         const known = snapshot == null ? [] : ModelSchema.read(snapshot);
         const up = MigrationChanges.between(known, model);
         if (up.isEmpty()) {

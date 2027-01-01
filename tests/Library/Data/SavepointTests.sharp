@@ -2,7 +2,6 @@ namespace Sharp.Tests.Data;
 
 import Sharp.Async;
 import Sharp.Data.Database;
-import Sharp.Data.DbContext;
 import Sharp.Data.SaveChangesError;
 import Sharp.Data.SystemMySqlDatabase;
 import Sharp.Data.SystemPostgresDatabase;
@@ -82,46 +81,19 @@ public synchronized final class SavepointTests
     }
 
     [Test]
-    public async void aCaughtDuplicateSaveKeepsTheTransaction()
+    public async void aCaughtDuplicateInsertKeepsTheTransaction()
     {
-        for (const database of await this.databases("saved_duplicate")) {
-            const data = new DbContext(database);
-            const item = SavepointTests.item("a");
-
+        for (const database of await this.databases("inserted_duplicate")) {
             await database.transaction(async () => {
-                await SavepointTests.insert(database, "a");
-                data.set<SavedItem>().add(item);
+                await database.insert(SavepointTests.item("a")).execute();
                 try {
-                    await data.saveChanges();
+                    await database.insert(SavepointTests.item("a")).execute();
                 } catch (SaveChangesError duplicate) {
                 }
-                item.code = "b";
-                await data.saveChanges();
+                await database.insert(SavepointTests.item("b")).execute();
             });
 
             Expect.that(await SavepointTests.codes(database) == ["a", "b"]);
-        }
-    }
-
-    [Test]
-    public async void aSaveASavepointRolledBackIsSavedAgain()
-    {
-        for (const database of await this.databases("saved_again")) {
-            const data = new DbContext(database);
-
-            await database.transaction(async () => {
-                data.set<SavedItem>().add(SavepointTests.item("a"));
-                try {
-                    await database.transaction(async () => {
-                        await data.saveChanges();
-                        throw new InvalidOperationException("no");
-                    });
-                } catch (InvalidOperationException refused) {
-                }
-                await data.saveChanges();
-            });
-
-            Expect.that(await SavepointTests.codes(database) == ["a"]);
         }
     }
 
@@ -137,31 +109,6 @@ public synchronized final class SavepointTests
             });
 
             Expect.that(await SavepointTests.codes(database) == ["a", "b"]);
-        }
-    }
-
-    [Test]
-    public async void aRolledBackSavepointLeavesNoChangeForTheCommit()
-    {
-        for (const database of await this.databases("changes")) {
-            const seen = new SeenChanges();
-            const data = new DbContext(database, [seen]);
-
-            await database.transaction(async () => {
-                data.set<SavedItem>().add(SavepointTests.item("a"));
-                await data.saveChanges();
-                try {
-                    await database.transaction(async () => {
-                        data.set<SavedItem>().add(SavepointTests.item("c"));
-                        await data.saveChanges();
-                        throw new InvalidOperationException("no");
-                    });
-                } catch (InvalidOperationException refused) {
-                }
-            });
-
-            Expect.that(seen.codes == ["a"]);
-            Expect.that(await SavepointTests.codes(database) == ["a"]);
         }
     }
 

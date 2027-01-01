@@ -1,9 +1,0 @@
-namespace Sharp.Data;
-
-internal final class Bind
-{
-    internal Bind(
-        internal int index { get; },
-        internal Step source { get; },
-    ) {}
-}

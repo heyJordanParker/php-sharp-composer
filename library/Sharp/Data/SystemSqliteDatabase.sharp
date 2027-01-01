@@ -6,8 +6,15 @@ public effect class SystemSqliteDatabase : Database, Disposable
 {
     private DriverConnection database;
 
-    public SystemSqliteDatabase(string path)
-    {
+    public SystemSqliteDatabase(
+        string path,
+        List<DbStatementInterceptor> statementInterceptors = [],
+        List<DbTransactionInterceptor> transactionInterceptors = [],
+        DbModel? model = null,
+    ) {
+        this.statementInterceptors = statementInterceptors;
+        this.transactionInterceptors = transactionInterceptors;
+        this.dbModel = model;
         this.database = new DriverConnection("sqlite", path, null, null);
     }
 

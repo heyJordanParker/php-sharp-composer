@@ -1,0 +1,15 @@
+namespace Sharp.Data;
+
+/// A statement that writes rows of an entity, as the interceptors see it. An upsert names no row.
+public struct DbStatement
+{
+    public DbStatement(
+        public ChangeKind kind { get; },
+        public string table { get; },
+        public string sql { get; },
+        public List<Any?> parameters { get; },
+        public List<RowChange<Object>> changes { get; } = [],
+    ) {}
+
+    public List<RowChange<T>> changesOf<T : Object>() => RowChange<T>.of(this.changes);
+}

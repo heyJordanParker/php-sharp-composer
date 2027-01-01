@@ -1,11 +1,11 @@
 namespace Sharp.Data;
 
+/// Each row a transaction changed, once: its values before the transaction and at its end.
 public final class TransactionChanges
 {
     internal TransactionChanges(
-        private List<TrackedEntry> changes,
-        private DbContext context,
+        private List<RowChange<Object>> changes,
     ) {}
 
-    public List<EntityEntry<T>> entries<T : Object>() => DbContext.entriesOf<T>(this.changes, this.context);
+    public List<RowChange<T>> entries<T : Object>() => RowChange<T>.of(this.changes);
 }

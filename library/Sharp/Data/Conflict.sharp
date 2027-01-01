@@ -4,8 +4,8 @@ internal final class Conflict
 {
     internal Conflict(
         internal Clause clause { get; },
+        internal Clause shown { get; },
         internal bool changes { get; } = false,
-        internal Clause shown { get; } = new Clause(""),
         internal bool moves { get; } = false,
     ) {}
 }

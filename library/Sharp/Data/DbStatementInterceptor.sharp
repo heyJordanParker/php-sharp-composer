@@ -1,0 +1,12 @@
+namespace Sharp.Data;
+
+import Sharp.Async;
+
+/// A rule that runs around each statement that writes rows, inside its transaction. A throw refuses the write.
+public interface DbStatementInterceptor
+{
+    /// Runs before the statement. A row that `insert` or `updateRow` writes may still be changed here.
+    async void before(DbStatement statement) uses Database, Events, Clock {}
+
+    async void after(DbStatement statement, int affected) uses Database, Events, Clock {}
+}

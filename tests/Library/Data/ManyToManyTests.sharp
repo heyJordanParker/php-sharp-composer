@@ -1,7 +1,6 @@
 namespace Sharp.Tests.Data;
 
 import Sharp.Data.Database;
-import Sharp.Data.DbContext;
 import Sharp.Data.SystemMySqlDatabase;
 import Sharp.Data.SystemPostgresDatabase;
 import Sharp.Data.SystemSqliteDatabase;
@@ -40,30 +39,22 @@ public synchronized final class ManyToManyTests
     public async void aRolledBackSavepointTakesBackItsLinks()
     {
         for (const database of await this.databases("many_savepoint")) {
-            const post = new Post();
-            post.title = "first";
-            post.labels = [ManyToManyTests.label("a")];
-            const data = new DbContext(database);
-
             await database.transaction(async () => {
-                data.set<Post>().add(post);
-                await data.saveChanges();
+                const post = await ManyToManyTests.post(database, "first");
+                await ManyToManyTests.label(database, post, "a");
                 try {
                     await database.transaction(async () => {
-                        post.labels = [ManyToManyTests.label("b")];
-                        await data.saveChanges();
+                        await ManyToManyTests.label(database, post, "b");
                         throw new InvalidOperationException("no");
                     });
                 } catch (InvalidOperationException refused) {
                 }
-                Expect.that(await data.saveChanges() == 0);
-                post.labels = [...post.labels, ManyToManyTests.label("c")];
-                await data.saveChanges();
+                await ManyToManyTests.label(database, post, "c");
             });
 
             const read =
-                (await new DbContext(database)
-                    .set<Post>()
+                (await database
+                    .from<Post>()
                     .include(p => p.labels)
                     .toList())[0];
             Expect.that(read.labels.map(label => label.name) == ["a", "c"]);
@@ -74,42 +65,71 @@ public synchronized final class ManyToManyTests
     public async void aManyToManyListLoads()
     {
         for (const database of await this.databases("many_to_many")) {
-            const post = new Post();
-            post.title = "first";
-            post.labels = [ManyToManyTests.label("a"), ManyToManyTests.label("b")];
-            const data = new DbContext(database);
-            data.set<Post>().add(post);
-            await data.saveChanges();
+            const post = await ManyToManyTests.post(database, "first");
+            const first = await ManyToManyTests.label(database, post, "a");
+            await ManyToManyTests.label(database, post, "b");
 
-            const writer = new DbContext(database);
-            const written = (await writer.set<Post>().include(p => p.labels).toList())[0];
+            const written =
+                (await database
+                    .from<Post>()
+                    .include(p => p.labels)
+                    .toList())[0];
             Expect.that(written.labels.map(label => label.name) == ["a", "b"]);
-            written.labels = [...written.labels.filter(label => label.name != "a"), ManyToManyTests.label("c")];
-            Expect.that(await writer.saveChanges() == 3);
-            Expect.that(await writer.saveChanges() == 0);
+            await database
+                .delete<PostLabel>()
+                .filter(link => link.labelId == first.id)
+                .execute();
+            await ManyToManyTests.label(database, post, "c");
 
-            const reader = new DbContext(database);
-            const read = (await reader.set<Post>().include(p => p.labels).toList())[0];
+            const read =
+                (await database
+                    .from<Post>()
+                    .include(p => p.labels)
+                    .toList())[0];
             Expect.that(read.labels.map(label => label.name) == ["b", "c"]);
-            Expect.that(await reader.set<Label>().count() == 3);
-            Expect.that(await reader.set<Post>().filter(p => p.labels.any(label => label.name == "c")).count() == 1);
-            Expect.that(await reader.set<Post>().filter(p => p.labels.any(label => label.name == "a")).count() == 0);
+            Expect.that(await database.from<Label>().count() == 3);
+            Expect.that(
+                await database
+                    .from<Post>()
+                    .filter(p => p.labels.any(label => label.name == "c"))
+                    .count() == 1,
+            );
+            Expect.that(
+                await database
+                    .from<Post>()
+                    .filter(p => p.labels.any(label => label.name == "a"))
+                    .count() == 0,
+            );
 
             const labels =
-                await new DbContext(database)
-                    .set<Label>()
+                await database
+                    .from<Label>()
                     .include(label => label.posts)
                     .toList();
             Expect.that(labels.map(label => label.posts.count()) == [0, 1, 1]);
         }
     }
 
-    private static Label label(string name)
+    private static async Post post(Database database, string title)
+    {
+        const post = new Post();
+        post.title = title;
+
+        return await database.insert(post).returningOne();
+    }
+
+    // A new label of the post.
+    private static async Label label(Database database, Post post, string name)
     {
         const label = new Label();
         label.name = name;
+        const added = await database.insert(label).returningOne();
+        const link = new PostLabel();
+        link.postId = post.id;
+        link.labelId = added.id;
+        await database.insert(link).execute();
 
-        return label;
+        return added;
     }
 
     // Each database with empty tables, on a schema of its own on a server.

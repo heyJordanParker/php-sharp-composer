@@ -1,0 +1,71 @@
+namespace Sharp.Data;
+
+/// A delete of the rows that meet a condition, or of one row. Nothing is removed until `execute` or `returning`.
+public final class DeleteBuilder<T : Object>
+{
+    internal DeleteBuilder(
+        private Database database,
+        private Class<T> type,
+        private Query query,
+        private T? row = null,
+    ) {}
+
+    public DeleteBuilder<T> filter(Expression<Function<bool(T)>> predicate)
+    {
+        this.checkSetBased("filter");
+
+        return new DeleteBuilder<T>(this.database, this.type, this.query.withFilter(predicate.text()));
+    }
+
+    /// Removes the rows the SQL reads, which the other calls narrow.
+    public DeleteBuilder<T> fromSql(string sql, List<Any?> parameters = [])
+    {
+        this.checkSetBased("fromSql");
+        if (!this.query.isUntouched) {
+            throw new InvalidOperationException("DeleteBuilder.fromSql: it comes before every other call.");
+        }
+
+        return new DeleteBuilder<T>(this.database, this.type, this.query.withSql(sql, parameters));
+    }
+
+    public DeleteBuilder<T> ignoreQueryFilters<TFilter : Object>(List<TFilter> filters)
+    {
+        this.checkSetBased("ignoreQueryFilters");
+
+        return new DeleteBuilder<T>(this.database, this.type, this.query.withIgnored(filters));
+    }
+
+    public async int execute() => await this.write().execute();
+
+    /// The rows it removed.
+    public async List<T> returning() => await this.write().returning();
+
+    private void checkSetBased(string call)
+    {
+        if (this.row != null) {
+            throw new InvalidOperationException(`DeleteBuilder.${call}: deleteRow removes one row, found by its key.`);
+        }
+    }
+
+    private RowWrite<T> write()
+    {
+        const dialect = EntityCodec.dialect(this.database);
+        const row = this.row;
+        if (row != null) {
+            const model = EntityModel.of(row, this.type);
+
+            return new RowWrite<T>(
+                this.database,
+                this.type,
+                model,
+                ChangeKind.Delete,
+                new Clause(` WHERE ${EntityCodec.keyTest(model)}`, EntityCodec.keyCells(model, row, dialect)),
+            );
+        }
+        const model = EntityModel.mappingOf(this.type);
+        const writer = new QueryWriter(dialect, this.database, this.query.ignored);
+        const where = this.query.matching(model, writer);
+
+        return new RowWrite<T>(this.database, this.type, model, ChangeKind.Delete, new Clause(where, writer.values()));
+    }
+}

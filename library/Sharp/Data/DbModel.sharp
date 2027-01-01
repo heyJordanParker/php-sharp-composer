@@ -1,0 +1,8 @@
+namespace Sharp.Data;
+
+/// What the entity classes don't say of themselves, such as a global query filter. A driver takes one as `model:`, and
+/// one model serves every driver.
+public interface DbModel
+{
+    void onModelCreating(ModelBuilder model);
+}

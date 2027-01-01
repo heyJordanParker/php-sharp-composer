@@ -2,6 +2,7 @@ namespace Sharp.Data;
 
 import Sharp.Async;
 import Sharp.Internal;
+import Sharp.Internal.EntityType;
 import Sharp.TransactionLock;
 
 extern Internal.holdEmits uses none;
@@ -15,10 +16,97 @@ public effect abstract class Database
     public const int ATTEMPTS = 5;
 
     private DatabaseTurn? held = null;
+    private ModelBuilder? built = null;
+    /// The rules around each statement that writes rows, which a driver's constructor sets.
+    protected List<DbStatementInterceptor> statementInterceptors = [];
+    /// The rules before each commit of a transaction that changed rows.
+    protected List<DbTransactionInterceptor> transactionInterceptors = [];
+    /// What the classes don't say of themselves, which a driver's constructor sets.
+    protected DbModel? dbModel = null;
+
+    [EntityType]
+    public TableQuery<T> from<T : Object>() => new TableQuery<T>(this, typeof(T), new Query());
+
+    [EntityType]
+    public InsertBuilder<T> insert<T : Object>(T row) => new InsertBuilder<T>(this, typeof(T), [row]);
+
+    [EntityType]
+    public InsertBuilder<T> insertAll<T : Object>(List<T> rows) => new InsertBuilder<T>(this, typeof(T), rows);
+
+    [EntityType]
+    public UpdateBuilder<T> update<T : Object>() => new UpdateBuilder<T>(this, typeof(T), new Query());
+
+    [EntityType]
+    public UpdateBuilder<T> updateRow<T : Object>(T row) =>
+        new UpdateBuilder<T>(this, typeof(T), new Query(), row: row);
+
+    [EntityType]
+    public DeleteBuilder<T> delete<T : Object>() => new DeleteBuilder<T>(this, typeof(T), new Query());
+
+    [EntityType]
+    public DeleteBuilder<T> deleteRow<T : Object>(T row) =>
+        new DeleteBuilder<T>(this, typeof(T), new Query(), row: row);
+
+    [EntityType]
+    public UpsertBuilder<T> upsert<T : Object>(
+        List<T> source,
+        Function<UpsertMatchBuilder<T>(UpsertMatchBuilder<T>)>? buildMatch = null,
+    ) {
+        const matched = buildMatch == null ? null : buildMatch(new UpsertMatchBuilder<T>());
+
+        return new UpsertBuilder<T>(this, typeof(T), source, matched?.targets ?? []);
+    }
+
+    internal List<QueryText> filtersOf(Class<Any?> type, List<Object> ignored)
+    {
+        const filters = this.declared().filters.get(type.name()) ?? [];
+        const left = ignored.map(name => global.spl_object_id(name));
+
+        return filters.filter(filter => !left.contains(global.spl_object_id(filter.name))).map(filter => filter.text());
+    }
+
+    private ModelBuilder declared()
+    {
+        if (this.built is ModelBuilder kept) {
+            return kept;
+        }
+        const model = new ModelBuilder();
+        this.dbModel?.onModelCreating(model);
+        if (!model.readsLocals) {
+            this.built = model;
+        }
+
+        return model;
+    }
+
+    /// Whether an interceptor reads what a write changes.
+    internal bool watched() => !this.statementInterceptors.isEmpty() || !this.transactionInterceptors.isEmpty();
+
+    internal async void before(DbStatement statement)
+    {
+        for (const rule of this.statementInterceptors) {
+            await rule.before(statement);
+        }
+    }
+
+    internal async void after(DbStatement statement, int affected)
+    {
+        for (const rule of this.statementInterceptors) {
+            await rule.after(statement, affected);
+        }
+    }
+
+    /// Keeps the change to the row `cells` for the transaction interceptors.
+    internal void record(EntityModel model, List<Any?> cells, RowChange<Object> change)
+    {
+        if (Internal.scopeValue(this.scopeKey()) is TransactionScope scope) {
+            scope.record(`${model.table}#${global.serialize(EntityCodec.keyIn(model, cells))}`, change);
+        }
+    }
 
     public abstract async List<Map<string, Any?>> query(string sql, List<Any?> parameters = []);
 
-    /// The rows of `query`, each column by its place in the statement, as `DbContext` reads them.
+    /// The rows of `query`, each column by its place in the statement, as an entity reads them.
     internal virtual async List<List<Any?>> rows(string sql, List<Any?> parameters) =>
         (await this.query(sql, parameters)).map(row => row.values());
 
@@ -28,7 +116,7 @@ public effect abstract class Database
 
     public abstract async int execute(string sql, List<Any?> parameters = []);
 
-    internal virtual async int upsert(string sql, List<Any?> parameters) => await this.execute(sql, parameters);
+    internal virtual async int upsertRows(string sql, List<Any?> parameters) => await this.execute(sql, parameters);
 
     /// SQLite's one write lock already lasts to the end, so it takes none.
     internal virtual async bool takeLock(string key) => true;
@@ -91,9 +179,7 @@ public effect abstract class Database
         const number = scope.savepoints;
         const name = `sharp_sp_${number}`;
         await this.savepoint(name);
-        for (const participant of scope.participants) {
-            participant.savepointed(number);
-        }
+        const changes = scope.changes;
         const held = Internal.holdEmits();
         bool released = false;
         try {
@@ -101,9 +187,6 @@ public effect abstract class Database
             const result = await Internal.scoped(this.savepointKey(), new DatabaseTurn(), run);
             await this.releaseSavepoint(name);
             released = true;
-            for (const participant of scope.participants) {
-                participant.released(number);
-            }
             // The events join those the open transaction holds until it commits.
             await Internal.releaseEmits(held);
 
@@ -111,9 +194,7 @@ public effect abstract class Database
         } catch (Throwable failure) {
             if (!released) {
                 Internal.dropEmits(held);
-                for (const participant of scope.participants) {
-                    participant.rolledBackTo(number);
-                }
+                scope.changes = changes;
                 try {
                     await this.rollbackToSavepoint(name);
                     await this.releaseSavepoint(name);
@@ -170,14 +251,11 @@ public effect abstract class Database
         const held = Internal.holdEmits();
         const locks = new TransactionLock((string key) => this.takeLock(key));
         try {
-            const run = Internal.scoped("sharp.emits", held, Database.run<T>(body, scope));
+            const run = Internal.scoped("sharp.emits", held, this.run<T>(body, scope));
             const locked = Internal.scoped(TransactionLock.scopeName(this), locks, run);
             const result = await Internal.scoped(this.scopeKey(), scope, locked);
             await this.commit();
             scope.committed = true;
-            for (const participant of scope.participants) {
-                participant.committed();
-            }
             scope.emitted = new HeldDispatches(Internal.releaseEmits(held));
 
             return result;
@@ -186,9 +264,6 @@ public effect abstract class Database
                 if (!scope.committed) {
                     Internal.dropEmits(held);
                     await this.rollback();
-                    for (const participant of scope.participants) {
-                        participant.rolledBack();
-                    }
                     scope.rolledBack = true;
                 }
             } finally {
@@ -233,6 +308,10 @@ public effect abstract class Database
 
     internal bool inTransaction() => Internal.scopeValue(this.scopeKey()) != null;
 
+    /// Whether a write runs in a transaction of its own: a rule watches it, or a transaction is open, which a refused
+    /// write then leaves usable.
+    internal bool needsTransaction() => this.watched() || this.inTransaction();
+
     internal bool inReadTransaction() => Internal.scopeValue(this.scopeKey()) is TransactionScope scope && scope.reads;
 
     internal void checkWrites(string call)
@@ -244,21 +323,17 @@ public effect abstract class Database
         }
     }
 
-    internal void join(TransactionParticipant participant)
-    {
-        if (Internal.scopeValue(this.scopeKey()) is TransactionScope scope) {
-            scope.join(participant);
-        }
-    }
-
-    private static async T run<T>(Function<Async<T>() uses Database, Events, Clock> body, TransactionScope scope)
+    private async T run<T>(Function<Async<T>() uses Database, Events, Clock> body, TransactionScope scope)
     {
         const result = await body();
         if (scope.lost is Throwable lost) {
             throw lost;
         }
-        for (int index = 0; index < scope.participants.count(); index++) {
-            await scope.participants[index].committing();
+        if (!scope.changes.isEmpty()) {
+            const changes = new TransactionChanges(scope.changes.values());
+            for (const rule of this.transactionInterceptors) {
+                await rule.committing(this, changes);
+            }
         }
 
         return result;

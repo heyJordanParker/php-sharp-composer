@@ -1,3 +1,0 @@
-namespace Sharp.Data;
-
-public interface Interceptor {}

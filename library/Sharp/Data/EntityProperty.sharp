@@ -2,6 +2,8 @@ namespace Sharp.Data;
 
 import Sharp.Internal;
 
+extern Internal.fill uses none;
+
 /// A stored property of an entity, or of a struct or case in one, as the build names it.
 internal final class EntityProperty
 {

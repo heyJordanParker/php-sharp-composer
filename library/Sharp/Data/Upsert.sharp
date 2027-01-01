@@ -10,7 +10,7 @@ internal final class Upsert
 
     internal async int run(Database database)
     {
-        const written = await database.upsert(this.statement.sql, this.statement.values);
+        const written = await database.upsertRows(this.statement.sql, this.statement.values);
         const rows = this.rows;
         if (rows == null) {
             return written;

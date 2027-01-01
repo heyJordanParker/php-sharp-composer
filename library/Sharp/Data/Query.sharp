@@ -150,27 +150,7 @@ internal final class Query
         return `SELECT count(*) FROM (${this.select("1 AS one", model, writer)}) AS counted`;
     }
 
-    internal void checkUntouched(string call)
-    {
-        if (
-            !this.filters.isEmpty()
-            || !this.orders.isEmpty()
-            || !this.includes.isEmpty()
-            || this.limit != null
-            || this.offset != 0
-            || this.sql != null
-        ) {
-            throw new InvalidOperationException(`DbSet.${call}: it writes no query but the whole set.`);
-        }
-    }
-
-    internal void checkWritable(string call)
-    {
-        if (this.limit != null || this.offset != 0 || !this.includes.isEmpty()) {
-            throw new InvalidOperationException(`DbSet.${call}: it writes no query with take, skip or include.`);
-        }
-    }
-
+    /// The ` WHERE …` that picks the rows an update or a delete writes: those the query reads.
     internal string matching(EntityModel model, QueryWriter writer)
     {
         if (this.sql == null) {
@@ -205,6 +185,7 @@ internal final class Query
         return keys;
     }
 
+    /// The ` WHERE …` of the filters and the class's global filters, or nothing.
     private string where(EntityModel model, QueryWriter writer)
     {
         const conditions =

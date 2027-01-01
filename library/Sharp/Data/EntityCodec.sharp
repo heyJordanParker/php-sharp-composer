@@ -1,0 +1,319 @@
+namespace Sharp.Data;
+
+import Sharp.Encoding.Json;
+import Sharp.Internal;
+
+extern Internal.readProperty uses none;
+
+import Sharp.Security.Hashed;
+import Sharp.Time.Instant;
+import Throwable;
+
+/// Between the rows of a table and the objects of its entity.
+internal static class EntityCodec
+{
+    internal static Dialect dialect(Database database) =>
+        database is SystemMySqlDatabase
+            ? Dialect.MySql
+            : database is PostgresDatabase ? Dialect.Postgres : Dialect.Sqlite;
+
+    /// A new object of the row whose values stand in the order of `model.columnNames()`, more after them allowed.
+    internal static T entityOf<T : Object>(EntityModel model, Class<T> type, List<Any?> row, Dialect dialect)
+    {
+        if (model.isFamily) {
+            const rowClass = model.rowClass(row[model.width]);
+            if (rowClass.name() != model.type.name()) {
+                const variant = EntityModel.mappingOf(rowClass);
+
+                return EntityCodec.entityOf(variant, type, model.rowOf(variant, row), dialect);
+            }
+        }
+        const values = model.isPlain ? row : EntityCodec.valuesOf(model, row, dialect);
+
+        return model.make(values) as T ?? throw new InvalidOperationException(
+            "A row function made an object of another class.",
+        );
+    }
+
+    /// The value of each column of `model`, from a row's values.
+    private static List<Any?> valuesOf(EntityModel model, List<Any?> row, Dialect dialect)
+    {
+        List<Any?> values = [];
+        int at = 0;
+        for (const column of model.columns) {
+            if (column.isPlain) {
+                values.add(row[at]);
+            } else {
+                const names = column.columnNames();
+                Map<string, Any?> own = [:];
+                for (int index = 0; index < column.width; index++) {
+                    own.set(names[index], row[at + index]);
+                }
+                values.add(EntityCodec.readColumn(column, own, dialect));
+            }
+            at = at + column.width;
+        }
+
+        return values;
+    }
+
+    /// What each column of `entity`'s row holds, one list of cells for each column.
+    internal static List<List<Any?>> cellsOf(EntityModel model, Object entity, Dialect dialect)
+    {
+        List<List<Any?>> cells = [];
+        for (const column of model.columns) {
+            const relation = model.relationOf(column);
+            const value =
+                relation != null
+                    ? EntityCodec.keyOf(entity, relation)
+                    : column.property.isInitialized(entity) ? column.property.read(entity) : null;
+            cells.add(EntityCodec.cellsOfColumn(column, value, dialect));
+        }
+
+        return cells;
+    }
+
+    /// The key a relation's column holds: the related object's, or else the value of the foreign key's property.
+    private static Any? keyOf(Object entity, EntityRelation relation)
+    {
+        if (relation.property.isInitialized(entity) && relation.property.read(entity) is Object related) {
+            const target = EntityModel.mappingOf(relation.target);
+
+            return target.key.property.isInitialized(related) ? target.key.property.read(related) : null;
+        }
+
+        return relation.foreignKey.property.isInitialized(entity) ? relation.foreignKey.property.read(entity) : null;
+    }
+
+    /// The cells of `entity`'s key.
+    internal static List<Any?> keyCells(EntityModel model, Object entity, Dialect dialect) =>
+        model.keys.flatMap(column => EntityCodec.cellsOfColumn(
+            column,
+            column.property.isInitialized(entity) ? column.property.read(entity) : null,
+            dialect,
+        ));
+
+    /// The key's cells in a row the database gave, which names the row.
+    internal static List<Any?> keyIn(EntityModel model, List<Any?> row)
+    {
+        const names = model.columnNames();
+
+        return model.keys.flatMap(column => column.columnNames()).map(name => row[names.indexOf(name) ?? 0]);
+    }
+
+    internal static string keyTest(EntityModel model) =>
+        model
+            .keys
+            .flatMap(column => column.columnNames())
+            .map(name => `${name} = ?`)
+            .join(" AND ");
+
+    internal static List<Any?> cellsOfColumn(EntityColumn column, Any? value, Dialect dialect)
+    {
+        if (column.isJson) {
+            return [value == null ? null : Json.encode(value, escapeHtml: false)];
+        }
+        if (!column.cases.isEmpty()) {
+            return EntityCodec.cellsOfCase(column, value, dialect);
+        }
+        if (column.fields.isEmpty()) {
+            const bare = column.type.isNullable() ? column.type.nonNullable() : column.type;
+
+            return [EntityCodec.toCell(value, bare, dialect)];
+        }
+
+        const held = value is Object object ? object : null;
+
+        return column.fields.map(field => held == null
+            ? null
+            : EntityCodec.toCell(field.property.read(held), field.type, dialect));
+    }
+
+    private static List<Any?> cellsOfCase(EntityColumn column, Any? value, Dialect dialect)
+    {
+        const held = value is Object object ? object : null;
+        if (held == null) {
+            return column.columnNames().map(name => null);
+        }
+        const name = global.str_replace("\\", ".", global.get_class(held));
+        const variant =
+            column.cases.firstOrNull(candidate => candidate.type.name() == name) ?? throw new ArgumentException(
+                `${name} is no case of \`${column.property.name}\`.`,
+            );
+        List<Any?> cells = [variant.key];
+        for (const field of column.fields) {
+            const own = variant.fields.firstOrNull(candidate => candidate.name == field.name);
+            cells.add(own == null ? null : EntityCodec.toCell(own.property.read(held), own.type, dialect));
+        }
+
+        return cells;
+    }
+
+    private static Any? toCell(Any? value, Class<Any?> type, Dialect dialect)
+    {
+        if (value == null) {
+            return null;
+        }
+        if (value is bool flag) {
+            return flag ? 1 : 0;
+        }
+        if (value is Instant instant) {
+            return EntityCodec.instantText(instant, dialect);
+        }
+        if (value is Object hashed && EntityCodec.isHashed(type)) {
+            return Internal.readProperty(hashed, typeof(Hashed<string>), "hash");
+        }
+
+        return type.encode(value);
+    }
+
+    internal static Any? readColumn(EntityColumn column, Map<string, Any?> row, Dialect dialect)
+    {
+        const bare = column.type.isNullable() ? column.type.nonNullable() : column.type;
+        if (column.isJson) {
+            const text = row.get(column.name);
+
+            return text == null ? null : bare.parse(Internal.jsonDecode(global.strval(text))).unwrap();
+        }
+        if (!column.cases.isEmpty()) {
+            const key = row.get(column.name);
+            if (key == null) {
+                return null;
+            }
+            const variant =
+                column.cases.firstOrNull(candidate => candidate.key == key) ?? throw new FormatException(
+                    `no case of \`${column.property.name}\` has the key ${global.strval(key)}`,
+                );
+
+            return EntityCodec.structOf(variant.type, variant.fields, row);
+        }
+        if (column.fields.isEmpty()) {
+            return EntityCodec.fromCell(row.get(column.name), bare);
+        }
+        const empty = !column.fields.any(field => row.get(field.name) != null);
+
+        return empty && column.type.isNullable() ? null : EntityCodec.structOf(bare, column.fields, row);
+    }
+
+    private static Any? structOf(Class<Any?> type, List<ColumnField> fields, Map<string, Any?> row)
+    {
+        List<Any?> arguments = [];
+        for (const parameter of type.constructor()?.parameters() ?? []) {
+            const field = fields.firstOrNull(candidate => candidate.property.name == parameter.name);
+            if (field == null) {
+                arguments.add(null);
+
+                continue;
+            }
+            const declared = field.type;
+            arguments.add(EntityCodec.fromCell(
+                row.get(field.name),
+                declared.isNullable() ? declared.nonNullable() : declared,
+            ));
+        }
+
+        return type.createInstance(arguments);
+    }
+
+    private static Any? fromCell(Any? cell, Class<Any?> type)
+    {
+        if (cell == null) {
+            return null;
+        }
+        if (type == typeof(bool)) {
+            return cell is bool flag ? flag : cell is int number ? number != 0 : cell is string text && text == "1";
+        }
+        if (type == typeof(int) || type == typeof(float) || type == typeof(string)) {
+            return cell;
+        }
+        if (type == typeof(Instant)) {
+            return Instant.parse(cell is string text ? EntityCodec.isoOf(text) : "").unwrap();
+        }
+        if (EntityCodec.isHashed(type)) {
+            // The column holds the hash, which only the stored form reads without hashing it again.
+            return type.parse(Internal.jsonDecode(Json.encode(["hashed": cell]))).unwrap();
+        }
+
+        return type.parse(cell).unwrap();
+    }
+
+    internal static bool isHashed(Class<Any?> type) => type.name() == typeof(Hashed<string>).name();
+
+    internal static string instantText(Instant instant, Dialect dialect)
+    {
+        const iso = global.substr(instant.toString(), 0, 19);
+        const micros = global.sprintf("%06d", instant.nanosecond / 1000);
+
+        return dialect == Dialect.MySql
+            ? `${global.substr(iso, 0, 10)} ${global.substr(iso, 11)}.${micros}`
+            : `${iso}.${micros}Z`;
+    }
+
+    private static string isoOf(string text)
+    {
+        const spaced = global.preg_replace("/^(\\d{4}-\\d{2}-\\d{2}) /", "$1T", text) as string ?? text;
+        if (global.preg_match("/(Z|[+-]\\d{2}:\\d{2})$/", spaced) == 1) {
+            return spaced;
+        }
+
+        return global.preg_match("/[+-]\\d{2}$/", spaced) == 1 ? `${spaced}:00` : `${spaced}Z`;
+    }
+
+    internal static string columnOf(EntityModel model, string property) =>
+        model.columns.firstOrNull(column => column.property.name == property)?.name ?? property;
+
+    internal static string shortName(Class<Any?> type)
+    {
+        const name = type.name();
+
+        return global.substr(name, (global.strrpos(name, ".") as int ?? -1) + 1);
+    }
+
+    /// The failure a write throws: a `SaveChangesError` that says which unique index or foreign key it broke, or else
+    /// the driver's own, which `Database.transaction` reads to run the body again.
+    internal static Throwable refusal(EntityModel model, Throwable failure)
+    {
+        const name = EntityCodec.shortName(model.type);
+        const message = global.strtolower(failure.getMessage());
+        const isUnique = global.str_contains(message, "unique") || global.str_contains(message, "duplicate");
+        const isForeign = global.str_contains(message, "foreign key");
+        if (!isUnique && !isForeign) {
+            return failure;
+        }
+        if (isUnique) {
+            const indexed = model.indexes.filter(index => index.isUnique);
+            const index =
+                indexed.firstOrNull(candidate => candidate.properties().any(
+                    property => global.str_contains(message, property),
+                )) ?? indexed.firstOrNull(any => true);
+            if (index != null) {
+                const properties = index.properties();
+                const columns = properties.map(property => EntityCodec.columnOf(model, property)).join("_");
+                const written = properties.map(property => `\`${property}\``).join(" and ");
+
+                return new SaveChangesError(
+                    `Saving \`${name}\` broke the table's unique constraint \`ix_${model.table}_${columns}\`: another row has ${properties.count()
+                        == 1
+                            ? "this"
+                            : "these"} ${written}.`,
+                    failure,
+                );
+            }
+        }
+        if (isForeign) {
+            const relation =
+                model.relations.firstOrNull(candidate => global.str_contains(
+                    message,
+                    candidate.foreignKey.name,
+                )) ?? model.relations.firstOrNull(any => true);
+            if (relation != null) {
+                return new SaveChangesError(
+                    `Saving \`${name}\` broke the foreign key \`${model.table}_${relation.foreignKey.name}_foreign\`: no \`${EntityCodec.shortName(relation.target)}\` has this \`${relation.foreignKey.property.name}\`.`,
+                    failure,
+                );
+            }
+        }
+
+        return new SaveChangesError(`Saving \`${name}\` failed: ${failure.getMessage()}`, failure);
+    }
+}

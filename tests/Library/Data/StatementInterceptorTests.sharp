@@ -1,0 +1,152 @@
+namespace Sharp.Tests.Data;
+
+import Sharp.Data.Database;
+import Sharp.Data.SystemMySqlDatabase;
+import Sharp.Data.SystemPostgresDatabase;
+import Sharp.Data.SystemSqliteDatabase;
+import Sharp.System.Environment;
+import Sharp.System.SystemEnvironment;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+module : Sharp.Tests.Data
+{
+    singleton Environment = SystemEnvironment;
+    singleton VolumeRules = VolumeRules;
+    singleton SystemSqliteDatabase(VolumeRules rules) = new SystemSqliteDatabase(":memory:", [rules], [rules]);
+    singleton SystemPostgresDatabase(Environment environment, VolumeRules rules) = new SystemPostgresDatabase(
+        Servers.part(environment.variable("SHARP_TEST_POSTGRES"), 0),
+        Servers.part(environment.variable("SHARP_TEST_POSTGRES"), 1),
+        Servers.part(environment.variable("SHARP_TEST_POSTGRES"), 2),
+        statementInterceptors: [rules],
+        transactionInterceptors: [rules],
+    );
+    singleton SystemMySqlDatabase(Environment environment, VolumeRules rules) = new SystemMySqlDatabase(
+        Servers.part(environment.variable("SHARP_TEST_MYSQL"), 0),
+        Servers.part(environment.variable("SHARP_TEST_MYSQL"), 1),
+        Servers.part(environment.variable("SHARP_TEST_MYSQL"), 2),
+        statementInterceptors: [rules],
+        transactionInterceptors: [rules],
+    );
+}
+
+// Each runs on SQLite, and on PostgreSQL and MySQL where the environment names them.
+public synchronized final class StatementInterceptorTests
+{
+    public StatementInterceptorTests(
+        private Environment environment,
+        private SystemSqliteDatabase sqlite,
+        private SystemPostgresDatabase postgres,
+        private SystemMySqlDatabase mysql,
+        private VolumeRules rules,
+    ) {}
+
+    [Test]
+    public async void rulesSeeEachRowBeforeAndAfter()
+    {
+        const rules = this.rules;
+        for (const database of await this.databases("rules")) {
+            const shelf = await Shelves.shelf(database);
+            rules.forget();
+
+            const added = await database.insert(Shelves.volume(" Dune ", shelf)).returningOne();
+            Expect.that(added.title == "Dune");
+            await database
+                .update<Volume>()
+                .set(v => v.title, "Emma")
+                .filter(v => v.id == added.id)
+                .execute();
+            Expect.that(rules.statements == ["->Dune", "Dune>Emma"]);
+            Expect.that(rules.commits == ["->Dune", "Dune>Emma"]);
+
+            bool refused = false;
+            try {
+                await database.insert(Shelves.volume("  ", shelf)).execute();
+            } catch (InvalidOperationException empty) {
+                refused = true;
+            }
+            Expect.that(refused);
+            Expect.that(await database.from<Volume>().count() == 1);
+        }
+    }
+
+    [Test]
+    public async void aCommitSeesEachRowOnceAsTheTransactionChangedIt()
+    {
+        const rules = this.rules;
+        for (const database of await this.databases("coalesced")) {
+            const shelf = await Shelves.shelf(database);
+            const kept = await database.insert(Shelves.volume("Dune", shelf)).returningOne();
+            rules.forget();
+
+            await database.transaction(async () => {
+                await database
+                    .update<Volume>()
+                    .set(v => v.title, "Emma")
+                    .filter(v => v.id == kept.id)
+                    .execute();
+                await database
+                    .update<Volume>()
+                    .set(v => v.title, "Ulysses")
+                    .filter(v => v.id == kept.id)
+                    .execute();
+                const gone = await database.insert(Shelves.volume("Gone", shelf)).returningOne();
+                await database.deleteRow(gone).execute();
+                const made = await database.insert(Shelves.volume("Iliad", shelf)).returningOne();
+                await database
+                    .update<Volume>()
+                    .set(v => v.title, "Odyssey")
+                    .filter(v => v.id == made.id)
+                    .execute();
+            });
+
+            Expect.that(rules.commits == ["Dune>Ulysses", "->Odyssey"]);
+        }
+    }
+
+    [Test]
+    public async void aRolledBackSavepointLeavesNoChangeForTheCommit()
+    {
+        const rules = this.rules;
+        for (const database of await this.databases("rolled_back_change")) {
+            const shelf = await Shelves.shelf(database);
+            rules.forget();
+
+            await database.transaction(async () => {
+                await database.insert(Shelves.volume("Dune", shelf)).execute();
+                try {
+                    await database.transaction(async () => {
+                        await database.insert(Shelves.volume("Emma", shelf)).execute();
+                        throw new InvalidOperationException("no");
+                    });
+                } catch (InvalidOperationException refused) {
+                }
+            });
+
+            Expect.that(rules.commits == ["->Dune"]);
+            Expect.that(await database.from<Volume>().count() == 1);
+        }
+    }
+
+    // Each database with empty tables, on a schema of its own on a server.
+    private async List<Database> databases(string name)
+    {
+        List<Database> databases = [this.sqlite];
+        for (const table of ["volumes", "shelves"]) {
+            await this.sqlite.execute(`DROP TABLE IF EXISTS ${table}`);
+        }
+        await Shelves.create(this.sqlite);
+        if (this.environment.variable("SHARP_TEST_POSTGRES") != null) {
+            await Servers.isolate(this.postgres, name);
+            await Shelves.create(this.postgres);
+            databases.add(this.postgres);
+        }
+        if (this.environment.variable("SHARP_TEST_MYSQL") != null) {
+            await Servers.isolate(this.mysql, name);
+            await Shelves.create(this.mysql);
+            databases.add(this.mysql);
+        }
+
+        return databases;
+    }
+}

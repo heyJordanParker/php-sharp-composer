@@ -1,0 +1,20 @@
+namespace Sharp.Tests.Data;
+
+import Sharp.Data.InverseProperty;
+import Sharp.Data.Key;
+import Sharp.Data.Table;
+
+[Table("shelves")]
+public class Shelf
+{
+    [Key]
+    internal late int id {
+        get;
+        private set;
+    }
+
+    internal late string name { get; set; }
+
+    [InverseProperty(nameof(Volume.shelf))]
+    internal late List<Volume> volumes { get; }
+}

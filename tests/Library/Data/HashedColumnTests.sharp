@@ -1,7 +1,6 @@
 namespace Sharp.Tests.Data;
 
 import Sharp.Data.Database;
-import Sharp.Data.DbContext;
 import Sharp.Data.SystemMySqlDatabase;
 import Sharp.Data.SystemPostgresDatabase;
 import Sharp.Data.SystemSqliteDatabase;
@@ -49,11 +48,9 @@ public synchronized final class HashedColumnTests
         for (const database of await this.databases("saved_hash")) {
             const account = new Account();
             account.password = new Hashed<string>("secret");
-            const data = new DbContext(database);
-            data.set<Account>().add(account);
-            await data.saveChanges();
+            await database.insert(account).execute();
 
-            const read = await new DbContext(database).set<Account>().first();
+            const read = await database.from<Account>().first();
 
             Expect.that([read.password.verify("secret"), read.password.verify("wrong")] == [true, false]);
         }
@@ -67,7 +64,7 @@ public synchronized final class HashedColumnTests
                 await database.execute("INSERT INTO accounts (password) VALUES (?)", [hash]);
             }
 
-            const read = await new DbContext(database).set<Account>().toList();
+            const read = await database.from<Account>().toList();
 
             Expect.that(read.map(account => account.password.verify("secret")) == [true, true]);
             Expect.that(read.map(account => account.password.verify("wrong")) == [false, false]);

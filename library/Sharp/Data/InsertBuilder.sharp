@@ -1,0 +1,146 @@
+namespace Sharp.Data;
+
+/// The rows `insert` and `insertAll` add. Nothing is written until `execute`, `returning` or `returningOne`.
+public final class InsertBuilder<T : Object>
+{
+    internal InsertBuilder(
+        private Database database,
+        private Class<T> type,
+        private List<T> rows,
+    ) {}
+
+    public async int execute()
+    {
+        await this.write(false);
+
+        return this.rows.count();
+    }
+
+    /// The rows as the database holds them, each a new object with its key and computed columns.
+    public async List<T> returning() => await this.write(true);
+
+    public async T returningOne()
+    {
+        if (this.rows.count() != 1) {
+            throw new InvalidOperationException(
+                `InsertBuilder.returningOne: this inserts ${this.rows.count()} rows. Call returning.`,
+            );
+        }
+
+        return (await this.write(true))[0];
+    }
+
+    private async List<T> write(bool returns)
+    {
+        this.database.checkWrites("insert");
+        // Rows that are added together are added in one transaction.
+        if (this.rows.count() > 1 || this.database.needsTransaction()) {
+            return await this.database.transaction(() => this.each(returns));
+        }
+
+        return await this.each(returns);
+    }
+
+    private async List<T> each(bool returns)
+    {
+        List<T> added = [];
+        for (const row of this.rows) {
+            if (await this.add(row, returns) is T stored) {
+                added.add(stored);
+            }
+        }
+
+        return added;
+    }
+
+    private async T? add(T row, bool returns)
+    {
+        const dialect = EntityCodec.dialect(this.database);
+        const model = EntityModel.of(row, this.type);
+        const watched = this.database.watched();
+        if (watched) {
+            const planned = this.statement(model, row, dialect);
+            await this.database.before(new DbStatement(
+                ChangeKind.Insert,
+                model.table,
+                planned.sql,
+                planned.values,
+                [new RowChange<Object>(ChangeKind.Insert, null, row)],
+            ));
+        }
+        // A rule may have changed the row, so its values are read after the rule ran.
+        const statement = this.statement(model, row, dialect);
+        const reads = returns || watched;
+        const names = model.columnNames().join(", ");
+        List<Any?>? stored = null;
+        try {
+            if (reads && dialect != Dialect.MySql) {
+                stored = (await this.database.rows(`${statement.sql} RETURNING ${names}`, statement.values))[0];
+            } else {
+                await this.database.execute(statement.sql, statement.values);
+                if (reads) {
+                    const key =
+                        this.isKeyLeft(model, row, dialect)
+                            ? [await this.database.scalar("SELECT LAST_INSERT_ID()")]
+                            : EntityCodec.keyCells(model, row, dialect);
+                    const sql = `SELECT ${names} FROM ${model.table} WHERE ${EntityCodec.keyTest(model)}`;
+                    stored = (await this.database.rows(sql, key))[0];
+                }
+            }
+        } catch (Throwable failure) {
+            throw EntityCodec.refusal(model, failure);
+        }
+        if (stored is not List<Any?> cells) {
+            return null;
+        }
+        const added = EntityCodec.entityOf(model, this.type, cells, dialect);
+        if (watched) {
+            const change = new RowChange<Object>(ChangeKind.Insert, null, added);
+            this.database.record(model, cells, change);
+            await this.database.after(
+                new DbStatement(ChangeKind.Insert, model.table, statement.sql, statement.values, [change]),
+                1,
+            );
+        }
+
+        return added;
+    }
+
+    /// Whether the database numbers the row: its key is one column, and the row names no value for it.
+    private bool isKeyLeft(EntityModel model, Object row, Dialect dialect)
+    {
+        if (!model.generated) {
+            return false;
+        }
+        const cell = EntityCodec.keyCells(model, row, dialect)[0];
+
+        return cell == null || cell == 0;
+    }
+
+    private Clause statement(EntityModel model, Object row, Dialect dialect)
+    {
+        const cells = EntityCodec.cellsOf(model, row, dialect);
+        const numbered = this.isKeyLeft(model, row, dialect);
+        List<string> names = [];
+        List<Any?> values = [];
+        for (let position = 0; position < model.columns.count(); position++) {
+            const column = model.columns[position];
+            if (!(numbered && column.isKey) && column.computedSql == null) {
+                names = [...names, ...column.heldNames(cells[position])];
+                values = [...values, ...column.heldCells(cells[position])];
+            }
+        }
+        const tag = model.tagColumn;
+        if (tag != null) {
+            names.add(tag);
+            values.add(model.tagName);
+        }
+        // With no column to set, MySQL takes the empty lists and the others take `DEFAULT VALUES`.
+        const written =
+            names.isEmpty() && dialect != Dialect.MySql
+                ? "DEFAULT VALUES"
+                : `(${names.join(", ")}) VALUES (${names.map(name => "?").join(", ")})`;
+
+        return new Clause(`INSERT INTO ${model.table} ${written}`, values);
+    }
+}

@@ -2,7 +2,8 @@ namespace Sharp.Data;
 
 import Sharp.Async;
 
-public interface DbTransactionInterceptor : Interceptor
+public interface DbTransactionInterceptor
 {
-    async void transactionCommitting(DbContext context, TransactionChanges changes) uses Database, Events, Clock;
+    /// Runs once before a transaction that changed rows commits. A throw rolls it back.
+    async void committing(Database database, TransactionChanges changes) uses Database, Events, Clock;
 }

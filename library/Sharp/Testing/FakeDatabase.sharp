@@ -1,6 +1,9 @@
 namespace Sharp.Testing;
 
 import Sharp.Data.Database;
+import Sharp.Data.DbModel;
+import Sharp.Data.DbStatementInterceptor;
+import Sharp.Data.DbTransactionInterceptor;
 
 public class FakeDatabase : Database
 {
@@ -11,8 +14,15 @@ public class FakeDatabase : Database
 
     private FakeAnswers answers;
 
-    public FakeDatabase(List<List<Map<string, Any?>>> results = [])
-    {
+    public FakeDatabase(
+        List<List<Map<string, Any?>>> results = [],
+        List<DbStatementInterceptor> statementInterceptors = [],
+        List<DbTransactionInterceptor> transactionInterceptors = [],
+        DbModel? model = null,
+    ) {
+        this.statementInterceptors = statementInterceptors;
+        this.transactionInterceptors = transactionInterceptors;
+        this.dbModel = model;
         this.answers = new FakeAnswers("FakeDatabase", results);
     }
 
