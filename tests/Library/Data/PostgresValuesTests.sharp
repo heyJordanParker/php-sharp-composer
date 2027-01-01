@@ -1,0 +1,119 @@
+namespace Sharp.Tests.Data;
+
+import Sharp.Data.SystemPostgresDatabase;
+import Sharp.System.Environment;
+import Sharp.System.SystemEnvironment;
+import Sharp.Testing.Expect;
+import Sharp.Testing.Test;
+
+module : Sharp.Tests.Data
+{
+    singleton Environment = SystemEnvironment;
+    singleton SystemPostgresDatabase(Environment environment) = new SystemPostgresDatabase(
+        Servers.part(environment.variable("SHARP_TEST_POSTGRES"), 0),
+        Servers.part(environment.variable("SHARP_TEST_POSTGRES"), 1),
+        Servers.part(environment.variable("SHARP_TEST_POSTGRES"), 2),
+    );
+}
+
+// Each runs where the environment names a PostgreSQL server.
+public synchronized final class PostgresValuesTests
+{
+    public PostgresValuesTests(
+        private Environment environment,
+        private SystemPostgresDatabase postgres,
+    ) {}
+
+    [Test]
+    public async void aQuestionMarkInATextANameOrACommentIsNoPlaceholder()
+    {
+        if (this.environment.variable("SHARP_TEST_POSTGRES") != null) {
+            const statements =
+                [
+                    "SELECT $$a?$$",
+                    "SELECT $q$a?$q$",
+                    "SELECT $q$$$ it's a? $q$",
+                    "SELECT E'\\'a?'",
+                    "SELECT 'a?' /* it's ? /* nested ? */ ? */",
+                    "SELECT \"a?$$\" FROM (SELECT 'a?' AS \"a?$$\") AS named",
+                ];
+            const values = ["a?", "a?", "$$ it's a? ", "'a?", "a?", "a?"];
+            for (const [index, statement] of statements.entries()) {
+                Expect.that(await this.postgres.scalar(statement) == values[index]);
+            }
+            Expect.that(await this.postgres.scalar("SELECT ?::text || $$?$$ || ?::text", ["a", "b"]) == "a?b");
+        }
+    }
+
+    [Test]
+    public async void aValueIsTheTextPostgreSqlWritesOfIt()
+    {
+        if (this.environment.variable("SHARP_TEST_POSTGRES") != null) {
+            await Servers.isolate(this.postgres, "values");
+            await this.postgres.execute("CREATE TYPE mood AS ENUM ('sad', 'happy')");
+            await this.postgres.execute("CREATE TYPE pair AS (left_side int, right_side text)");
+            await this.postgres.execute("SET lc_monetary = 'C'");
+
+            const values =
+                [
+                    "interval": "3 days",
+                    "int4[]": "{5}",
+                    "inet": "10.0.0.1/8",
+                    "timetz": "12:34:56+02",
+                    "numeric": "-Infinity",
+                    "date": "0044-03-15 BC",
+                    "money": "$12.34",
+                    "int4range": "[1,5)",
+                    "nummultirange": "{[1.5,2.5],[4,5)}",
+                    "bit(3)": "101",
+                    "varbit": "10110",
+                    "point": "(1.5,2)",
+                    "tsvector": "'fat' 'rat'",
+                    "cidr": "10.0.0.0/8",
+                    "macaddr": "08:00:2b:01:02:03",
+                    "xml": "<a/>",
+                    "mood": "happy",
+                    "mood[]": "{sad,happy}",
+                    "pair": "(1,\"b c\")",
+                    "text[]": "{a,\"b c\",NULL}",
+                ];
+            for (const [type, value] of values) {
+                const text = value.replace("'", "''");
+                Expect.that(await this.postgres.scalar(`SELECT '${text}'::${type}`) == value);
+            }
+            Expect.that(await this.postgres.scalar("SELECT 'Infinity'::numeric") == "Infinity");
+        }
+    }
+
+    [Test]
+    public async void aBoolANumberAndBytesKeepTheirTypes()
+    {
+        if (this.environment.variable("SHARP_TEST_POSTGRES") != null) {
+            Expect.that(await this.postgres.scalar("SELECT true") == true);
+            Expect.that(await this.postgres.scalar("SELECT false") == false);
+            Expect.that(await this.postgres.scalar("SELECT (-9223372036854775808)::int8") == global.PHP_INT_MIN);
+            Expect.that(await this.postgres.scalar("SELECT '9.8'::float4") == 9.8);
+            Expect.that(await this.postgres.scalar("SELECT '0.1'::float8 + '0.2'::float8") == 0.30000000000000004);
+            Expect.that(await this.postgres.scalar("SELECT '\\x68690a'::bytea") == "hi\n");
+        }
+    }
+
+    [Test]
+    public async void aTimeIsInUtcWhateverTheSessionsZoneIs()
+    {
+        if (this.environment.variable("SHARP_TEST_POSTGRES") != null) {
+            await this.postgres.execute("SET TIME ZONE 'Asia/Kolkata'");
+            const times =
+                [
+                    "2027-01-01 00:00:00+00",
+                    "2026-12-31 23:59:59.5+00",
+                    "2028-02-29 20:00:00+00",
+                    "infinity",
+                ];
+            for (const time of times) {
+                Expect.that(await this.postgres.scalar(`SELECT '${time}'::timestamptz`) == time);
+            }
+            await this.postgres.execute("RESET TIME ZONE");
+        }
+    }
+}
