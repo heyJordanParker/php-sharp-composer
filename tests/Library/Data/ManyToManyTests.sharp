@@ -53,10 +53,10 @@ public synchronized final class ManyToManyTests
             });
 
             const read =
-                (await database
+                Expect.require((await database
                     .from<Post>()
                     .include(p => p.labels)
-                    .toList())[0];
+                    .toList()).getOrNull(0));
             Expect.that(read.labels.map(label => label.name) == ["a", "c"]);
         }
     }
@@ -70,10 +70,10 @@ public synchronized final class ManyToManyTests
             await ManyToManyTests.label(database, post, "b");
 
             const written =
-                (await database
+                Expect.require((await database
                     .from<Post>()
                     .include(p => p.labels)
-                    .toList())[0];
+                    .toList()).getOrNull(0));
             Expect.that(written.labels.map(label => label.name) == ["a", "b"]);
             await database
                 .delete<PostLabel>()
@@ -82,10 +82,10 @@ public synchronized final class ManyToManyTests
             await ManyToManyTests.label(database, post, "c");
 
             const read =
-                (await database
+                Expect.require((await database
                     .from<Post>()
                     .include(p => p.labels)
-                    .toList())[0];
+                    .toList()).getOrNull(0));
             Expect.that(read.labels.map(label => label.name) == ["b", "c"]);
             Expect.that(await database.from<Label>().count() == 3);
             Expect.that(

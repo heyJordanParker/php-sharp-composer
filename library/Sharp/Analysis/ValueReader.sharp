@@ -85,7 +85,7 @@ internal class ValueReader
 
     internal string? readOptionalString()
     {
-        if (this.position < this.count && this.values[this.position] == null) {
+        if (this.position < this.count && this.values.getOrNull(this.position) == null) {
             this.position++;
 
             return null;

@@ -25,8 +25,8 @@ public final class JsonUnionTests
     {
         const values = JsonUnionTests.all<(string|int|float|bool)?>("[3006,2.5]");
 
-        Expect.that(values[0] is int);
-        Expect.that(values[1] is float);
+        Expect.that(values.getOrNull(0) is int);
+        Expect.that(values.getOrNull(1) is float);
     }
 
     [Test]

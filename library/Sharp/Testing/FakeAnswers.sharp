@@ -33,11 +33,12 @@ internal class FakeAnswers
 
     private List<Map<string, Any?>> rows(string member, string sql)
     {
-        if (this.answered >= this.results.count()) {
+        const result = this.results.getOrNull(this.answered);
+        if (result == null) {
             throw new InvalidOperationException(`${this.database}.${member}: no result is left for "${sql}"`);
         }
         this.answered += 1;
 
-        return this.results[this.answered - 1];
+        return result;
     }
 }

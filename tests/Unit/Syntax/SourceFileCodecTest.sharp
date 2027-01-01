@@ -12,6 +12,9 @@ public final class SourceFileCodecTest
     public void aMagoWithAnotherNumberOfNodeKindsNamesBothCountsAndTheFix()
     {
         const kinds = NodeKind.cases();
+        if (kinds.count() < 1) {
+            throw new InvalidOperationException("The SDK knows no node kind.");
+        }
         const sent = kinds.slice(0, kinds.count() - 1).map(kind => kind.value);
 
         const refusal =
@@ -30,6 +33,9 @@ public final class SourceFileCodecTest
     {
         const kinds = NodeKind.cases();
         const names = kinds.map(kind => kind.value);
+        if (names.count() < 3) {
+            throw new InvalidOperationException("The SDK knows fewer than 3 node kinds.");
+        }
         const sent = [...names.slice(0, 2), "Renamed", ...names.slice(3)];
 
         const refusal =

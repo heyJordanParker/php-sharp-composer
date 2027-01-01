@@ -51,9 +51,9 @@ public final class TypeConstructionTest
         writer.writeLength(0);
 
         const decoded = TypeCodec.readUnion(new ValueReader(writer.finish()));
-        const callable = Expect.require(decoded.atomicTypes[0] as CallableType);
+        const callable = Expect.require(decoded.atomicTypes.getOrNull(0) as CallableType);
         const signature = Expect.require(callable.signature);
-        const closureThisType = Expect.require(signature.parameters[0].closureThisType);
+        const closureThisType = Expect.require(signature.parameters.getOrNull(0)?.closureThisType);
 
         Expect.that(closureThisType.toString() == "ClosureCommand");
     }

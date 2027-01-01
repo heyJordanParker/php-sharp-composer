@@ -29,6 +29,21 @@ internal final class QueryTemplate
         return number;
     }
 
+    /// The value the next marker names.
+    internal Any? value() => this.values.getOrNull(this.number());
+
+    /// The values, with the one at `place` given as `item`.
+    internal List<Any?> with(int place, Any? item)
+    {
+        List<Any?> copy = this.values;
+        if (place < 0 || place >= copy.count()) {
+            throw new FormatException("a query lambda's SQL names a value that is not there");
+        }
+        copy[place] = item;
+
+        return copy;
+    }
+
     internal string until(string open, string end)
     {
         const from = this.at;

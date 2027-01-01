@@ -50,8 +50,14 @@ internal class ClassLoads
                 global.get_declared_traits(),
             ];
         List<string> added = [];
-        for (let index = 0; index < 3; index++) {
-            added = [...added, ...declared[index].slice(this.seen[index])];
+        for (let index = 0; index < declared.count(); index++) {
+            const names = declared[index];
+            const from = this.seen.getOrNull(index) ?? 0;
+            if (from >= 0 && from <= names.count()) {
+                added = [...added, ...names.slice(from)];
+            } else {
+                added = [...added, ...names];
+            }
         }
         this.seen = declared.map(names => names.count());
         const loaded = added.map(className => className.lowercase());
@@ -77,7 +83,12 @@ internal class ClassLoads
 
     internal void write(ValueWriter writer, int end)
     {
-        const entries = this.log.slice(this.sent, end > this.sent ? end : this.sent);
+        const from = this.sent;
+        const to = end > from ? end : from;
+        if (from < 0 || to < from || to > this.log.count()) {
+            throw new ProtocolViolationException("The class loads sent are outside the log.");
+        }
+        const entries = this.log.slice(from, to);
         writer.writeU64(this.worker);
         writer.writeU32(this.sent);
         writer.writeCount(entries);

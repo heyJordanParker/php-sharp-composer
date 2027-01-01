@@ -97,7 +97,7 @@ public synchronized class FakeFiles : Files
 
         return [...this.directories, ...this.files.keys()]
             .filter(entry => entry.startsWith(prefix))
-            .map(entry => entry.substring(prefix.length()).split("/")[0])
+            .map(entry => entry.substring(prefix.length()).split("/").firstOrNull() ?? "")
             .distinct()
             .sortedWith((a, b) => a <=> b);
     }

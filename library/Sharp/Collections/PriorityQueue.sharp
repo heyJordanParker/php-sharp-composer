@@ -60,10 +60,19 @@ public class PriorityQueue<TElement, TPriority>
         return lowest;
     }
 
-    private bool goesBefore(int at, int other) => this.order(this.heap[at].priority, this.heap[other].priority) < 0;
+    private bool goesBefore(int at, int other)
+    {
+        const first = this.heap.getOrNull(at);
+        const second = this.heap.getOrNull(other);
+
+        return first != null && second != null && this.order(first.priority, second.priority) < 0;
+    }
 
     private void swap(int at, int other)
     {
+        if (at < 0 || at >= this.heap.count() || other < 0 || other >= this.heap.count()) {
+            throw new ArgumentOutOfRangeException("at", "PriorityQueue.swap: a place is outside the queue");
+        }
         const held = this.heap[at];
         this.heap[at] = this.heap[other];
         this.heap[other] = held;

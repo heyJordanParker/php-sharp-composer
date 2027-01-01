@@ -60,7 +60,9 @@ internal static class ModelSchema
             } else if (column.fields.isEmpty() || column.isBacked) {
                 columns.add(ColumnDefinition.ofType(
                     column.name,
-                    column.isJson ? typeof(JsonValue) : column.isBacked ? column.fields[0].type : column.type,
+                    column.isJson
+                        ? typeof(JsonValue)
+                        : column.isBacked ? column.fields.firstOrNull()?.type ?? column.type : column.type,
                     !own || column.type.isNullable(),
                     generated,
                     length,

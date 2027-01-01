@@ -40,7 +40,7 @@ public class FileAnalysis
         public ReferenceSummary references { get; },
     ) {}
 
-    public Type? expressionType(Node|Span selection) => this.multipleExpressionTypes([selection])[0];
+    public Type? expressionType(Node|Span selection) => this.multipleExpressionTypes([selection]).firstOrNull();
 
     public List<Type?> multipleExpressionTypes(List<Node|Span> selections)
     {
@@ -74,7 +74,7 @@ public class FileAnalysis
                 );
             const keys = missing.keys();
             for (let index = 0; index < keys.count(); index++) {
-                this.expressionTypes[keys[index]] = types[index];
+                this.expressionTypes[keys[index]] = types.getOrNull(index);
             }
             for (const prefetched of prefetchedTypes) {
                 this.expressionTypes[`${prefetched.span.start}:${prefetched.span.end}`] = prefetched.type;

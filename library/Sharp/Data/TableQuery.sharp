@@ -137,7 +137,7 @@ public final class TableQuery<T : Object>
         Map<string, bool> listed = [:];
         for (const row of rows) {
             // The cells as the database gave them name the parent within this result, and serialize takes any bytes.
-            const identity = global.serialize(keyedAt.map(at => row[at]));
+            const identity = global.serialize(keyedAt.map(at => row.getOrNull(at)));
             const seen = parents.get(identity);
             const parent = seen ?? EntityCodec.entityOf(model, this.type, row, dialect);
             if (seen == null) {
@@ -149,12 +149,13 @@ public final class TableQuery<T : Object>
                 const join = joins[position];
                 Object? child = null;
                 string named = "";
-                if (row[present[position]] != null) {
-                    named = `${join.target.table}#${global.serialize(row[present[position]])}`;
+                const marker = row.getOrNull(present.getOrNull(position) ?? -1);
+                if (marker != null) {
+                    named = `${join.target.table}#${global.serialize(marker)}`;
                     child = children.get(named) ?? EntityCodec.entityOf(
                         join.target,
                         join.target.type,
-                        row.slice(starts[position], starts[position] + widths[position]),
+                        global.array_slice(row, starts.getOrNull(position) ?? 0, widths.getOrNull(position) ?? 0),
                         dialect,
                     );
                     children.set(named, child);
@@ -174,7 +175,7 @@ public final class TableQuery<T : Object>
         for (let index = 0; index < loaded.count(); index++) {
             for (let position = 0; position < joins.count(); position++) {
                 if (joins[position].isList) {
-                    const items = lists.get(`${position}#${identities[index]}`) ?? [];
+                    const items = lists.get(`${position}#${identities.getOrNull(index) ?? ""}`) ?? [];
                     joins[position].property.fill(loaded[index], items);
                 }
             }

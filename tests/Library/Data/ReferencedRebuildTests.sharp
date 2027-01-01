@@ -115,6 +115,9 @@ public synchronized final class ReferencedRebuildTests
                 new Unlink(),
                 new Strand(),
             ];
+        if (count < 0 || count > all.count()) {
+            throw new InvalidOperationException(`There are ${all.count()} migrations, and ${count} were asked for.`);
+        }
         const migrations = new Migrations(this.database, this.console, all.slice(0, count));
 
         return (await migrations.migrate(new MigrateOptions(target))).code;

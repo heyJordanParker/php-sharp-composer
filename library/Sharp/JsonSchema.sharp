@@ -41,13 +41,13 @@ internal static class JsonSchema
         if (type.genericDefinition() == typeof(List)) {
             return [
                 "type": "array",
-                "items": JsonSchema.describe(type.typeArguments()[0], `${at}/items`, around),
+                "items": JsonSchema.describe(JsonSchema.argument(type, 0), `${at}/items`, around),
             ];
         }
         if (type.genericDefinition() == typeof(Set)) {
             return [
                 "type": "array",
-                "items": JsonSchema.describe(type.typeArguments()[0], `${at}/items`, around),
+                "items": JsonSchema.describe(JsonSchema.argument(type, 0), `${at}/items`, around),
                 "uniqueItems": true,
             ];
         }
@@ -55,7 +55,7 @@ internal static class JsonSchema
             return [
                 "type": "object",
                 "additionalProperties": JsonSchema.describe(
-                    type.typeArguments()[1],
+                    JsonSchema.argument(type, 1),
                     `${at}/additionalProperties`,
                     around,
                 ),
@@ -64,7 +64,7 @@ internal static class JsonSchema
         if (type.isEnum()) {
             const values = type.enumCases().map((EnumCase each) => each.backingValue ?? each.name);
 
-            return ["type": values[0] is int ? "integer" : "string", "enum": values];
+            return ["type": values.firstOrNull() is int ? "integer" : "string", "enum": values];
         }
         if (type.isStruct() && Internal.backingType(type) is string backing) {
             return JsonSchema.described([
@@ -202,8 +202,13 @@ internal static class JsonSchema
     }
 
     private static string keyOf(List<AttributeData> attributes, string name) =>
-        attributes.count() > 0 && attributes[0].arguments[0] is string key ? key : name;
+        attributes.firstOrNull()?.arguments.firstOrNull() is string key ? key : name;
 
     private static string? textOf(List<AttributeData> attributes) =>
-        attributes.count() > 0 && attributes[0].arguments[0] is string text ? text : null;
+        attributes.firstOrNull()?.arguments.firstOrNull() is string text ? text : null;
+
+    private static Class<Any?> argument(Class<Any?> type, int place) =>
+        type.typeArguments().getOrNull(place) ?? throw new ArgumentException(
+            `${type.name()} has no type argument ${place}.`,
+        );
 }

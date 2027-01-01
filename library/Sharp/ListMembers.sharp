@@ -51,7 +51,7 @@ public static class ListMembers
         [SearchesElements]
         public int? indexOf([ComparedByEquality] T value) => Internal.indexOf(items, value);
 
-        public T last() => global.array_last(Internal.nonEmpty(items));
+        public T last() when items.isNotEmpty() => global.array_last(Internal.nonEmpty(items));
 
         public List<T> toList() => items;
 
@@ -70,9 +70,13 @@ public static class ListMembers
 
         public TResult sumOf<TResult : int|float>(Function<TResult(T)> selector) => Internal.sumOf(items, selector);
 
-        public T first(Function<bool(T)> predicate) => Internal.first(items, predicate);
+        public T first(Function<bool(T)>? predicate = null) when predicate != null || items.isNotEmpty() =>
+            predicate == null ? items[0] : Internal.first(items, predicate);
 
-        public T? firstOrNull(Function<bool(T)> predicate) => Internal.firstOrNull(items, predicate);
+        public T? firstOrNull(Function<bool(T)>? predicate = null) =>
+            predicate == null ? items.getOrNull(0) : Internal.firstOrNull(items, predicate);
+
+        public T? singleOrNull() => items.count() == 1 ? items[0] : null;
 
         public int? indexOfFirst(Function<bool(T)> predicate)
         {
@@ -98,9 +102,11 @@ public static class ListMembers
 
         public List<T> sortedWith(Function<int(T, T)> comparison) => Internal.sortedWith(items, comparison);
 
-        public T minBy<TKey>([ComparedByOrder] Function<TKey(T)> selector) => Internal.minBy(items, selector);
+        public T minBy<TKey>([ComparedByOrder] Function<TKey(T)> selector) when items.isNotEmpty() =>
+            Internal.minBy(items, selector);
 
-        public T maxBy<TKey>([ComparedByOrder] Function<TKey(T)> selector) => Internal.maxBy(items, selector);
+        public T maxBy<TKey>([ComparedByOrder] Function<TKey(T)> selector) when items.isNotEmpty() =>
+            Internal.maxBy(items, selector);
 
         public List<[T, TOther]> zip<TOther>(List<TOther> other)
         {
@@ -111,11 +117,8 @@ public static class ListMembers
             return pairs;
         }
 
-        public List<List<T>> windowed(int size)
+        public List<List<T>> windowed(int size) when size >= 1
         {
-            if (size < 1) {
-                throw new ArgumentException("`windowed` takes a size of 1 or more, and it is smaller.");
-            }
             List<List<T>> windows = [];
             for (let start = 0; start + size <= items.count(); start++) {
                 windows.add(items.slice(start, start + size));
@@ -143,6 +146,9 @@ public static class ListMembers
             let high = items.count() - 1;
             while (low <= high) {
                 const middle = (low + high) / 2;
+                if (middle < 0 || middle >= items.count()) {
+                    return null;
+                }
                 const order = comparison(items[middle]);
                 if (order == 0) {
                     return middle;
@@ -162,6 +168,9 @@ public static class ListMembers
             let high = items.count();
             while (low < high) {
                 const middle = (low + high) / 2;
+                if (middle < 0 || middle >= items.count()) {
+                    return low;
+                }
                 if (predicate(items[middle])) {
                     low = middle + 1;
                 } else {
@@ -176,21 +185,14 @@ public static class ListMembers
         public List<T> distinct() => global.array_values(global.array_unique(items, global.SORT_REGULAR));
 
         public List<T> slice(int start, int? end = null)
+            when start >= 0 && start <= items.count() && (end == null || (end >= start && end <= items.count()))
         {
             const stop = end ?? items.count();
-            if (start < 0 || stop < start || stop > items.count()) {
-                throw new ArgumentOutOfRangeException(
-                    "start",
-                    "`slice` takes a range inside the list, and the range is outside it.",
-                );
-            }
+
             return global.array_slice(items, start, stop - start);
         }
 
-        public List<List<T>> chunked(int size) =>
-            size < 1
-                ? throw new ArgumentException("`chunked` takes a size of 1 or more, and it is smaller.")
-                : global.array_chunk(items, size);
+        public List<List<T>> chunked(int size) when size >= 1 => global.array_chunk(items, size);
 
         public bool all(Function<bool(T)> predicate) => !items.any((T item) => !predicate(item));
 
@@ -202,18 +204,19 @@ public static class ListMembers
     {
         public void add(T value) => Internal.add(list, value);
 
-        public void insert(int index, T value) => Internal.insert(list, index, value);
+        public void insert(int index, T value) when 0 <= index && index <= list.count() =>
+            Internal.insert(list, index, value);
 
-        public T set(int index, T value) => Internal.set(list, index, value);
+        public T set(int index, T value) when 0 <= index && index < list.count() => Internal.set(list, index, value);
 
         [SearchesElements]
         public bool remove([ComparedByEquality] T value) => Internal.remove(list, value);
 
-        public T removeAt(int index) => Internal.removeAt(list, index);
+        public T removeAt(int index) when 0 <= index && index < list.count() => Internal.removeAt(list, index);
 
-        public T removeFirst() => Internal.removeAt(list, 0);
+        public T removeFirst() when list.isNotEmpty() => Internal.removeAt(list, 0);
 
-        public T removeLast() => Internal.removeLast(list);
+        public T removeLast() when list.isNotEmpty() => Internal.removeLast(list);
 
         public void clear() => Internal.clear(list);
 
@@ -227,9 +230,9 @@ public static class ListMembers
 
     extension(List<int> numbers)
     {
-        public int max() => global.max(Internal.nonEmpty(numbers));
+        public int max() when numbers.isNotEmpty() => global.max(Internal.nonEmpty(numbers));
 
-        public int min() => global.min(Internal.nonEmpty(numbers));
+        public int min() when numbers.isNotEmpty() => global.min(Internal.nonEmpty(numbers));
 
         public Bytes toBytes() => Bytes.of(numbers);
     }

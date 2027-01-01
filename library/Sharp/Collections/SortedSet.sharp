@@ -23,9 +23,7 @@ public class SortedSet<T> : Iterable<T>
 
     public bool contains(T value)
     {
-        const at = this.position(value);
-
-        return at < this.sorted.count() && this.order(this.sorted[at], value) == 0;
+        return this.holds(this.position(value), value);
     }
 
     public List<T> toList() => this.sorted;
@@ -60,22 +58,30 @@ public class SortedSet<T> : Iterable<T>
     public T? floor(T value)
     {
         const at = this.position(value);
-        if (at < this.sorted.count() && this.order(this.sorted[at], value) == 0) {
-            return this.sorted[at];
+        if (this.holds(at, value)) {
+            return this.sorted.getOrNull(at);
         }
 
-        return at > 0 ? this.sorted[at - 1] : null;
+        return this.sorted.getOrNull(at - 1);
     }
 
     public T? ceiling(T value)
     {
         const at = this.position(value);
 
-        return at < this.sorted.count() ? this.sorted[at] : null;
+        return this.sorted.getOrNull(at);
     }
 
-    public SortedSet<T> range(T from, T to) =>
-        this.ordered(this.sorted.slice(this.position(from), Math.max(this.position(from), this.position(to))));
+    public SortedSet<T> range(T from, T to)
+    {
+        const start = this.position(from);
+        const stop = Math.max(start, this.position(to));
+        if (start < 0 || stop < start || stop > this.sorted.count()) {
+            throw new InvalidOperationException("SortedSet: a position is outside the set");
+        }
+
+        return this.ordered(this.sorted.slice(start, stop));
+    }
 
     public SortedSet<T> union(SortedSet<T> other)
     {
@@ -100,7 +106,11 @@ public class SortedSet<T> : Iterable<T>
         if (this.contains(value)) {
             return false;
         }
-        this.sorted.insert(this.position(value), value);
+        const at = this.position(value);
+        if (at < 0 || at > this.sorted.count()) {
+            throw new InvalidOperationException("SortedSet: a position is outside the set");
+        }
+        this.sorted.insert(at, value);
 
         return true;
     }
@@ -110,7 +120,11 @@ public class SortedSet<T> : Iterable<T>
         if (!this.contains(value)) {
             return false;
         }
-        this.sorted.removeAt(this.position(value));
+        const at = this.position(value);
+        if (at < 0 || at >= this.sorted.count()) {
+            throw new InvalidOperationException("SortedSet: a position is outside the set");
+        }
+        this.sorted.removeAt(at);
 
         return true;
     }
@@ -118,6 +132,14 @@ public class SortedSet<T> : Iterable<T>
     public void clear()
     {
         this.sorted.clear();
+    }
+
+    // Whether the element at `at` is `value`.
+    private bool holds(int at, T value)
+    {
+        const held = this.sorted.getOrNull(at);
+
+        return held != null && this.order(held, value) == 0;
     }
 
     private SortedSet<T> ordered(List<T> elements)

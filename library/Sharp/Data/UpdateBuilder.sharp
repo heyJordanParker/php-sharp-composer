@@ -122,9 +122,10 @@ public final class UpdateBuilder<T : Object>
             if (column.isKey || column.computedSql != null) {
                 continue;
             }
-            const held = column.heldNames(cells[position]);
+            const own = cells.getOrNull(position) ?? [];
+            const held = column.heldNames(own);
             writes = [...writes, ...held.map(name => `${name} = ?`)];
-            values = [...values, ...column.heldCells(cells[position])];
+            values = [...values, ...column.heldCells(own)];
             // The columns of the cases the row isn't in.
             for (const name of column.columnNames()) {
                 if (held.contains(name)) {
@@ -136,7 +137,7 @@ public final class UpdateBuilder<T : Object>
                     continue;
                 }
                 writes.add(`${name} = ${QueryWriter.keptInCase(column.name, "?", name)}`);
-                values.add(cells[position][0]);
+                values.add(own.firstOrNull());
             }
         }
         if (writes.isEmpty()) {

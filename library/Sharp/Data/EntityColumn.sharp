@@ -47,7 +47,7 @@ internal final class EntityColumn
         if (this.cases.isEmpty()) {
             return this.columnNames();
         }
-        const variant = this.cases.firstOrNull(candidate => candidate.key == cells[0]);
+        const variant = this.cases.firstOrNull(candidate => candidate.key == cells.getOrNull(0));
 
         return this.columnNames().filter(
             name => name == this.name || (variant != null && variant.fields.any(field => field.name == name)),
@@ -65,7 +65,7 @@ internal final class EntityColumn
         List<Any?> kept = [];
         for (let position = 0; position < names.count(); position++) {
             if (held.contains(names[position])) {
-                kept.add(cells[position]);
+                kept.add(cells.getOrNull(position));
             }
         }
 

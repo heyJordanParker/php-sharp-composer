@@ -38,8 +38,11 @@ public class Table
         let table = Table.line("", width, "all cores", "slowest core", "waits", "time");
         table += Table.counted(first, width, total, tick, "");
         for (let row = 0; row < this.names.count(); row++) {
-            if (this.counts[row].all + this.counts[row].waits >= tick / 2 || this.limits[row] != "") {
-                table += Table.counted(this.names[row], width, this.counts[row], tick, this.limits[row]);
+            const label = this.names[row];
+            const counted = this.counts.getOrNull(row) ?? new Count(0, 0, 0);
+            const limit = this.limits.getOrNull(row) ?? "";
+            if (counted.all + counted.waits >= tick / 2 || limit != "") {
+                table += Table.counted(label, width, counted, tick, limit);
             }
         }
 
@@ -52,10 +55,11 @@ public class Table
     {
         Map<string, List<int>> named = [:];
         for (let step = 0; step < this.steps.count(); step++) {
-            if (parents.contains(this.steps[step].parent)) {
-                List<int> same = named[this.steps[step].name] ?? [];
+            const current = this.steps[step];
+            if (parents.contains(current.parent)) {
+                List<int> same = named[current.name] ?? [];
                 same.add(step);
-                named[this.steps[step].name] = same;
+                named[current.name] = same;
             }
         }
 
@@ -64,13 +68,15 @@ public class Table
             let counted = new Count(0, 0, 0);
             let limit = "";
             for (const step of same) {
-                if (this.steps[step].limit is Duration after) {
-                    limit = `   of ${Table.duration(after)}${this.steps[step].wasEnded ? ", ended" : ""}`;
+                const current = this.steps.getOrNull(step);
+                if (current == null) {
+                    continue;
                 }
-                counted = counted.plus(
-                    new Count(this.steps[step].all, this.steps[step].slowest, this.steps[step].waits),
-                );
-                this.cores = Math.max(this.cores, this.steps[step].cores);
+                if (current.limit is Duration after) {
+                    limit = `   of ${Table.duration(after)}${current.wasEnded ? ", ended" : ""}`;
+                }
+                counted = counted.plus(new Count(current.all, current.slowest, current.waits));
+                this.cores = Math.max(this.cores, current.cores);
             }
             this.row(indent + (same.count() > 1 ? `${name}, ${same.count()} times` : name), counted, limit);
             this.under(same, indent + "  ");

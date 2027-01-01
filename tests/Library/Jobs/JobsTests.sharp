@@ -84,7 +84,7 @@ public synchronized final class JobsTests
         );
         Expect.that(console.writtenErrors.count() == 3);
         Expect.that(
-            console.writtenErrors[2].trim()
+            (console.writtenErrors.getOrNull(2) ?? "").trim()
             == "Jobs: Sharp.Tests.Jobs.InvoiceDue (job 1) failed attempt 3 of 3: Sharp.IOException: no courier for 7",
         );
     }

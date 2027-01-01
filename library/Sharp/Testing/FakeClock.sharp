@@ -60,8 +60,10 @@ public class FakeClock : Clock
             const limit = this.limits.min();
             const outermost = this.limits.indexOf(limit) ?? 0;
             this.advance(new Duration(limit - this.timestamp()));
-            for (int index = outermost; index < this.limits.count(); index += 1) {
-                this.limits.set(index, FakeClock.ENDED);
+            for (int index = 0; index < this.limits.count(); index += 1) {
+                if (index >= outermost) {
+                    this.limits.set(index, FakeClock.ENDED);
+                }
             }
             Internal.expire(this.limits.count() - 1 - outermost);
         }
@@ -82,7 +84,9 @@ public class FakeClock : Clock
 
             return Result.Err(new TimedOut());
         } finally {
-            this.limits.removeLast();
+            if (this.limits.isNotEmpty()) {
+                this.limits.removeLast();
+            }
         }
     }
 }

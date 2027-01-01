@@ -168,9 +168,10 @@ public synchronized final class Jobs
         }
         const retry = type.attributeData<AutomaticRetry>();
         const unique = type.attributeData<UniqueFor>();
-        const attempts = retry.count() > 0 ? retry[0].arguments[0] as int ?? Jobs.ATTEMPTS : Jobs.ATTEMPTS;
-        const delays = retry.count() > 0 ? retry[0].arguments[1] as List<int> ?? [] : [];
-        const seconds = unique.count() > 0 ? unique[0].arguments[0] as int : null;
+        const retried = retry.firstOrNull()?.arguments ?? [];
+        const attempts = retried.getOrNull(0) as int ?? Jobs.ATTEMPTS;
+        const delays = retried.getOrNull(1) as List<int> ?? [];
+        const seconds = (unique.firstOrNull()?.arguments ?? []).getOrNull(0) as int;
         const policy = [attempts, delays, seconds];
         this.policies.set(name, policy);
 
@@ -321,7 +322,7 @@ public synchronized final class Jobs
         const delays = policy[1];
         const delay =
             delays.count() > 0
-                ? delays[Math.min(attempts, delays.count()) - 1]
+                ? delays.getOrNull(Math.min(attempts, delays.count()) - 1) ?? 0
                 : attempts * attempts * attempts * attempts + 15 + this.random.nextInt(0, 31) * (attempts + 1);
         await this.database.execute("UPDATE sharp_jobs SET state = 'queued', run_at = ?, error = ? WHERE id = ?", [
             this.clock.now().epochSeconds + delay,

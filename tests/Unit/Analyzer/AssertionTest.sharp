@@ -75,7 +75,8 @@ public final class AssertionTest
         Expect.that(assertions.assertions.count() == 1);
         Expect.that((assertions.assertions.get("$value") ?? []).count() == 1);
         Expect.that(
-            (assertions.assertions.get("$value") ?? [])[0] is TypeAssertion first && first.type.toString() == "string",
+            (assertions.assertions.get("$value") ?? []).getOrNull(0) is TypeAssertion first
+            && first.type.toString() == "string",
         );
         Expect.that(!assertions.isEmpty());
     }

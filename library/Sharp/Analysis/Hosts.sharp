@@ -47,8 +47,12 @@ public static class Hosts
 
     public static [bool, Any?] handle(int host, List<Any?> payload)
     {
+        const worker = Hosts.workers.getOrNull(host);
+        if (worker == null) {
+            return [false, `No extension host ${host} is registered.`];
+        }
         try {
-            return [true, Hosts.workers[host].handleRequest(payload)];
+            return [true, worker.handleRequest(payload)];
         } catch (Exception exception) {
             return [false, exception.getMessage()];
         }

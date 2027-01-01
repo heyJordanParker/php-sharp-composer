@@ -49,7 +49,7 @@ public effect class SystemHttp : Http
         const head = global.explode("\n", global.substr(answer, 0, end));
 
         return new HttpResponse(
-            global.intval(head[0]),
+            global.intval(head.firstOrNull() ?? "0"),
             SystemHttp.headers(global.implode("\r\n", global.array_slice(head, 1))),
             Bytes.held(global.substr(answer, end + 2)),
         );

@@ -35,13 +35,18 @@ public struct Cron : string
             );
         }
         const fields = expression.split(" ");
-        this.minutes = Cron.marks(fields[0], 0, 59);
-        this.hours = Cron.marks(fields[1], 0, 23);
-        this.daysOfMonth = Cron.marks(fields[2], 1, 31);
-        this.months = Cron.marks(fields[3], 1, 12);
-        this.daysOfWeek = Cron.marks(fields[4], 0, 6);
-        this.eitherDay = !global.str_starts_with(fields[2], "*") && !global.str_starts_with(fields[4], "*");
-        this.once = Cron.isNumber(fields[0]) && Cron.isNumber(fields[1]);
+        const minute = fields.getOrNull(0) ?? "";
+        const hour = fields.getOrNull(1) ?? "";
+        const dayOfMonth = fields.getOrNull(2) ?? "";
+        const month = fields.getOrNull(3) ?? "";
+        const dayOfWeek = fields.getOrNull(4) ?? "";
+        this.minutes = Cron.marks(minute, 0, 59);
+        this.hours = Cron.marks(hour, 0, 23);
+        this.daysOfMonth = Cron.marks(dayOfMonth, 1, 31);
+        this.months = Cron.marks(month, 1, 12);
+        this.daysOfWeek = Cron.marks(dayOfWeek, 0, 6);
+        this.eitherDay = !global.str_starts_with(dayOfMonth, "*") && !global.str_starts_with(dayOfWeek, "*");
+        this.once = Cron.isNumber(minute) && Cron.isNumber(hour);
     }
 
     public static Result<Cron, ParseError> parse(string text)
@@ -63,7 +68,7 @@ public struct Cron : string
         const last = Date.ofEpochDay(local.floorDiv(86400) + Cron.HORIZON - 1);
         let day = Date.ofEpochDay(from.floorDiv(86400));
         while (day <= last) {
-            if (!this.months[day.month]) {
+            if (this.months.getOrNull(day.month) != true) {
                 day = new Date(day.year, day.month, 1).plusMonths(1);
 
                 continue;
@@ -79,8 +84,8 @@ public struct Cron : string
 
     private bool namesDay(Date day)
     {
-        const byDate = this.daysOfMonth[day.day];
-        const byWeekday = this.daysOfWeek[(day.epochDay + 4).mod(7)];
+        const byDate = this.daysOfMonth.getOrNull(day.day) == true;
+        const byWeekday = this.daysOfWeek.getOrNull((day.epochDay + 4).mod(7)) == true;
 
         return this.eitherDay ? byDate || byWeekday : byDate && byWeekday;
     }
@@ -90,11 +95,11 @@ public struct Cron : string
         const start = day.epochDay * 86400;
         Instant? found = null;
         for (let hour = 0; hour < 24; hour++) {
-            if (!this.hours[hour] || start + hour * 3600 + 3599 < from) {
+            if (this.hours.getOrNull(hour) != true || start + hour * 3600 + 3599 < from) {
                 continue;
             }
             for (let minute = 0; minute < 60; minute++) {
-                if (!this.minutes[minute] || start + hour * 3600 + minute * 60 < from) {
+                if (this.minutes.getOrNull(minute) != true || start + hour * 3600 + minute * 60 < from) {
                     continue;
                 }
                 const instants = Cron.instantsOf(day, hour, minute, zone, this.once);
@@ -103,7 +108,7 @@ public struct Cron : string
                         found = at;
                     }
                 }
-                if (found is Instant due && instants[0] >= due) {
+                if (found is Instant due && instants.firstOrNull() is Instant earliest && earliest >= due) {
                     return due;
                 }
             }
@@ -178,10 +183,7 @@ public struct Cron : string
 
     private static List<bool>? read(string field, int low, int high)
     {
-        List<bool> marked = [];
-        for (let number = 0; number <= high; number++) {
-            marked.add(false);
-        }
+        List<int> hits = [];
         for (const part of field.split(",")) {
             Map<int|string, string> found = [:];
             if (global.preg_match("/\\A(?:(\\*)|([0-9]+)(?:-([0-9]+))?)(?:\\/([0-9]+))?\\z/", part, found) != 1) {
@@ -197,8 +199,12 @@ public struct Cron : string
                 return null;
             }
             for (let number = from; number <= to; number += step) {
-                marked.set(number, true);
+                hits.add(number);
             }
+        }
+        List<bool> marked = [];
+        for (let number = 0; number <= high; number++) {
+            marked.add(hits.contains(number));
         }
 
         return marked;

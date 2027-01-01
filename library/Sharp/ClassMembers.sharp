@@ -80,9 +80,25 @@ public static class ClassMembers
     private static ReflectionProperty? stored(Class<Object> declaring, string name) =>
         new ReflectionClass(declaring).hasProperty(name) ? new ReflectionProperty(declaring, name) : null;
 
+    private static bool fact(Class<Any?> type, int index) =>
+        ClassMembers.declared(type) != null && Internal.classFacts(type).getOrNull(index) == true;
+
+    private static Constant constantOf(List<string> declared)
+    {
+        if (declared.count() != 3) {
+            throw new InvalidOperationException("A declared constant holds its class, value and type.");
+        }
+
+        return new Constant(
+            ClassMembers.declaringClass(declared[0]),
+            declared[1],
+            ClassMembers.classValue(declared[2]),
+        );
+    }
+
     private static Class<Any?> part(Class<Any?> type, TypeKind kind, string message) =>
-        type.kind() == kind
-            ? ClassMembers.classValue(Internal.typeParts(type)[0])
+        type.kind() == kind && Internal.typeParts(type).firstOrNull() is string first
+            ? ClassMembers.classValue(first)
             : throw new ArgumentOutOfRangeException("type", message + " " + type.name() + " is none.");
 
     private static List<Class<Object>> usedTraits(Class<Object> type)
@@ -141,8 +157,14 @@ public static class ClassMembers
                     element => new TupleElement(element[0], ClassMembers.classValue(element[1])),
                 );
 
-        public List<Class<Any?>> parameterTypes() =>
-            type.kind() == TypeKind.Function ? Internal.typeParts(type).slice(1).map(ClassMembers.classValue) : [];
+        public List<Class<Any?>> parameterTypes()
+        {
+            const parts = Internal.typeParts(type);
+
+            return type.kind() == TypeKind.Function && parts.isNotEmpty()
+                ? parts.slice(1).map(ClassMembers.classValue)
+                : [];
+        }
 
         public Class<Any?> returnType() =>
             ClassMembers.part(type, TypeKind.Function, "`returnType` reads a function type, and");
@@ -194,13 +216,13 @@ public static class ClassMembers
                 ? [...ClassMembers.usedTraits(declared), ...(type.baseType()?.traits() ?? [])].distinct()
                 : [];
 
-        public bool isAbstract() => ClassMembers.declared(type) != null && Internal.classFacts(type)[0];
+        public bool isAbstract() => ClassMembers.fact(type, 0);
 
-        public bool isInterface() => ClassMembers.declared(type) != null && Internal.classFacts(type)[1];
+        public bool isInterface() => ClassMembers.fact(type, 1);
 
-        public bool isStruct() => ClassMembers.declared(type) != null && Internal.classFacts(type)[2];
+        public bool isStruct() => ClassMembers.fact(type, 2);
 
-        public bool isEnum() => ClassMembers.declared(type) != null && Internal.classFacts(type)[3];
+        public bool isEnum() => ClassMembers.fact(type, 3);
 
         public Class<Any?>? enumBackingType() =>
             ClassMembers.declared(type) != null && Internal.enumBackingType(type) is string backing
@@ -210,13 +232,7 @@ public static class ClassMembers
         public List<Constant> constants() =>
             ClassMembers.declared(type) == null
                 ? []
-                : Internal.constants(type).map(
-                    declared => new Constant(
-                        ClassMembers.declaringClass(declared[0]),
-                        declared[1],
-                        ClassMembers.classValue(declared[2]),
-                    ),
-                );
+                : Internal.constants(type).map(declared => ClassMembers.constantOf(declared));
 
         public List<EnumCase> enumCases() =>
             ClassMembers.declared(type) == null ? [] : Internal.enumCases(type, typeof(EnumCase));

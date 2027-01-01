@@ -25,7 +25,7 @@ public final class IssueTest
 
         Expect.that(original.edits.count() == 0);
         Expect.that(issue.edits.count() == 1);
-        Expect.that(issue.edits[0].newText == "fixed");
+        Expect.that(issue.edits.getOrNull(0)?.newText == "fixed");
         Expect.that(edit.file == "src/example.php");
         Expect.that(edit.span.start == 4);
         Expect.that(edit.span.end == 8);

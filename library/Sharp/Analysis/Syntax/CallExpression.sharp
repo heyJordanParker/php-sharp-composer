@@ -148,7 +148,7 @@ public struct CallExpression
                     found.count(),
                     argument,
                     CallExpression.unwrapExpression(source, value),
-                    named ? source.text(parts[0]) : null,
+                    named && parts.firstOrNull() is Node label ? source.text(label) : null,
                     source.text(variant).startsWith("..."),
                 ),
             );
