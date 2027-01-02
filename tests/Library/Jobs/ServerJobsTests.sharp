@@ -288,11 +288,11 @@ public synchronized final class ServerJobsTests
     private async List<Database> databases(string name)
     {
         List<Database> found = [this.sqlite];
-        if (this.environment.variable<string>("SHARP_TEST_POSTGRES") != null) {
+        if (this.environment.variable("SHARP_TEST_POSTGRES") != null) {
             await Servers.isolate(this.postgres, name);
             found.add(this.postgres);
         }
-        if (this.environment.variable<string>("SHARP_TEST_MYSQL") != null) {
+        if (this.environment.variable("SHARP_TEST_MYSQL") != null) {
             await Servers.isolate(this.mysql, name);
             found.add(this.mysql);
         }

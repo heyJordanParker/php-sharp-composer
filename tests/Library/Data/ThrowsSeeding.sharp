@@ -1,8 +1,0 @@
-namespace Sharp.Tests.Data;
-
-import Sharp.Data.Seeding;
-
-public final class ThrowsSeeding : Seeding
-{
-    public override async void run() => throw new InvalidOperationException("no rows");
-}

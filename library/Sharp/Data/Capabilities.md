@@ -9,7 +9,6 @@
 - A PHP# developer can recover from a caught statement error inside an open transaction via nested `Database.transaction` savepoints.
 - A PHP# developer can run SQL of their own.
 - A PHP# developer can change a database's tables with migrations.
-- A PHP# developer can have a new database filled with its first rows.
 - A PHP# developer can keep a value in a cache that several servers share.
 - A PHP# developer can let one process at a time do a job.
 - A PHP# developer can wait for a notification from PostgreSQL.

@@ -1,7 +1,0 @@
-namespace Sharp.Data;
-
-// The seeding of an app that binds none of its own.
-public final class NoSeeding : Seeding
-{
-    public override async void run() {}
-}
