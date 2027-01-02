@@ -4,6 +4,7 @@ import Sharp.Data.Database;
 import Sharp.Data.MigrateOptions;
 import Sharp.Data.Migration;
 import Sharp.Data.Migrations;
+import Sharp.Data.Seeding;
 import Sharp.Data.SystemMySqlDatabase;
 import Sharp.Data.SystemPostgresDatabase;
 import Sharp.Data.SystemSqliteDatabase;
@@ -22,14 +23,14 @@ module : Sharp.Tests.Data
     singleton Environment = SystemEnvironment;
     singleton SystemSqliteDatabase = new SystemSqliteDatabase(":memory:");
     singleton SystemPostgresDatabase(Environment environment) = new SystemPostgresDatabase(
-        Servers.part(environment.variable("SHARP_TEST_POSTGRES"), 0),
-        Servers.part(environment.variable("SHARP_TEST_POSTGRES"), 1),
-        Servers.part(environment.variable("SHARP_TEST_POSTGRES"), 2),
+        Servers.part(environment.variable<string>("SHARP_TEST_POSTGRES"), 0),
+        Servers.part(environment.variable<string>("SHARP_TEST_POSTGRES"), 1),
+        Servers.part(environment.variable<string>("SHARP_TEST_POSTGRES"), 2),
     );
     singleton SystemMySqlDatabase(Environment environment) = new SystemMySqlDatabase(
-        Servers.part(environment.variable("SHARP_TEST_MYSQL"), 0),
-        Servers.part(environment.variable("SHARP_TEST_MYSQL"), 1),
-        Servers.part(environment.variable("SHARP_TEST_MYSQL"), 2),
+        Servers.part(environment.variable<string>("SHARP_TEST_MYSQL"), 0),
+        Servers.part(environment.variable<string>("SHARP_TEST_MYSQL"), 1),
+        Servers.part(environment.variable<string>("SHARP_TEST_MYSQL"), 2),
     );
 }
 
@@ -57,6 +58,52 @@ public synchronized final class ServerMigrationsTests
             Expect.that(applied == ["Applied 2026_12_11_create_orders.\n", "Applied 2026_12_11_add_total.\n"]);
             Expect.that(this.console.written == []);
             Expect.that(this.console.writtenErrors == []);
+        }
+    }
+
+    [Test]
+    public async void theSeedingRunsAfterTheMigrationsAtEachUpdate()
+    {
+        for (const database of await this.databases("seeded")) {
+            this.console = new FakeConsole();
+            const seeding = new WritesSeeded(this.console);
+            const migrations = new Migrations(database, this.console, [new CreateOrders()], seeding);
+
+            await migrations.migrate(new MigrateOptions());
+            await migrations.migrate(new MigrateOptions());
+
+            Expect.that(this.console.written == ["Applied 2026_12_11_create_orders.\n", "seeded\n", "seeded\n"]);
+        }
+    }
+
+    [Test]
+    public async void anUpdateThatEndsBeforeTheNewestMigrationRunsNoSeeding()
+    {
+        for (const database of await this.databases("rolled_back")) {
+            this.console = new FakeConsole();
+            const migrations =
+                new Migrations(database, this.console, [new CreateOrders(), new CreateSeeds()], new SeedsRow(database));
+            await migrations.migrate(new MigrateOptions(target: "2026_12_12_create_seeds"));
+            const seeded = await database.query("SELECT id FROM seeds");
+
+            const code = await migrations.migrate(new MigrateOptions(target: "2026_12_11_create_orders"));
+
+            Expect.that(seeded.count() == 1);
+            Expect.that(code.code == 0);
+            Expect.that(this.console.writtenErrors == []);
+        }
+    }
+
+    [Test]
+    public async void aSeedingThatThrowsFailsTheUpdateAndSaysWhy()
+    {
+        for (const database of await this.databases("unseeded")) {
+            const migrations = new Migrations(database, this.console, [new CreateOrders()], new ThrowsSeeding());
+
+            const code = await migrations.migrate(new MigrateOptions());
+
+            Expect.that(code.code == 1);
+            Expect.that(this.console.writtenErrors == ["no rows\n"]);
         }
     }
 
@@ -114,11 +161,11 @@ public synchronized final class ServerMigrationsTests
     private async List<Database> databases(string name)
     {
         List<Database> found = [this.sqlite];
-        if (this.environment.variable("SHARP_TEST_POSTGRES") != null) {
+        if (this.environment.variable<string>("SHARP_TEST_POSTGRES") != null) {
             await Servers.isolate(this.postgres, name);
             found.add(this.postgres);
         }
-        if (this.environment.variable("SHARP_TEST_MYSQL") != null) {
+        if (this.environment.variable<string>("SHARP_TEST_MYSQL") != null) {
             await Servers.isolate(this.mysql, name);
             found.add(this.mysql);
         }

@@ -1,10 +1,15 @@
 namespace Sharp.System;
 
+import Sharp.ArgumentException;
+import Sharp.Internal;
+import Sharp.Internal.ParsesTypeArgument;
+
 public effect abstract class Environment
 {
     public abstract List<string> arguments();
 
-    public abstract string? variable(string name);
+    [ParsesTypeArgument]
+    public abstract T? variable<T>(string name);
 
     public abstract Map<string, string> variables();
 
@@ -14,9 +19,24 @@ public effect abstract class Environment
 
     public abstract void changeDirectory(string path);
 
-    public abstract string require(string name);
+    [ParsesTypeArgument]
+    public abstract T require<T>(string name);
 
     public abstract int processorCount();
 
     public abstract string machineName();
+
+    /// Reads the text of the variable `name` as a `T`, as a command reads an option. The message never holds the text,
+    /// since it can be a key.
+    protected T read<T>(string call, string name, string text)
+    {
+        if (Internal.parseAs(typeof(Setting<T>), ["value": text], true) is Result.Ok(Setting<T> setting)) {
+            return setting.value;
+        }
+        const type = typeof(T).name();
+        const parts = type.split(".");
+        const short = parts.isNotEmpty() ? parts.last() : type;
+
+        throw new ArgumentException(`${call}: the environment variable "${name}" is no ${short}`);
+    }
 }

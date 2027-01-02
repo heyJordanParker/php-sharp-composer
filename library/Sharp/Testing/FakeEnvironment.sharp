@@ -1,5 +1,6 @@
 namespace Sharp.Testing;
 
+import Sharp.Internal.ParsesTypeArgument;
 import Sharp.System.Environment;
 
 public class FakeEnvironment : Environment
@@ -19,7 +20,13 @@ public class FakeEnvironment : Environment
 
     public override List<string> arguments() => this.commandLine;
 
-    public override string? variable(string name) => this.values.get(name);
+    [ParsesTypeArgument]
+    public override T? variable<T>(string name)
+    {
+        const text = this.values.get(name);
+
+        return text is string value ? this.read<T>("FakeEnvironment.variable", name, value) : null;
+    }
 
     public override Map<string, string> variables() => this.values;
 
@@ -38,10 +45,16 @@ public class FakeEnvironment : Environment
         this.directory = path;
     }
 
-    public override string require(string name) =>
-        this.values.get(name) ?? throw new ArgumentException(
-            `FakeEnvironment.require: the environment variable "${name}" is not set`,
-        );
+    [ParsesTypeArgument]
+    public override T require<T>(string name)
+    {
+        const text = this.values.get(name);
+        if (text is not string value) {
+            throw new ArgumentException(`FakeEnvironment.require: the environment variable "${name}" is not set`);
+        }
+
+        return this.read<T>("FakeEnvironment.require", name, value);
+    }
 
     public override int processorCount() => 1;
 

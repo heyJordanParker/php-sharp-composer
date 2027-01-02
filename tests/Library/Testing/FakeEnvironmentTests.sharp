@@ -28,8 +28,8 @@ public final class FakeEnvironmentTests
         environment.changeDirectory("/elsewhere");
 
         Expect.that(environment.arguments() == ["run"]);
-        Expect.that(environment.require("SHARP_FAKE") == "set");
-        Expect.that(environment.variable("HOME") == null);
+        Expect.that(environment.require<string>("SHARP_FAKE") == "set");
+        Expect.that(environment.variable<string>("HOME") == null);
         Expect.that(environment.currentDirectory() == "/elsewhere");
         Expect.that(environment.processorCount() == 1);
         Expect.that(environment.machineName() == "localhost");

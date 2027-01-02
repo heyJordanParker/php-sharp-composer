@@ -1,0 +1,13 @@
+namespace Sharp.Tests.Data;
+
+import Sharp.Data.Seeding;
+import Sharp.Testing.FakeConsole;
+
+public final class WritesSeeded : Seeding
+{
+    public WritesSeeded(
+        private FakeConsole console,
+    ) {}
+
+    public override async void run() => this.console.writeLine("seeded");
+}

@@ -1,5 +1,6 @@
 namespace Sharp.Tests.System;
 
+import Sharp.Net.Url;
 import Sharp.System.Environment;
 import Sharp.System.SystemEnvironment;
 import Sharp.Testing.Expect;
@@ -21,11 +22,57 @@ public final class SystemEnvironmentTests
     {
         this.environment.setVariable("SHARP_REGION", "eu-west-1");
 
-        Expect.that(this.environment.variable("SHARP_REGION") == "eu-west-1");
-        Expect.that(this.environment.variable("SHARP_UNSET_REGION") == null);
+        Expect.that(this.environment.variable<string>("SHARP_REGION") == "eu-west-1");
+        Expect.that(this.environment.variable<string>("SHARP_UNSET_REGION") == null);
         Expect.that(this.environment.variables().get("SHARP_REGION") == "eu-west-1");
-        Expect.that(this.environment.require("SHARP_REGION") == "eu-west-1");
+        Expect.that(this.environment.require<string>("SHARP_REGION") == "eu-west-1");
         Expect.that(global.getenv("SHARP_REGION") == "eu-west-1");
+    }
+
+    [Test]
+    public void aSettingIsReadAsTheTypeItGoesInto()
+    {
+        this.environment.setVariable("SHARP_WORKERS", "4");
+        this.environment.setVariable("SHARP_FAST", "true");
+        this.environment.setVariable("SHARP_API", "https://example.com/api");
+        this.environment.setVariable("SHARP_LEVEL", "high");
+        this.environment.setVariable("SHARP_PORT", "8000");
+
+        int workers = this.environment.require("SHARP_WORKERS");
+        bool fast = this.environment.require("SHARP_FAST");
+        Url api = this.environment.require("SHARP_API");
+        Level level = this.environment.require("SHARP_LEVEL");
+        const port = this.environment.require<Port>("SHARP_PORT");
+        const unset = this.environment.variable<int>("SHARP_UNSET_WORKERS");
+
+        Expect.that(workers == 4);
+        Expect.that(fast);
+        Expect.that(api.host == "example.com");
+        Expect.that(level == Level.High);
+        Expect.that(port.number == 8000);
+        Expect.that(unset == null);
+    }
+
+    [Test]
+    public void aSettingThatIsNotItsTypeIsNamedWithoutItsText()
+    {
+        this.environment.setVariable("SHARP_WORKERS", "sk_live_secret");
+
+        const refused =
+            Expect.throws<ValueError>(() => {
+                this.environment.require<int>("SHARP_WORKERS");
+            });
+        const optional =
+            Expect.throws<ValueError>(() => {
+                this.environment.variable<Port>("SHARP_WORKERS");
+            });
+
+        Expect.that(
+            refused.getMessage() == "Environment.require: the environment variable \"SHARP_WORKERS\" is no int",
+        );
+        Expect.that(
+            optional.getMessage() == "Environment.variable: the environment variable \"SHARP_WORKERS\" is no Port",
+        );
     }
 
     [Test]
@@ -61,7 +108,7 @@ public final class SystemEnvironmentTests
             });
         const unset =
             Expect.throws<ValueError>(() => {
-                this.environment.require("SHARP_UNSET_REGION");
+                this.environment.require<string>("SHARP_UNSET_REGION");
             });
 
         Expect.that(name.getMessage() == "Environment.setVariable: the name \"SHARP=BROKEN\" holds \"=\" or is empty");

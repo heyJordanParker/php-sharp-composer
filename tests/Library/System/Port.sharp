@@ -1,0 +1,17 @@
+namespace Sharp.Tests.System;
+
+public struct Port
+{
+    public Port(
+        public int number { get; },
+    ) {}
+
+    public static Result<Self, ParseError> parse(Any? value)
+    {
+        const number = value is string text ? Int.parse(text).ok() : null;
+
+        return number is null || number < 1024
+            ? Result.Err(new ParseError(["": "no port above 1023"]))
+            : Result.Ok(new Port(number));
+    }
+}

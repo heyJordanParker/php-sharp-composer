@@ -1,0 +1,17 @@
+namespace Sharp.Tests.Data;
+
+import Sharp.Data.Database;
+import Sharp.Data.Seeding;
+
+public final class SeedsRow : Seeding
+{
+    public SeedsRow(
+        private Database database,
+    ) {}
+
+    public override async void run()
+    {
+        await this.database.execute("DELETE FROM seeds");
+        await this.database.execute("INSERT INTO seeds (id) VALUES (1)");
+    }
+}

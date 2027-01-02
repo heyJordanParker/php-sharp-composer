@@ -12,9 +12,9 @@ public class OtlpExport
 
     public static OtlpExport? fromEnvironment(Environment environment)
     {
-        const logsEndpoint = environment.variable("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT");
-        const baseEndpoint = environment.variable("OTEL_EXPORTER_OTLP_ENDPOINT");
-        const exporter = environment.variable("OTEL_LOGS_EXPORTER");
+        const logsEndpoint = environment.variable<string>("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT");
+        const baseEndpoint = environment.variable<string>("OTEL_EXPORTER_OTLP_ENDPOINT");
+        const exporter = environment.variable<string>("OTEL_LOGS_EXPORTER");
         if (exporter == null) {
             const named =
                 logsEndpoint != null

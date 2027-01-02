@@ -1,0 +1,7 @@
+namespace Sharp.Tests.System;
+
+public enum Level : string
+{
+    case Low = "low";
+    case High = "high";
+}

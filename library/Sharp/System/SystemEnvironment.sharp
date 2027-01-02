@@ -1,6 +1,7 @@
 namespace Sharp.System;
 
 import Sharp.Internal;
+import Sharp.Internal.ParsesTypeArgument;
 
 extern Internal.processorCount uses Environment;
 
@@ -8,7 +9,13 @@ public effect class SystemEnvironment : Environment
 {
     public override List<string> arguments() => SystemEnvironment.commandLine();
 
-    public override string? variable(string name) => global.getenv(name) is string value ? value : null;
+    [ParsesTypeArgument]
+    public override T? variable<T>(string name)
+    {
+        const text = global.getenv(name);
+
+        return text is string value ? this.read<T>("Environment.variable", name, value) : null;
+    }
 
     public override Map<string, string> variables() => global.getenv();
 
@@ -34,10 +41,16 @@ public effect class SystemEnvironment : Environment
         }
     }
 
-    public override string require(string name) =>
-        global.getenv(name) is string value
-            ? value
-            : throw new ArgumentException(`Environment.require: the environment variable "${name}" is not set`);
+    [ParsesTypeArgument]
+    public override T require<T>(string name)
+    {
+        const text = global.getenv(name);
+        if (text is not string value) {
+            throw new ArgumentException(`Environment.require: the environment variable "${name}" is not set`);
+        }
+
+        return this.read<T>("Environment.require", name, value);
+    }
 
     public override int processorCount() => Internal.processorCount();
 

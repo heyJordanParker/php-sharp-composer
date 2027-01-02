@@ -1,0 +1,9 @@
+namespace Sharp.System;
+
+/// One setting, which `Environment` reads from its text as a field of a form is read.
+internal struct Setting<T>
+{
+    public Setting(
+        public T value { get; },
+    ) {}
+}
